@@ -1,0 +1,5 @@
+spring:
+  application:
+    name: hielos-gm-backend
+  main:
+    web-application-type: reactive

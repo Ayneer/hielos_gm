@@ -1,0 +1,199 @@
+# Acceso y sedes
+
+Prioridad de todos: `MVP`. Convenciones y orden: [README](README.md).
+
+## FR-ACC-009 · Administrador inicial
+
+Orden: 16 · Depende de: NFR-SEC-001
+
+**Criterio de aceptación:** La instalación nueva tiene un usuario con rol `ADMINISTRATOR`, nombre y correo; crea su contraseña por un enlace enviado a ese correo antes de usar la aplicación. El resto del perfil puede completarse después.
+
+**Backend** · [ ] pendiente
+- Provisión inicial y envío del enlace.
+- Pruebas: Instalación nueva; acceso bloqueado sin contraseña.
+
+**Frontend** · [ ] pendiente
+- Pantalla para crear la contraseña.
+- Pruebas: Enlace válido e inválido.
+
+## FR-ACC-002 · Crear y recuperar contraseña por correo
+
+Orden: 17 · Depende de: FR-ACC-009
+
+**Criterio de aceptación:** Enlace de un solo uso, válido 30 minutos y almacenado de forma segura; usado o vencido no sirve.
+
+**Backend** · [ ] pendiente
+- Emisión, almacenamiento con hash y consumo del enlace.
+- Pruebas: Enlace vigente, usado y vencido.
+
+**Frontend** · [ ] pendiente
+- Solicitud de recuperación y nueva contraseña.
+- Pruebas: Mensajes de enlace vencido y validaciones.
+
+## FR-ACC-001 · Inicio de sesión
+
+Orden: 18 · Depende de: FR-ACC-009, FR-ACC-002
+
+**Criterio de aceptación:** Un usuario activo con correo y contraseña válidos accede a sus sedes y funciones; si no, se rechaza.
+
+**Backend** · [ ] pendiente
+- Autenticación.
+- Pruebas: Credenciales válidas, inválidas y usuario inhabilitado.
+
+**Frontend** · [ ] pendiente
+- Pantalla de ingreso.
+- Pruebas: Ingreso correcto y rechazado.
+
+## FR-ACC-003 · Sesión y cierre
+
+Orden: 19 · Depende de: FR-ACC-001
+
+**Criterio de aceptación:** La sesión dura al menos 24 horas; al cerrarla su token deja de servir.
+
+**Backend** · [ ] pendiente
+- Expiración y revocación.
+- Pruebas: Sesión vigente, vencida y cerrada.
+
+**Frontend** · [ ] pendiente
+- Mantiene la sesión y permite cerrarla.
+- Pruebas: Redirección al vencer o cerrar.
+
+## FR-ORG-003 · Crear y editar sedes
+
+Orden: 20 · Depende de: FR-ACC-001
+
+**Criterio de aceptación:** Solo el Administrador crea y edita sedes y almacenamientos.
+
+**Backend** · [ ] pendiente
+- Gestión de sedes restringida.
+- Pruebas: Rechazo a otros roles.
+
+**Frontend** · [ ] pendiente
+- Pantalla de sedes.
+- Pruebas: Opciones ocultas sin permiso.
+
+## FR-ORG-002 · Separación de datos por sede
+
+Orden: 21 · Depende de: FR-ORG-003
+
+**Criterio de aceptación:** Operaciones, inventarios y cuentas quedan en su sede y no se mezclan.
+
+**Backend** · [ ] pendiente
+- Todo registro lleva sede y se filtra por ella.
+- Pruebas: Aislamiento entre dos sedes.
+
+**Frontend** · [ ] pendiente
+- Selector de sede activa visible.
+- Pruebas: Cambio de sede.
+
+## FR-ACC-005 · Roles y catálogo de permisos
+
+Orden: 22 · Depende de: FR-ACC-009
+
+**Criterio de aceptación:** Existe `ADMINISTRATOR`; se crean roles con permisos del catálogo fijo, nunca códigos nuevos.
+
+**Backend** · [ ] pendiente
+- Catálogo fijo y gestión de roles.
+- Pruebas: Rechazo de permisos inexistentes.
+
+**Frontend** · [ ] pendiente
+- Pantalla de roles.
+- Pruebas: Crear y editar un rol.
+
+## FR-ACC-006 · Roles por sede
+
+Orden: 23 · Depende de: FR-ACC-005, FR-ORG-003
+
+**Criterio de aceptación:** El Administrador abarca toda la organización, incluidas sedes futuras; los demás roles se asignan por sede, uno activo por usuario y sede.
+
+**Backend** · [ ] pendiente
+- Asignaciones y alcance.
+- Pruebas: Rol único por sede; sede nueva visible al Administrador.
+
+**Frontend** · [ ] pendiente
+- Asignación de usuarios a sedes.
+- Pruebas: Asignación y cambio de rol.
+
+## FR-ACC-007 · Autorización en cada acción
+
+Orden: 24 · Depende de: FR-ACC-006, FR-ORG-002
+
+**Criterio de aceptación:** Se valida organización, sede, rol y permiso; el rechazo no revela datos de otra sede.
+
+**Backend** · [ ] pendiente
+- Autorización por acción.
+- Pruebas: Sin permiso y sede ajena.
+
+**Frontend** · [ ] pendiente
+- Menús y acciones según permisos.
+- Pruebas: Vista por rol.
+
+## FR-ACC-004 · Inhabilitar usuarios
+
+Orden: 26 · Depende de: FR-ACC-003, FR-ACC-007
+
+**Criterio de aceptación:** El usuario inhabilitado no ingresa ni usa sesiones abiertas; su historial se conserva.
+
+**Backend** · [ ] pendiente
+- Baja lógica y revocación de sesiones.
+- Pruebas: Sesión abierta al inhabilitar.
+
+**Frontend** · [ ] pendiente
+- Acción de inhabilitar.
+- Pruebas: Confirmación y estado.
+
+## FR-ACC-010 · Al menos un administrador activo
+
+Orden: 27 · Depende de: FR-ACC-004, FR-ACC-006
+
+**Criterio de aceptación:** No se puede inhabilitar ni quitar el rol al único administrador activo.
+
+**Backend** · [ ] pendiente
+- Regla de protección.
+- Pruebas: Único administrador y cambios simultáneos.
+
+**Frontend** · [ ] pendiente
+- Mensaje que explica el rechazo.
+- Pruebas: Mensaje de rechazo.
+
+## FR-ACC-008 · Auditoría de cambios sensibles
+
+Orden: 28 · Depende de: FR-ACC-007, NFR-SEC-004
+
+**Criterio de aceptación:** Cambios de precio o costo, ajustes, cancelaciones, permisos y caja guardan actor, fecha, valores anterior y nuevo y motivo cuando aplique.
+
+**Backend** · [ ] pendiente
+- Eventos de auditoría por acción sensible.
+- Pruebas: Contenido de cada evento.
+
+**Frontend** · [ ] pendiente
+- Captura del motivo cuando aplique.
+- Pruebas: Motivo obligatorio.
+
+## FR-ORG-004 · Perfil del negocio
+
+Orden: 29 · Depende de: FR-ACC-007
+
+**Criterio de aceptación:** El Administrador configura nombre, logo, teléfono/WhatsApp, ubicación y datos adicionales de los comprobantes.
+
+**Backend** · [ ] pendiente
+- Perfil y logo.
+- Pruebas: Guardado y permiso.
+
+**Frontend** · [ ] pendiente
+- Formulario del perfil.
+- Pruebas: Datos adicionales configurables.
+
+## FR-ORG-001 · Almacenamientos y capacidad
+
+Orden: 30 · Depende de: FR-ORG-003, FR-ACC-007
+
+**Criterio de aceptación:** Uno o varios por sede con nombre, unidad (kg en Hielos G&M) y capacidad. Solo productos de unidad compatible; no se reduce la capacidad por debajo de lo almacenado ni se excede, salvo con advertencia en migración abierta.
+
+**Backend** · [ ] pendiente
+- Gestión y validaciones de capacidad.
+- Pruebas: Unidad incompatible y reducción inválida.
+
+**Frontend** · [ ] pendiente
+- Pantalla de almacenamientos.
+- Pruebas: Mensajes de validación.

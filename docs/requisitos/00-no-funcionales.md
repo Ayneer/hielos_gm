@@ -1,0 +1,315 @@
+# Requisitos no funcionales
+
+Prioridad de todos: `MVP`. Convenciones y orden: [README](README.md).
+
+## NFR-MNT-001 · Idioma técnico y de documentación
+
+Orden: 1 · Depende de: —
+
+**Criterio de aceptación:** Código, contratos API, estados, campos, enums y comentarios en inglés; documentación de producto en español.
+
+**Backend** · [x] pendiente
+- Identificadores y comentarios en inglés.
+- Pruebas: Revisión automática de estilo y nombres.
+
+**Frontend** · [x] pendiente
+- Identificadores y comentarios en inglés; textos visibles en español.
+- Pruebas: Revisión automática de estilo y nombres.
+
+## NFR-BE-001 · Creación del proyecto backend
+
+Orden: 2 · Depende de: NFR-MNT-001
+
+**Criterio de aceptación:** Proyecto en `backend/` con Java 25, Spring Boot 4.2.x, WebFlux y Gradle 9.1 o superior con su wrapper. Compila y prueba con un solo comando en un equipo limpio.
+
+**Backend** · [ ] pendiente
+- Proyecto Gradle con toolchain de Java 25, wrapper versionado y WebFlux reactivo, sin llamadas bloqueantes en los flujos reactivos.
+- Pruebas: Arranque de la aplicación y verificación de que no hay llamadas bloqueantes.
+
+**Frontend:** No aplica
+
+## NFR-FE-001 · Creación del proyecto frontend
+
+Orden: 3 · Depende de: NFR-MNT-001
+
+**Criterio de aceptación:** Proyecto en `frontend/` con Angular 22. Instala, compila y prueba desde un equipo limpio con las versiones fijadas.
+
+**Backend:** No aplica
+
+**Frontend** · [x] hecho
+- Proyecto Angular 22 con TypeScript estricto, dependencias fijadas y diseño para celular, tablet y escritorio.
+- Pruebas: Arranque de la aplicación y compilación de producción.
+
+## NFR-TST-001 · Pruebas del backend
+
+Orden: 4 · Depende de: NFR-BE-001
+
+**Criterio de aceptación:** Pruebas unitarias y de integración; 100 % de líneas y ramas de la lógica de negocio. Cada criterio de aceptación tiene al menos una prueba.
+
+**Backend** · [ ] pendiente
+- JUnit, `StepVerifier` y `WebTestClient`; reporte de cobertura que falla por debajo de 100 %. Las pruebas con base de datos se definen tras su ADR.
+- Pruebas: El propio reporte de cobertura.
+
+**Frontend:** No aplica
+
+## NFR-TST-002 · Pruebas del frontend
+
+Orden: 5 · Depende de: NFR-FE-001
+
+**Criterio de aceptación:** Pruebas unitarias y de componentes con 100 % de líneas y ramas de la lógica de negocio; flujos críticos (vender, cobrar, producir y cerrar la migración) probados de principio a fin.
+
+**Backend:** No aplica
+
+**Frontend** · [ ] pendiente
+- Jest para unidades y componentes; Playwright para flujos críticos; reporte de cobertura que falla por debajo de 100 %.
+- Pruebas: El propio reporte de cobertura.
+
+## NFR-TST-003 · Integración solo con pruebas aprobadas
+
+Orden: 6 · Depende de: NFR-TST-001, NFR-TST-002
+
+**Criterio de aceptación:** Ningún cambio se integra si falla la compilación o una prueba, o si la cobertura de la lógica de negocio baja de 100 %.
+
+**Backend** · [ ] pendiente
+- Verificación automática en cada cambio.
+- Pruebas: Un cambio con una prueba fallida queda rechazado.
+
+**Frontend** · [ ] pendiente
+- Verificación automática en cada cambio.
+- Pruebas: Un cambio con una prueba fallida queda rechazado.
+
+## NFR-MNT-002 · Módulos con límites de dominio claros
+
+Orden: 7 · Depende de: NFR-BE-001, NFR-FE-001
+
+**Criterio de aceptación:** Módulos desacoplados; no se exigen microservicios. Partición, datos y despliegue se registran en ADR antes de implementarse.
+
+**Backend** · [ ] pendiente
+- Paquetes por módulo de dominio sin dependencias circulares.
+- Pruebas: Prueba de arquitectura que rechaza dependencias no permitidas.
+
+**Frontend** · [ ] pendiente
+- Funcionalidades organizadas por módulo con carga diferida.
+- Pruebas: Regla automática de dependencias entre módulos.
+
+## NFR-DATA-001 · Importes en COP con decimales
+
+Orden: 8 · Depende de: NFR-MNT-002
+
+**Criterio de aceptación:** Sin errores de redondeo binario; la política de redondeo se documenta en OpenAPI.
+
+**Backend** · [ ] pendiente
+- Tipos decimales exactos para dinero y costos.
+- Pruebas: Sumas, divisiones y redondeo.
+
+**Frontend** · [ ] pendiente
+- Formato en pesos sin recalcular en punto flotante.
+- Pruebas: Presentación y captura de importes.
+
+## NFR-DATA-005 · Fechas de negocio en `America/Bogota`
+
+Orden: 9 · Depende de: NFR-MNT-002
+
+**Criterio de aceptación:** Se conservan fecha efectiva y fecha de captura; los límites de día respetan la zona del negocio.
+
+**Backend** · [ ] pendiente
+- Reloj y zona horaria inyectables.
+- Pruebas: Casos cercanos a medianoche.
+
+**Frontend** · [ ] pendiente
+- Fechas mostradas y enviadas en la zona del negocio.
+- Pruebas: Dispositivo configurado en otra zona.
+
+## NFR-DATA-002 · Consistencia transaccional
+
+Orden: 10 · Depende de: NFR-MNT-002
+
+**Criterio de aceptación:** Caja, inventario, saldos, estado y auditoría se confirman juntos o no se registra nada.
+
+**Backend** · [ ] pendiente
+- Transacciones atómicas y control de concurrencia.
+- Pruebas: Fallo intermedio sin cambios parciales.
+
+**Frontend:** No aplica
+
+## NFR-DATA-003 · Reintentos sin duplicados
+
+Orden: 11 · Depende de: NFR-DATA-002
+
+**Criterio de aceptación:** Una solicitud repetida con la misma clave de idempotencia produce un solo efecto y devuelve el resultado original.
+
+**Backend** · [ ] pendiente
+- Registro de claves de idempotencia.
+- Pruebas: Dos envíos simultáneos de la misma venta.
+
+**Frontend** · [ ] pendiente
+- Clave única por intento de guardado y bloqueo del doble toque.
+- Pruebas: Doble toque y reintento por red.
+
+## NFR-SEC-001 · Almacenamiento seguro de contraseñas
+
+Orden: 12 · Depende de: NFR-MNT-002
+
+**Criterio de aceptación:** Contraseñas con hash adecuado; nunca en texto plano ni en logs.
+
+**Backend** · [ ] pendiente
+- Hash de contraseñas y filtrado de logs.
+- Pruebas: Ninguna contraseña legible en datos ni logs.
+
+**Frontend** · [ ] pendiente
+- No guarda ni registra la contraseña.
+- Pruebas: La contraseña no queda en el almacenamiento del navegador.
+
+## NFR-SEC-004 · Trazabilidad de acciones
+
+Orden: 13 · Depende de: NFR-DATA-002
+
+**Criterio de aceptación:** Acciones financieras, de inventario, roles y correcciones guardan actor, fecha y cambios; la auditoría no se edita ni borra desde la interfaz.
+
+**Backend** · [ ] pendiente
+- Registro de auditoría inmutable.
+- Pruebas: Cada acción genera un evento; no existe edición ni borrado.
+
+**Frontend:** No aplica
+
+## NFR-UX-001 · Interfaz en español y conceptos separados
+
+Orden: 14 · Depende de: NFR-MNT-001
+
+**Criterio de aceptación:** Interfaz, mensajes y comprobantes en español, distinguiendo ventas, cobros, caja, créditos y utilidad.
+
+**Backend** · [ ] pendiente
+- Errores con código estable que la interfaz traduce.
+- Pruebas: Códigos de error.
+
+**Frontend** · [ ] pendiente
+- Textos en español sin identificadores técnicos.
+- Pruebas: Mensajes y etiquetas de cada concepto.
+
+## NFR-UX-003 · Diseño para celular y con conexión
+
+Orden: 15 · Depende de: NFR-FE-001
+
+**Criterio de aceptación:** Venta, pago y consulta se completan en un celular; sin conexión se informa y no se da por guardado.
+
+**Backend:** No aplica
+
+**Frontend** · [ ] pendiente
+- Diseño adaptable y estado de conexión.
+- Pruebas: Flujos en pantalla de celular y pérdida de red.
+
+## NFR-SEC-002 · Autorización verificada en servidor
+
+Orden: 25 · Depende de: FR-ACC-007
+
+**Criterio de aceptación:** El control se aplica aunque se invoque la API directamente.
+
+**Backend** · [ ] pendiente
+- Verificación en cada operación protegida.
+- Pruebas: Llamadas directas sin permiso.
+
+**Frontend:** No aplica
+
+## NFR-UX-002 · Advertencias antes de confirmar
+
+Orden: 69 · Depende de: FR-COST-004, FR-COM-006, FR-CAT-002, FR-INV-007
+
+**Criterio de aceptación:** Margen, inventario, empaque y vencimiento se advierten antes de confirmar; la capacidad bloquea, salvo en migración.
+
+**Backend** · [ ] pendiente
+- Devuelve advertencias y bloqueos diferenciados.
+- Pruebas: Cada advertencia.
+
+**Frontend** · [ ] pendiente
+- Presentación uniforme.
+- Pruebas: Advertencia frente a bloqueo.
+
+## NFR-COMP-003 · Contenido independiente del formato
+
+Orden: 77 · Depende de: FR-DOC-001
+
+**Criterio de aceptación:** Agregar impresión térmica (versión 2.0) no cambia datos ni operación.
+
+**Backend** · [ ] pendiente
+- Modelo de contenido separado de la salida.
+- Pruebas: Mismo contenido en PDF e imagen.
+
+**Frontend:** No aplica
+
+## NFR-DATA-004 · Caja y utilidad separadas
+
+Orden: 92 · Depende de: FR-REP-004, FR-FIN-014
+
+**Criterio de aceptación:** La utilidad puede ser negativa; la caja no, salvo en migración abierta.
+
+**Backend** · [ ] pendiente
+- Cálculos independientes.
+- Pruebas: Utilidad negativa.
+
+**Frontend** · [ ] pendiente
+- Visualización separada.
+- Pruebas: Valor negativo.
+
+## NFR-OPS-002 · Copias y restauración
+
+Orden: 93 · Depende de: NFR-DATA-002
+
+**Criterio de aceptación:** Pérdida máxima de 1 hora, recuperación el mismo día, copia diaria y registro de cambios aparte, correo ante fallo y prueba trimestral.
+
+**Backend** · [ ] pendiente
+- Copias, alertas y procedimiento de restauración.
+- Pruebas: Restauración ensayada.
+
+**Frontend:** No aplica
+
+## NFR-OPS-004 · Conservación del historial
+
+Orden: 94 · Depende de: NFR-OPS-002
+
+**Criterio de aceptación:** Sin depuración automática de operaciones ni movimientos (las cotizaciones vencidas sí se eliminan).
+
+**Backend** · [ ] pendiente
+- Sin tareas de purga del historial.
+- Pruebas: Datos antiguos disponibles.
+
+**Frontend:** No aplica
+
+## NFR-OPS-005 · Disponibilidad
+
+Orden: 95 · Depende de: NFR-OPS-002
+
+**Criterio de aceptación:** 24 horas todos los días, máximo 4 horas de interrupción al mes incluido el mantenimiento.
+
+**Backend** · [ ] pendiente
+- Monitoreo y despliegue según ADR.
+- Pruebas: Verificación del monitoreo.
+
+**Frontend** · [ ] pendiente
+- Mensaje claro si el servicio no responde.
+- Pruebas: Servicio caído.
+
+## NFR-OPS-003 · Concurrencia
+
+Orden: 96 · Depende de: NFR-DATA-003, FR-COM-009, FR-FIN-003
+
+**Criterio de aceptación:** De 10 a 30 usuarios por organización y capacidad de crecer; 30 a la vez sin duplicar, perder ni sobrevender.
+
+**Backend** · [ ] pendiente
+- Control de concurrencia.
+- Pruebas: Prueba de carga con 30 usuarios.
+
+**Frontend:** No aplica
+
+## NFR-PERF-001 · Tiempos de respuesta
+
+Orden: 97 · Depende de: FR-COM-009, FR-REP-003
+
+**Criterio de aceptación:** Con señal normal, guardar una venta hasta 3 s y tablero anual hasta 5 s.
+
+**Backend** · [ ] pendiente
+- Consultas optimizadas.
+- Pruebas: Medición con un año de datos.
+
+**Frontend** · [ ] pendiente
+- Carga eficiente en celular.
+- Pruebas: Medición de ambos flujos.
