@@ -17,8 +17,10 @@ hielos-gm/
 │   ├── requisitos/
 │   └── adr/
 ├── frontend/
+│   ├── README.md
 │   └── aplicación Angular 22
 ├── backend/
+│   ├── README.md
 │   └── aplicación reactiva Spring Boot (WebFlux)
 ├── compose.yaml
 ├── README.md
@@ -26,6 +28,8 @@ hielos-gm/
 ```
 
 Los documentos, diagramas, OpenAPI y decisiones de arquitectura viven en `docs/`. El código fuente vive solo en `frontend/` o `backend/`. La configuración compartida del proyecto puede estar en la raíz.
+
+El `README.md` de la raíz es el índice general del repositorio. Cada proyecto tiene su propio README, [backend/README.md](../backend/README.md) y [frontend/README.md](../frontend/README.md), con los requisitos del equipo y los comandos explícitos para ejecutar, probar, probar con cobertura y construir.
 
 ## Idioma y nomenclatura
 
@@ -48,7 +52,7 @@ La [guía senior](GUIA-SENIOR.md) explica cada parte importante del proyecto con
 
 - Frontend: Angular 22.
 - Backend: Java 25 con Spring Boot 4.2.x, WebFlux, procesamiento reactivo y Gradle.
-- Pruebas obligatorias en frontend y backend, con 100 % de cobertura de líneas y ramas en la lógica de negocio.
+- Pruebas obligatorias en frontend y backend, con al menos 80 % de cobertura de líneas y ramas en todo el código; el 100 % es la meta.
 - Un repositorio con carpetas separadas para frontend, backend y documentación.
 - Arquitectura: monolito modular, con un módulo por dominio y límites verificados por prueba ([ADR-001](adr/ADR-001-arquitectura-base.md)).
 - Clean Architecture dentro de cada módulo: en el backend, `model`, `port.in`, `port.out`, `usecase`, `adapter` y `controller`; en el frontend, `model`, `services`, `use-cases` y `presenters` ([ADR-001](adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture)).

@@ -9,7 +9,7 @@ Las reglas de negocio están en [SPEC](../SPEC.md); lo que queda fuera del MVP, 
 
 - Todos los requisitos listados son `MVP`. La importación desde Excel (`FR-MIG-004`) es `FUTURO`.
 - Cada requisito tiene criterio de aceptación, parte de **Backend** y parte de **Frontend**, cada una con sus pruebas y su estado (`[ ] pendiente`, `[x] hecho`). No tienen que construirse al tiempo.
-- Cada criterio de aceptación tiene al menos una prueba y la lógica de negocio exige 100 % de líneas y ramas (`NFR-TST-001` a `003`). Lógica de negocio: reglas, cálculos, validaciones y cambios de estado; no incluye configuración, código generado, clases que solo transportan datos ni diseño visual.
+- Cada criterio de aceptación tiene al menos una prueba, identificada con el ID del requisito. Todo el código exige al menos 80 % de líneas y ramas, y el 100 % es la meta (`NFR-TST-001` a `003`). No se excluye código de la cobertura para llegar al umbral.
 - Los contratos de la API se definen en OpenAPI y la arquitectura en ADR.
 - Antes de implementar una parte se presenta un plan con la lista numerada de tareas, las decisiones, los archivos, las pruebas y los documentos que se tocarán. Se implementa solo tras su aprobación.
 - El plan ejecutado de cada parte terminada se guarda en [planes/](../planes/) con el nombre `<ID>-<parte>.md`.

@@ -36,7 +36,7 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
    - [Convenciones como código en el backend: Checkstyle y ArchUnit](#51-convenciones-como-código-en-el-backend-checkstyle-y-archunit)
    - [Convenciones como código en el frontend: ESLint, cspell y Prettier](#52-convenciones-como-código-en-el-frontend-eslint-cspell-y-prettier)
    - [Pruebas primero](#53-pruebas-primero)
-   - [Cobertura del 100 % solo en la lógica de negocio](#54-cobertura-del-100--solo-en-la-lógica-de-negocio)
+   - [Cobertura: 80 % mínimo y 100 % como meta](#54-cobertura-80--mínimo-y-100--como-meta)
    - [Testcontainers en lugar de H2](#55-testcontainers-en-lugar-de-h2)
 6. [Entorno local](#6-entorno-local)
    - [PostgreSQL con Docker Compose](#61-postgresql-con-docker-compose)
@@ -77,7 +77,7 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
 
 **Qué es.** Una forma de organizar el código en capas donde las reglas del negocio están en el centro y no dependen de nada técnico: ni de Spring, ni de la base de datos, ni del formato de la API. Las dependencias siempre apuntan hacia adentro, hacia el modelo. La variante que usamos se conoce también como **puertos y adaptadores** (arquitectura hexagonal).
 
-**Para qué se usa.** Para poder probar el negocio rápido y al 100 % sin levantar base de datos ni servidor, y para que cambiar una tecnología (R2DBC, el proveedor de correo, la forma de la API) afecte solo a una clase en el borde.
+**Para qué se usa.** Para poder probar el negocio rápido y a fondo sin levantar base de datos ni servidor, y para que cambiar una tecnología (R2DBC, el proveedor de correo, la forma de la API) afecte solo a una clase en el borde.
 
 **Cómo funciona aquí.** Cada módulo tiene los mismos paquetes. Siguiendo una venta de punta a punta:
 
@@ -90,7 +90,7 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
 
 La clave es la **inversión de dependencias**: el caso de uso no depende del adaptador, sino de una interfaz que él mismo define (`port.out`). Spring inyecta el adaptador concreto al arrancar. En las pruebas, se inyecta un doble.
 
-**Por qué no capas simples (controlador → servicio → repositorio de Spring Data).** Es más rápido de escribir, pero el negocio queda atado a Spring y a R2DBC, y probarlo al 100 % exige base de datos. Tampoco usamos capas técnicas globales (`controllers/`, `services/` para todo el sistema), porque mezclan dominios y contradicen los módulos.
+**Por qué no capas simples (controlador → servicio → repositorio de Spring Data).** Es más rápido de escribir, pero el negocio queda atado a Spring y a R2DBC, y probarlo a fondo exige base de datos. Tampoco usamos capas técnicas globales (`controllers/`, `services/` para todo el sistema), porque mezclan dominios y contradicen los módulos.
 
 **El costo, dicho con honestidad.** Hay más archivos y más conversiones (DTO ↔ modelo ↔ fila), y hasta un caso de uso trivial pasa por puerto, caso de uso y adaptador. Se acepta porque el sistema maneja dinero e inventario, y ahí la facilidad de prueba pesa más.
 
@@ -420,17 +420,25 @@ Cada prueba hace esto: "le paso este ejemplo malo a la regla y espero que falle"
 
 **Conceptos clave:** TDD (rojo, verde, refactor), criterio de aceptación, falso positivo en pruebas, trazabilidad.
 
-### 5.4 Cobertura del 100 % solo en la lógica de negocio
+### 5.4 Cobertura: 80 % mínimo y 100 % como meta
 
-**Estado:** acordado (`NFR-TST-001`, `NFR-TST-002`); el umbral automático aún no está configurado.
+**Estado:** implementado en el backend (`NFR-TST-001`): [regla](../backend/gradle/coverage.gradle.kts), `CoverageGateTests` y `TestTraceabilityRulesTests`. En el frontend se configura en `NFR-TST-002`.
 
-**Qué es.** La cobertura mide qué porcentaje de líneas y ramas ejecutan las pruebas. El proyecto exige 100 % en la **lógica de negocio**: `model` y `usecase` en el backend; `model`, `mappers`, `use-cases` y `presenters` en el frontend.
+**Qué es.** La cobertura mide qué porcentaje de líneas y de ramas ejecutan las pruebas. JaCoCo la mide sobre **todo** el código de producción del backend, sin excluir clases. El build falla por debajo de **80 %** de líneas o de ramas; entre 80 % y 100 % pasa, pero muestra una advertencia con el enlace al reporte. El 100 % es la meta.
 
-**Por qué no 100 % en todo.** Los adaptadores y controladores se cubren con pruebas de integración ([5.5](#55-testcontainers-en-lugar-de-h2)), que miden otra cosa. Exigir 100 % unitario en código de infraestructura produce pruebas frágiles que solo repiten la implementación. Y Clean Architecture es lo que hace realista el 100 % donde importa: el negocio no depende de nada difícil de simular.
+**Por qué 80 % y no 100 %.** Un 100 % obligatorio empuja a escribir pruebas que solo repiten la implementación para cubrir código de infraestructura, o a excluir clases para llegar al número. Un mínimo de 80 % en todo el código detecta lo que quedó sin probar y deja margen para casos que no vale la pena forzar. La meta sigue siendo 100 %: la advertencia la recuerda en cada build. La regla se cambió el 2026-12-07; antes exigía 100 % solo en `model` y `usecase` ([plan de NFR-TST-001](planes/NFR-TST-001-backend.md)).
 
-> **Dilo así:** "Exigimos 100 % de líneas y ramas donde están las reglas del negocio, que gracias a la arquitectura se prueban sin infraestructura. Los bordes se prueban con integración real. La cobertura no es la meta; es la alarma de que una regla del negocio quedó sin probar."
+**Por qué ramas y no solo líneas.** `return a && b && c;` es una sola línea, pero tiene seis ramas: una prueba con `true, true, true` cubre la línea y deja sin probar tres caminos de falso. La cobertura de ramas es la que delata una condición sin probar.
 
-**Conceptos clave:** cobertura de líneas frente a ramas, pirámide de pruebas, prueba unitaria frente a integración, JaCoCo.
+**Cómo se prueba la regla.** Igual que las convenciones ([5.1](#51-convenciones-como-código-en-el-backend-checkstyle-y-archunit)): una regla que nunca vimos fallar no prueba nada. `CoverageGateTests` copia un proyecto de ejemplo a una carpeta temporal y lo construye con el wrapper de Gradle en otro proceso, aplicando el mismo archivo de la regla. Hay cuatro escenarios: 100 % (pasa sin advertencia), justo 80 % de líneas (pasa con advertencia), 73 % de líneas (falla) y 78 % de ramas (falla). Además, comprueba que el archivo de la regla no excluya clases.
+
+**Trazabilidad.** El criterio también pide que cada criterio de aceptación tenga al menos una prueba. `TestTraceabilityRules`, con ArchUnit, exige que el nombre visible de cada prueba empiece con un ID que exista en `docs/requisitos/`, por ejemplo `NFR-TST-001: ...`. Así la tabla "criterio → prueba" de cada plan se puede revisar en los reportes de pruebas, y un ID mal escrito rompe el build.
+
+**`main` también se prueba.** Con la cobertura sobre todo el código, el `main` de `HielosGmApplication` dejaba el backend en 33 % de líneas. `ApplicationMainTests` arranca la aplicación por `main`, guarda el contexto con un *hook* de `SpringApplication` y lo cierra al terminar.
+
+> **Dilo así:** "Medimos cobertura de líneas y ramas sobre todo el backend con JaCoCo. El build falla por debajo de 80 % y advierte por debajo de 100 %, que es la meta. No excluimos clases para llegar al número, y la propia regla tiene pruebas que la ven fallar. Además, cada prueba lleva el ID del requisito que demuestra, y una regla de ArchUnit lo verifica contra los documentos."
+
+**Conceptos clave:** cobertura de líneas frente a ramas, umbral de cobertura, pirámide de pruebas, prueba unitaria frente a integración, JaCoCo, trazabilidad, *quality gate*.
 
 ### 5.5 Testcontainers en lugar de H2
 
@@ -488,11 +496,11 @@ Cada prueba hace esto: "le paso este ejemplo malo a la regla y espero que falle"
 
 ### 6.4 Problema de `TEMP` en Windows
 
-**Estado:** documentado en el [README](../README.md#problema-conocido-en-windows).
+**Estado:** documentado en el [README del backend](../backend/README.md#problema-conocido-en-windows).
 
 **Qué pasa.** Si la carpeta temporal tiene espacios o un nombre corto con `~`, Gradle falla con `Unable to establish loopback connection`, porque el JDK no logra crear su socket local ahí. Se resuelve apuntando `TEMP` y `TMP` a una carpeta sin espacios, como `C:\Temp`.
 
-> **Dilo así:** "Es un problema del JDK en Windows con rutas temporales con espacios, no del proyecto; está documentado con su solución en el README."
+> **Dilo así:** "Es un problema del JDK en Windows con rutas temporales con espacios, no del proyecto; está documentado con su solución en el README del backend."
 
 **Conceptos clave:** diagnóstico de entorno frente a error de código, documentar problemas conocidos.
 

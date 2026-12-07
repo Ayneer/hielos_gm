@@ -1,0 +1,266 @@
+# Backend — Hielos G&M
+
+Aplicación reactiva Spring Boot (WebFlux) del sistema de Hielos G&M. La arquitectura está en [ADR-001](../docs/adr/ADR-001-arquitectura-base.md) y las convenciones del repositorio en [PROJECT_RULES](../docs/PROJECT_RULES.md). El índice general del repositorio está en el [README de la raíz](../README.md).
+
+## Requisitos
+
+- **JDK 25** instalado. Gradle usa la *toolchain* de Java 25 declarada en `build.gradle.kts`.
+- **No hace falta instalar Gradle.** El wrapper versionado (`gradlew`, `gradlew.bat`) descarga Gradle 9.9.3 y verifica su suma SHA-256. La primera ejecución necesita conexión a internet.
+- **En Windows**, la carpeta temporal (`TEMP` y `TMP`) no puede tener espacios ni un nombre corto con `~`. Si los tiene, lee primero el [problema conocido en Windows](#problema-conocido-en-windows).
+
+## Antes de cualquier comando: entrar a `backend/`
+
+**Todos los comandos de este README se ejecutan dentro de la carpeta `backend/`**, porque ahí están `gradlew` y `gradlew.bat`. Si se ejecutan desde la raíz del repositorio, PowerShell responde `El término '.\gradlew.bat' no se reconoce como nombre de un cmdlet` y bash responde `No such file or directory`.
+
+Desde la raíz del repositorio (`hielos-gm/`):
+
+```powershell
+cd backend
+```
+
+O con la ruta completa, desde cualquier carpeta (ajusta la ruta a tu equipo):
+
+```powershell
+cd F:\Estudio\hielos-gm\backend
+```
+
+Para comprobar que estás en el lugar correcto, `gradlew.bat` debe aparecer al listar la carpeta (`dir` en Windows, `ls` en Linux y macOS).
+
+En Linux y macOS se usa `./gradlew`; en Windows (PowerShell o `cmd`), `.\gradlew.bat`.
+
+## Comandos
+
+### Resumen
+
+Desde `backend/`:
+
+| Acción | Linux y macOS | Windows |
+|---|---|---|
+| Ejecutar en local | `./gradlew bootRun` | `.\gradlew.bat bootRun` |
+| Probar | `./gradlew test` | `.\gradlew.bat test` |
+| Probar otra vez aunque nada haya cambiado | `./gradlew test --rerun` | `.\gradlew.bat test --rerun` |
+| Probar con cobertura y umbral de 80 % | `./gradlew check` | `.\gradlew.bat check` |
+| Revisar solo el estilo | `./gradlew checkstyleMain checkstyleTest` | `.\gradlew.bat checkstyleMain checkstyleTest` |
+| Construir con todas las verificaciones | `./gradlew build` | `.\gradlew.bat build` |
+| Construir sin pruebas | `./gradlew assemble` | `.\gradlew.bat assemble` |
+| Borrar lo generado | `./gradlew clean` | `.\gradlew.bat clean` |
+
+### Ejecutar
+
+```bash
+./gradlew bootRun
+```
+
+```powershell
+.\gradlew.bat bootRun
+```
+
+La aplicación queda en http://localhost:8080 (puerto por defecto de Spring Boot; `application.yml` no lo cambia). Se detiene con `Ctrl+C`.
+
+En local, el backend también usará un PostgreSQL real levantado con Docker Compose y el perfil `local`; los pasos se agregan aquí cuando se implementen ([ADR-001, sección 4](../docs/adr/ADR-001-arquitectura-base.md#4-datos-postgresql-con-r2dbc)).
+
+### Probar
+
+Ejecuta todas las pruebas (unitarias e integración juntas):
+
+```bash
+./gradlew test
+```
+
+```powershell
+.\gradlew.bat test
+```
+
+La consola lista cada prueba con su resultado, usando el nombre de `@DisplayName`, y al final muestra los totales:
+
+```text
+LayerNamingRulesTests > NFR-MNT-001: a module that follows every layer naming rule passes PASSED
+...
+Tests: SUCCESS - <total> run, <total> passed, 0 failed, 0 skipped
+```
+
+Si una prueba falla, aparece como `FAILED` con la traza completa del error. Esto se configura en `build.gradle.kts` (`testLogging` y el resumen de la tarea de pruebas), así que también ocurre con `check` y `build`.
+
+Gradle no vuelve a ejecutar las pruebas si nada cambió desde la última vez; en ese caso la tarea sale como `UP-TO-DATE` y no lista nada. Para forzar la ejecución y ver la lista otra vez:
+
+```bash
+./gradlew test --rerun
+```
+
+```powershell
+.\gradlew.bat test --rerun
+```
+
+- Reporte de pruebas: `build/reports/tests/test/index.html`.
+- Al terminar, `test` genera también el reporte de cobertura (ver abajo), pero **no** aplica el umbral de 80 % ni Checkstyle. Para eso se usa `check` o `build`.
+
+Ejecutar una sola clase de prueba o un solo método:
+
+```bash
+./gradlew test --tests "co.hielosgm.conventions.LayerNamingRulesTests"
+./gradlew test --tests "co.hielosgm.conventions.LayerNamingRulesTests.validModulePasses"
+```
+
+```powershell
+.\gradlew.bat test --tests "co.hielosgm.conventions.LayerNamingRulesTests"
+```
+
+### Ejecutar pruebas desde VS Code
+
+Para correr una prueba o una clase de prueba desde el archivo, con un botón junto al código.
+
+**1. Instalar las extensiones.** Al abrir el repositorio, VS Code las sugiere porque están en `.vscode/extensions.json`. También se pueden instalar a mano desde la vista de extensiones (`Ctrl+Shift+X`):
+
+| Extensión | ID | Para qué |
+|---|---|---|
+| Extension Pack for Java | `vscjava.vscode-java-pack` | Soporte de Java. Incluye **Test Runner for Java**, que agrega los botones para ejecutar pruebas. |
+| Gradle for Java | `vscjava.vscode-gradle` | Importa el proyecto desde `build.gradle.kts` y muestra las tareas de Gradle. |
+
+**2. Abrir la carpeta.** Abre la raíz del repositorio (`hielos-gm/`) con *File > Open Folder*. La extensión de Java detecta el proyecto Gradle de `backend/` y lo importa; la primera vez tarda unos minutos mientras descarga Gradle y las dependencias.
+
+**3. Usar el JDK 25.** Si VS Code no encuentra el JDK 25, indícale dónde está en tu configuración de usuario (`Ctrl+Shift+P` > *Preferences: Open User Settings (JSON)*). Ajusta la ruta a tu instalación:
+
+```json
+"java.jdt.ls.java.home": "C:\\Program Files\\Java\\jdk-25",
+"java.configuration.runtimes": [
+  { "name": "JavaSE-25", "path": "C:\\Program Files\\Java\\jdk-25", "default": true }
+]
+```
+
+**4. Ejecutar.**
+
+- **Desde el archivo:** abre una clase de prueba, por ejemplo `src/test/java/co/hielosgm/conventions/LayerNamingRulesTests.java`. Junto a la clase y a cada método con `@Test` aparece un ▶ verde en el margen. El de la clase ejecuta todas sus pruebas; el de un método, solo esa. Clic derecho sobre el ▶ permite depurar.
+- **Desde la vista Testing** (ícono de matraz en la barra lateral): muestra todas las pruebas en árbol, con sus resultados, y permite ejecutarlas o depurarlas por clase o por método.
+- **Comando:** `Ctrl+Shift+P` > *Java: Run Tests in Current File*.
+
+**Opciones de la JVM.** Test Runner for Java ejecuta las pruebas por su cuenta, no con Gradle, así que no lee las opciones de BlockHound de `build.gradle.kts`. Por eso el repositorio trae `.vscode/settings.json` con las mismas opciones en `java.test.config` (`vmArgs`). Si cambian en `build.gradle.kts`, hay que cambiarlas también ahí.
+
+**Diferencias con la terminal.** Desde VS Code no corre JaCoCo ni Checkstyle, y no se muestra el resumen de totales. Antes de entregar un cambio hay que ejecutar `.\gradlew.bat build` (o `./gradlew build`) en la terminal. También se puede ejecutar la tarea `test` de Gradle desde la vista **Gradle** de la barra lateral (*hielos-gm-backend > Tasks > verification > test*); esa sí usa `build.gradle.kts` completo.
+
+### Probar con cobertura
+
+Ejecuta las pruebas, genera el reporte de JaCoCo y **falla si las líneas o las ramas quedan por debajo de 80 %**. También pasa Checkstyle:
+
+```bash
+./gradlew check
+```
+
+```powershell
+.\gradlew.bat check
+```
+
+Al final se imprime un resumen como `Coverage: lines 100.0 %, branches none (minimum 80 %, target 100 %)`; `none` indica que no hay ramas que medir. Si la cobertura queda por debajo de 100 % (la meta), se muestra una advertencia con el enlace al reporte.
+
+Dónde queda el reporte:
+
+| Formato | Ruta (desde `backend/`) |
+|---|---|
+| HTML | `build/reports/jacoco/test/html/index.html` |
+| XML | `build/reports/jacoco/test/jacocoTestReport.xml` |
+
+Abrir el reporte HTML:
+
+```bash
+xdg-open build/reports/jacoco/test/html/index.html   # Linux
+open build/reports/jacoco/test/html/index.html       # macOS
+```
+
+```powershell
+start build\reports\jacoco\test\html\index.html
+```
+
+### Construir
+
+Compila, revisa el estilo, ejecuta todas las pruebas, aplica el umbral de cobertura y empaqueta. Es el comando que debe pasar antes de entregar un cambio:
+
+```bash
+./gradlew build
+```
+
+```powershell
+.\gradlew.bat build
+```
+
+Resultado en `build/libs/`:
+
+- `hielos-gm-backend-0.0.1-SNAPSHOT.jar`: el JAR ejecutable de Spring Boot.
+- `hielos-gm-backend-0.0.1-SNAPSHOT-plain.jar`: solo las clases del proyecto, sin dependencias; no se ejecuta.
+
+Ejecutar el JAR construido:
+
+```bash
+java -jar build/libs/hielos-gm-backend-0.0.1-SNAPSHOT.jar
+```
+
+```powershell
+java -jar build\libs\hielos-gm-backend-0.0.1-SNAPSHOT.jar
+```
+
+`./gradlew assemble` genera los mismos JAR sin pruebas ni revisiones; sirve para probar rápido, no para entregar.
+
+## Versiones
+
+| Componente | Versión |
+|---|---|
+| Java (toolchain) | 25 |
+| Spring Boot | 4.2.0 |
+| Gradle (wrapper) | 9.9.3 |
+| BlockHound (solo pruebas) | 1.0.19.RELEASE |
+| Checkstyle | 14.5.0 |
+| ArchUnit (solo pruebas) | 1.5.1 |
+| JaCoCo (cobertura) | 0.8.16 |
+
+## Pruebas y cobertura
+
+Las pruebas usan JUnit; `StepVerifier` para los flujos reactivos y `WebTestClient` para la API. Unitarias e integración corren juntas en `./gradlew build` (`NFR-TST-001`).
+
+- **Cobertura** ([regla](gradle/coverage.gradle.kts)): JaCoCo mide todo el código de `src/main/java`, sin exclusiones. El build falla si las líneas o las ramas quedan por debajo de 80 %, y advierte si quedan por debajo de 100 %, que es la meta.
+- **La regla tiene su propia prueba:** `CoverageGateTests` construye un proyecto de ejemplo con el wrapper de Gradle y la misma regla, y comprueba que falla por debajo de 80 % y pasa desde 80 %. Por eso el build tarda alrededor de un minuto más y la primera vez necesita conexión para descargar JUnit.
+- **Trazabilidad** (`TestTraceabilityRulesTests`): el nombre visible de cada prueba (`@DisplayName`, o `name` en una prueba parametrizada) empieza con el ID de un requisito que exista en `docs/requisitos/`, por ejemplo `@DisplayName("NFR-TST-001: ...")`. Una prueba sin ID, o con un ID que no existe, hace fallar el build.
+- **Pruebas con base de datos:** se agregan con el primer requisito que use persistencia, contra PostgreSQL real con Testcontainers ([ADR-001, sección 4](../docs/adr/ADR-001-arquitectura-base.md#4-datos-postgresql-con-r2dbc)).
+
+### BlockHound y opciones de la JVM
+
+Las pruebas instalan BlockHound en todas las ejecuciones: cualquier llamada bloqueante dentro de un flujo reactivo hace fallar la prueba (`NFR-BE-001`).
+
+BlockHound 1.0.19, la última versión publicada, usa en Java 25 mecanismos que la JVM avisa como obsoletos: carga dinámica de agentes, acceso nativo, `sun.misc.Unsafe` y la opción `AllowRedefinitionToAddDeleteMethods`. Esos avisos no son errores. La tarea de pruebas de `build.gradle.kts` pasa estas opciones a la JVM:
+
+| Opción | Motivo |
+|---|---|
+| `-XX:+AllowRedefinitionToAddDeleteMethods` | BlockHound la necesita para instrumentar clases del JDK. Su aviso no se puede ocultar. |
+| `-XX:+EnableDynamicAgentLoading` | BlockHound y Mockito cargan el agente de Byte Buddy en tiempo de ejecución. |
+| `-Xshare:off` | BlockHound modifica el *bootstrap class path*, que de todos modos desactiva el *class data sharing*. |
+| `--enable-native-access=ALL-UNNAMED` | Acceso nativo que hace BlockHound 1.0.19 en Java 25. |
+| `--sun-misc-unsafe-memory-access=allow` | Llamadas a `sun.misc.Unsafe` que hace BlockHound 1.0.19 en Java 25. |
+
+No hace falta pasarlas a mano: Gradle las aplica a toda tarea de pruebas. Si una versión futura de Java deja de aceptar esos mecanismos, habrá que actualizar BlockHound; conviene revisar sus versiones nuevas al subir de Java.
+
+## Idioma, estilo y nombres por capa
+
+`./gradlew build` y `./gradlew check` también revisan el código de `main` y `test`, y fallan ante cualquier violación (`NFR-MNT-001` y `NFR-MNT-002`):
+
+- **Checkstyle** ([configuración](config/checkstyle/checkstyle.xml)): identificadores con las convenciones de Java y solo caracteres ASCII; comentarios sin tildes, `ñ`, `¿` ni `¡`; una lista de palabras comunes en español prohibida en identificadores y comentarios; sangría en múltiplos de 4 espacios sin tabuladores, sin `import *` ni imports sin usar, llaves obligatorias y líneas de hasta 120 caracteres. Los textos entre comillas no se revisan: ahí van los mensajes en español para el usuario. La lista de palabras es una heurística y no reemplaza la revisión de código. Reportes en `build/reports/checkstyle/main.html` y `build/reports/checkstyle/test.html`.
+- **ArchUnit** (`LayerNamingRulesTests`): paquetes de capa y sufijos de clase de [ADR-001, sección 2](../docs/adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture): `Port` en `port.in` y `port.out`; `Command`, `Query` o `Result` para los datos de `port.in`; `UseCase` en `usecase`; `Adapter` en `adapter`; `Row` en `adapter.persistence`; `Controller`, `Request` o `Response` en `controller`. El sufijo `Service` no se usa.
+- **Límites entre módulos** (`ModuleBoundaryRulesTests`): solo se permiten las dependencias entre capas y módulos de [ADR-001, sección 2](../docs/adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture).
+
+Para revisar solo el estilo, sin ejecutar las pruebas: `./gradlew checkstyleMain checkstyleTest` (en Windows, `.\gradlew.bat checkstyleMain checkstyleTest`).
+
+## Problema conocido en Windows
+
+Si la ruta de la carpeta temporal (`TEMP`) contiene espacios o un nombre corto con `~` (por ejemplo, un usuario con espacios en el nombre), Gradle falla con `Unable to establish loopback connection`. El JDK no logra crear su socket local en esa carpeta. La solución es apuntar `TEMP` y `TMP` a una carpeta sin espacios antes de ejecutar cualquier comando de Gradle. El cambio dura solo mientras la terminal esté abierta.
+
+En PowerShell:
+
+```powershell
+New-Item -ItemType Directory -Force C:\Temp | Out-Null
+$env:TEMP = "C:\Temp"; $env:TMP = $env:TEMP; .\gradlew.bat build
+```
+
+En `cmd`:
+
+```bat
+mkdir C:\Temp 2>nul
+set TEMP=C:\Temp
+set TMP=C:\Temp
+gradlew.bat build
+```

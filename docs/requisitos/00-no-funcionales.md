@@ -44,10 +44,10 @@ Orden: 3 · Depende de: NFR-MNT-001
 
 Orden: 4 · Depende de: NFR-BE-001
 
-**Criterio de aceptación:** Pruebas unitarias y de integración; 100 % de líneas y ramas de la lógica de negocio. Cada criterio de aceptación tiene al menos una prueba.
+**Criterio de aceptación:** Pruebas unitarias y de integración; al menos 80 % de líneas y ramas de todo el código, con el 100 % como meta. Cada criterio de aceptación tiene al menos una prueba.
 
-**Backend** · [ ] pendiente
-- JUnit, `StepVerifier` y `WebTestClient`; reporte de cobertura que falla por debajo de 100 %. Las pruebas con base de datos se definen tras su ADR.
+**Backend** · [x] hecho
+- JUnit, `StepVerifier` y `WebTestClient`; reporte de cobertura que falla por debajo de 80 % y advierte por debajo de 100 %. Las pruebas con base de datos se definen tras su ADR.
 - Pruebas: El propio reporte de cobertura.
 
 **Frontend:** No aplica
@@ -56,19 +56,19 @@ Orden: 4 · Depende de: NFR-BE-001
 
 Orden: 5 · Depende de: NFR-FE-001
 
-**Criterio de aceptación:** Pruebas unitarias y de componentes con 100 % de líneas y ramas de la lógica de negocio; flujos críticos (vender, cobrar, producir y cerrar la migración) probados de principio a fin.
+**Criterio de aceptación:** Pruebas unitarias y de componentes con al menos 80 % de líneas y ramas de todo el código, con el 100 % como meta; flujos críticos (vender, cobrar, producir y cerrar la migración) probados de principio a fin.
 
 **Backend:** No aplica
 
 **Frontend** · [ ] pendiente
-- Jest para unidades y componentes; Playwright para flujos críticos; reporte de cobertura que falla por debajo de 100 %.
+- Jest para unidades y componentes; Playwright para flujos críticos; reporte de cobertura que falla por debajo de 80 %.
 - Pruebas: El propio reporte de cobertura.
 
 ## NFR-TST-003 · Integración solo con pruebas aprobadas
 
 Orden: 6 · Depende de: NFR-TST-001, NFR-TST-002
 
-**Criterio de aceptación:** Ningún cambio se integra si falla la compilación o una prueba, o si la cobertura de la lógica de negocio baja de 100 %.
+**Criterio de aceptación:** Ningún cambio se integra si falla la compilación o una prueba, o si la cobertura baja de 80 %.
 
 **Backend** · [ ] pendiente
 - Verificación automática en cada cambio.

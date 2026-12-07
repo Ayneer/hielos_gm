@@ -1,0 +1,12 @@
+{
+    "java.test.config": {
+      "vmArgs": [
+        "-XX:+AllowRedefinitionToAddDeleteMethods",
+        "-XX:+EnableDynamicAgentLoading",
+        "-Xshare:off",
+        "--enable-native-access=ALL-UNNAMED",
+        "--sun-misc-unsafe-memory-access=allow"
+      ]
+    },
+    "java.compile.nullAnalysis.mode": "automatic"
+  }

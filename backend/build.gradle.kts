@@ -1,3 +1,6 @@
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import org.gradle.api.tasks.testing.logging.TestLogEvent
+
 plugins {
     java
     checkstyle
@@ -25,6 +28,9 @@ repositories {
     mavenCentral()
 }
 
+// NFR-TST-001: JaCoCo coverage of all production code; the build fails below 80 % of lines or branches.
+apply(from = "gradle/coverage.gradle.kts")
+
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webflux")
 
@@ -43,6 +49,8 @@ dependencies {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    // NFR-TST-001: the traceability samples are input data for TestTraceabilityRules, not real tests.
+    exclude("traceabilityfixture/**")
     jvmArgs(
         // Required by BlockHound to instrument JDK classes on Java 13+.
         "-XX:+AllowRedefinitionToAddDeleteMethods",
@@ -54,4 +62,24 @@ tasks.withType<Test> {
         "--enable-native-access=ALL-UNNAMED",
         "--sun-misc-unsafe-memory-access=allow",
     )
+    // Lists every test with its result in the console, and the full stack trace of a failure.
+    testLogging {
+        events(TestLogEvent.PASSED, TestLogEvent.SKIPPED, TestLogEvent.FAILED)
+        exceptionFormat = TestExceptionFormat.FULL
+    }
+    // Prints the totals once, after the root suite finishes.
+    addTestListener(object : TestListener {
+        override fun beforeSuite(suite: TestDescriptor) {}
+        override fun beforeTest(testDescriptor: TestDescriptor) {}
+        override fun afterTest(testDescriptor: TestDescriptor, result: TestResult) {}
+        override fun afterSuite(suite: TestDescriptor, result: TestResult) {
+            if (suite.parent == null) {
+                println(
+                    "Tests: ${result.resultType} - ${result.testCount} run, " +
+                        "${result.successfulTestCount} passed, ${result.failedTestCount} failed, " +
+                        "${result.skippedTestCount} skipped"
+                )
+            }
+        }
+    })
 }

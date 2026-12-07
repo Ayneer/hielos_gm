@@ -2,7 +2,7 @@
 
 **Estado:** aceptado  
 **Fecha:** 2026-12-07  
-**Cambios:** 2026-12-07, se agrega la sección 2 (Clean Architecture dentro de cada módulo), con sus sufijos de nombres y la estructura completa del frontend. 2026-12-07, se precisan las dependencias del frontend que la tabla de la sección 2 no cubría y se registra la herramienta que las verifica (plan de [NFR-MNT-002, frontend](../planes/NFR-MNT-002-frontend.md)).  
+**Cambios:** 2026-12-07, se agrega la sección 2 (Clean Architecture dentro de cada módulo), con sus sufijos de nombres y la estructura completa del frontend. 2026-12-07, se precisan las dependencias del frontend que la tabla de la sección 2 no cubría y se registra la herramienta que las verifica (plan de [NFR-MNT-002, frontend](../planes/NFR-MNT-002-frontend.md)). 2026-12-07, la cobertura mínima pasa de 100 % de la lógica de negocio a 80 % de todo el código, con el 100 % como meta (plan de [NFR-TST-001, backend](../planes/NFR-TST-001-backend.md)).  
 **Requisitos relacionados:** [NFR-MNT-001](../requisitos/00-no-funcionales.md#nfr-mnt-001--idioma-técnico-y-de-documentación), [NFR-MNT-002](../requisitos/00-no-funcionales.md#nfr-mnt-002--módulos-con-límites-de-dominio-claros), [NFR-TST-001](../requisitos/00-no-funcionales.md#nfr-tst-001--pruebas-del-backend), [NFR-TST-002](../requisitos/00-no-funcionales.md#nfr-tst-002--pruebas-del-frontend), [NFR-DATA-001](../requisitos/00-no-funcionales.md#nfr-data-001--importes-en-cop-con-decimales), [NFR-DATA-002](../requisitos/00-no-funcionales.md#nfr-data-002--consistencia-transaccional), [NFR-DATA-003](../requisitos/00-no-funcionales.md#nfr-data-003--reintentos-sin-duplicados), [NFR-DATA-005](../requisitos/00-no-funcionales.md#nfr-data-005--fechas-de-negocio-en-americabogota), [NFR-OPS-003](../requisitos/00-no-funcionales.md#nfr-ops-003--concurrencia), [FR-ACC-009](../requisitos/01-acceso-sedes.md#fr-acc-009--administrador-inicial), [FR-ACC-002](../requisitos/01-acceso-sedes.md#fr-acc-002--crear-y-recuperar-contraseña-por-correo)
 
 Los términos técnicos de este documento se definen en el [glosario técnico](../GLOSARIO-TECNICO.md).
@@ -51,7 +51,7 @@ Lo que pesa en la decisión, según [SPEC](../SPEC.md) y los requisitos no funci
 
 ### 2. Capas dentro de cada módulo: Clean Architecture
 
-El código de cada módulo se organiza con Clean Architecture: las reglas del negocio no dependen de Spring, de la base de datos, de la API ni de Angular, y se prueban al 100 % sin infraestructura.
+El código de cada módulo se organiza con Clean Architecture: las reglas del negocio no dependen de Spring, de la base de datos, de la API ni de Angular, y se prueban sin infraestructura.
 
 #### Backend
 
@@ -84,7 +84,7 @@ Reglas adicionales:
 - Entre módulos solo se llama al `port.in` de otro módulo. Nunca a su `usecase`, `adapter`, `controller` ni a sus `port.out`. Esa es la API pública del módulo mencionada en la sección 1.
 - Las tablas de la base (filas R2DBC) son clases del `adapter.persistence`, separadas de las entidades del `model`; el adaptador convierte entre ambas.
 - Los DTO de la API viven en `controller` y siguen el contrato OpenAPI; el `model` no conoce JSON.
-- La lógica de negocio que exige 100 % de cobertura es `model` y `usecase`, probada con dobles de los `port.out`, sin base de datos ni servidor. Los `adapter` y `controller` se cubren con pruebas de integración (Testcontainers y `WebTestClient`).
+- `model` y `usecase` se prueban con dobles de los `port.out`, sin base de datos ni servidor. Los `adapter` y `controller` se cubren con pruebas de integración (Testcontainers y `WebTestClient`). La cobertura mínima es 80 % de líneas y ramas de todo el código, con el 100 % como meta (`NFR-TST-001`).
 - Una prueba de arquitectura (por ejemplo, con ArchUnit) verifica la tabla anterior en todos los módulos (`NFR-MNT-002`).
 - `co.hielosgm.shared` solo contiene tipos del modelo comunes (por ejemplo, `Money`) y utilidades sin dependencias de infraestructura.
 
@@ -138,7 +138,7 @@ Reglas adicionales:
 - Un componente recibe sus entradas en un solo objeto (`input.required<SaleCardArgs>()`). Cada cambio crea un objeto nuevo; nunca se modifica el existente.
 - Las funciones puras propias de un módulo van en su `model`; `shared/helpers` es solo para funciones genéricas.
 - Un módulo no importa archivos de otro. `layouts` solo depende de `core` y `shared`; `shared` no depende de `features`.
-- La lógica que exige 100 % de cobertura es `model`, `mappers`, `use-cases` y `presenters`, probada con Jest y dobles de los contratos de `interfaces`, sin renderizar.
+- `model`, `mappers`, `use-cases` y `presenters` se prueban con Jest y dobles de los contratos de `interfaces`, sin renderizar. La cobertura mínima es la misma del backend (`NFR-TST-002`).
 - Una regla automática de dependencias verifica la tabla anterior (`NFR-MNT-002`) con `eslint-plugin-boundaries`, elegido en el [plan de ese requisito](../planes/NFR-MNT-002-frontend.md). Lo que la tabla no permite se rechaza.
 - Precisiones a la tabla (2026-12-07):
   - Cada carpeta puede usar archivos de su misma carpeta dentro del mismo módulo (por ejemplo, de `model` a `model`).
@@ -237,7 +237,7 @@ Fuera de este ADR. El alojamiento en AWS, las copias (`NFR-OPS-002`), la disponi
 | H2 u otra base en memoria para pruebas | Difiere de PostgreSQL en tipos, bloqueos y restricciones; las pruebas de concurrencia no serían confiables. |
 | Liquibase | Equivalente a Flyway; Flyway es más simple con migraciones en SQL plano. |
 | Capas técnicas globales (`controllers/`, `services/`, `repositories/` para todo el sistema) | Mezcla los dominios y contradice los módulos de la sección 1. |
-| Capas simples sin puertos (controlador → servicio → repositorio de Spring Data) | Más rápido, pero el negocio queda atado a R2DBC y Spring, y probarlo al 100 % exige base de datos. |
+| Capas simples sin puertos (controlador → servicio → repositorio de Spring Data) | Más rápido, pero el negocio queda atado a R2DBC y Spring, y probarlo a fondo exige base de datos. |
 | Prohibir Reactor en puertos y casos de uso | Obligaría a convertir de y hacia tipos reactivos en cada capa; todo el backend es reactivo (`NFR-BE-001`), así que se permite en puertos y casos de uso, pero no en `model`. |
 | Frontend solo con componentes y servicios (estilo Angular por defecto) | La lógica de negocio terminaría dentro de los componentes, más difícil de probar. |
 | Presentador y página en un solo componente | La lógica de pantalla solo se podría probar renderizando la plantilla. |
@@ -265,4 +265,4 @@ Fuera de este ADR. El alojamiento en AWS, las copias (`NFR-OPS-002`), la disponi
 
 - Índice y plantilla en [docs/adr/README.md](README.md).
 - ADR pendientes: autenticación y sesión; despliegue en AWS (alojamiento, copias, monitoreo, proveedor de correo y tarea programada).
-- PROJECT_RULES y el README de la raíz se actualizaron al aceptar este ADR. Los pasos concretos de `compose.yaml` y del perfil `local` se documentan en el README cuando se implementen.
+- PROJECT_RULES y el README de la raíz se actualizaron al aceptar este ADR. Los pasos concretos de `compose.yaml` y del perfil `local` se documentan en el [README del backend](../../backend/README.md) cuando se implementen.

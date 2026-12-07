@@ -28,14 +28,15 @@ usuario en español.
 * Cada criterio de aceptación tiene al menos una prueba, identificada
 con el ID del requisito.
 * Incluye casos de error y límites, no solo el caso correcto.
-* 100 % de líneas y ramas en la lógica de negocio.
+* Al menos 80 % de líneas y ramas en todo el código; el 100 % es la meta.
 * No borres, saltes ni debilites pruebas para que pasen, ni excluyas
-código de la cobertura para llegar al 100 %.
+código de la cobertura para llegar al umbral.
 * Ejecuta todas las pruebas del proyecto, no solo las nuevas.
 
 4. DOCUMENTACIÓN (en el mismo cambio)
 
-* Actualiza OpenAPI, ADR y el README del proyecto si les afecta.
+* Actualiza OpenAPI, ADR y el README del proyecto (backend/README.md
+o frontend/README.md) si les afecta.
 * Si cambió una regla o el modelo, no lo edites por tu cuenta:
 propón el cambio y espera mi aprobación.
 * Marca [x] la parte terminada en la ficha del requisito solo si todas
