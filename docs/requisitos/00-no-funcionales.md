@@ -84,7 +84,7 @@ Orden: 7 · Depende de: NFR-BE-001, NFR-FE-001
 
 **Criterio de aceptación:** Módulos desacoplados; no se exigen microservicios. Partición, datos y despliegue se registran en ADR antes de implementarse.
 
-**Backend** · [ ] pendiente
+**Backend** · [x] hecho
 - Paquetes por módulo de dominio sin dependencias circulares.
 - Pruebas: Prueba de arquitectura que rechaza dependencias no permitidas.
 
