@@ -58,6 +58,33 @@ class ContinuousVerificationRulesTests {
     }
 
     @Test
+    @DisplayName("NFR-TST-003: keeps the Gradle wrapper executable in git")
+    void gradleWrapperIsExecutableInGit() throws IOException, InterruptedException {
+        String entry = ContinuousVerificationRules.gitIndexEntry(Path.of("."), "gradlew");
+
+        assertThat(ContinuousVerificationRules.wrapperModeProblem(entry)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("NFR-TST-003: an executable wrapper in the git index passes")
+    void executableWrapperEntryPasses() {
+        assertThat(ContinuousVerificationRules.wrapperModeProblem(
+                "100755 249efbb032ce46a80c687c0723eb172e85f6a136 0\tgradlew")).isEmpty();
+    }
+
+    @ParameterizedTest(name = "NFR-TST-003: git index entry {0} is rejected with a hint")
+    @CsvSource(delimiter = '|', value = {
+        "100644 249efbb032ce46a80c687c0723eb172e85f6a136 0\tgradlew | not executable",
+        "''                                                         | not tracked"
+    })
+    void nonExecutableWrapperEntryIsRejected(String entry, String reason) {
+        assertThat(ContinuousVerificationRules.wrapperModeProblem(entry))
+                .hasValueSatisfying(problem -> assertThat(problem)
+                        .contains(reason)
+                        .contains("git update-index --chmod=+x backend/gradlew"));
+    }
+
+    @Test
     @DisplayName("NFR-TST-003: the list form of the triggers is understood")
     void listOfTriggersPasses() throws IOException {
         assertThat(ContinuousVerificationRules.violations(SAMPLES.resolve("valid-trigger-list.yml"))).isEmpty();

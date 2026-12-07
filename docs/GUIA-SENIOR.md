@@ -481,7 +481,7 @@ La regla se prueba como en el backend: `coverage-gate.spec.ts` ejecuta Jest en o
 
 ### 5.7 Verificación automática (CI)
 
-**Estado:** implementado (`NFR-TST-003`, [ADR-002](adr/ADR-002-verificacion-automatica.md)): [flujo de trabajo](../.github/workflows/verify.yml), `ContinuousVerificationRulesTests` en el backend y `continuous-verification.spec.ts` en el frontend. Falta que el responsable active el ruleset sobre `main` y demuestre en GitHub que un pull request con una prueba rota queda bloqueado; hasta entonces la ficha sigue pendiente.
+**Estado:** implementado (`NFR-TST-003`, [ADR-002](adr/ADR-002-verificacion-automatica.md)): [flujo de trabajo](../.github/workflows/verify.yml), `ContinuousVerificationRulesTests` en el backend y `continuous-verification.spec.ts` en el frontend. El ruleset sobre `main` está activo. Falta demostrar en GitHub que un pull request con una prueba rota queda bloqueado por esa prueba: el primer intento falló por el permiso de `gradlew`, ya corregido en la rama `fix/gradlew-exec`. Hasta entonces la ficha sigue pendiente.
 
 **Qué es.** Cada pull request y cada push a `main` disparan en GitHub Actions dos jobs en paralelo: `backend` ejecuta `./gradlew build` y `frontend` ejecuta `npm ci`, la instalación de Chromium y `npm run verify`. Son los mismos comandos de local, así que la integración continua no tiene reglas propias: compilar, probar y medir la cobertura de 80 % ya están en esos comandos ([5.4](#54-cobertura-80--mínimo-y-100--como-meta)).
 
@@ -496,7 +496,7 @@ La regla se prueba como en el backend: `coverage-gate.spec.ts` ejecuta Jest en o
 - Java sale de Temurin 25 y Node de `frontend/.nvmrc`, el mismo archivo que usa el equipo; el caché de Gradle y de npm acelera las ejecuciones siguientes.
 - `CI=true` cambia el comportamiento de Playwright ([5.6](#56-pruebas-de-principio-a-fin-con-playwright)), y si el job falla su reporte queda como artefacto.
 - YAML 1.1, el que lee SnakeYAML, interpreta la clave `on` como el booleano `true`; la regla del backend lo tiene en cuenta.
-- En Linux, `./gradlew` necesita el permiso de ejecución guardado en git (`100755`).
+- En Linux, `./gradlew` necesita el permiso de ejecución guardado en git (`100755`). En Windows, git usa `core.fileMode=false` y ese permiso se pierde sin avisar: pasó en el primer commit de la verificación, y el job `backend` falló con `Permission denied` antes de compilar. Desde entonces, `ContinuousVerificationRulesTests` comprueba el modo con `git ls-files -s` y falla en local con la instrucción para corregirlo.
 
 **Por qué GitHub Actions.** El repositorio ya está en GitHub, no hay servidor que mantener y el flujo es un archivo versionado y revisado como el resto. Jenkins exige operar un servidor, GitLab CI exige mover el repositorio y un hook local se puede saltar. AWS CodeBuild se reconsidera en el ADR de despliegue, que puede reutilizar estos jobs ([ADR-002](adr/ADR-002-verificacion-automatica.md#alternativas-consideradas)).
 

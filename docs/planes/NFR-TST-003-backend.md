@@ -3,7 +3,7 @@
 **Requisito:** [NFR-TST-003](../requisitos/00-no-funcionales.md#nfr-tst-003--integración-solo-con-pruebas-aprobadas)  
 **Parte:** backend  
 **Fecha:** 2026-12-07  
-**Estado:** implementado; todas las pruebas pasan en local. La parte backend sigue `[ ] pendiente` hasta demostrar en GitHub que un cambio con una prueba fallida queda rechazado.
+**Estado:** implementado; todas las pruebas pasan en local. En GitHub, el job `backend` fallaba por el permiso de `gradlew` (ver [Corrección: `gradlew` sin permiso de ejecución](#corrección-gradlew-sin-permiso-de-ejecución)). La parte backend sigue `[ ] pendiente` hasta demostrar en GitHub que un cambio con una prueba fallida queda rechazado por esa prueba.
 
 ## Criterio de aceptación
 
@@ -44,6 +44,8 @@ La parte frontend tiene su propio plan: [NFR-TST-003, frontend](NFR-TST-003-fron
 6. [x] Actualizar el README de la raíz, el README del backend, el glosario técnico, la guía senior y la ficha.
 7. [x] Completar este plan con los resultados reales y el commit sugerido.
 8. [ ] Pendiente del responsable: activar el ruleset en GitHub y demostrar que un pull request con una prueba rota queda rechazado.
+9. [x] Corregir el permiso de ejecución de `gradlew` en git y agregar la prueba que lo protege (rama `fix/gradlew-exec`).
+10. [ ] Pendiente del responsable: integrar la corrección, comprobar que `backend` queda en verde en `main` y repetir el pull request con la prueba rota.
 
 ## Pasos ejecutados
 
@@ -85,7 +87,8 @@ La parte frontend tiene su propio plan: [NFR-TST-003, frontend](NFR-TST-003-fron
 | No se integra si falla la compilación, una prueba o la cobertura baja de 80 % | `NFR-TST-003: the backend job of the real workflow runs the full Gradle build in the backend folder` (`./gradlew build` incluye la regla de `NFR-TST-001`); ejemplos `gradle-test-instead-of-build.yml`, `build-outside-backend.yml` y `java-21.yml` |
 | Un fallo no se puede ocultar | Ejemplos `step-continue-on-error.yml`, `job-continue-on-error.yml` e `ignored-failure.yml` |
 | El check obligatorio se llama `backend` | Ejemplos `missing-backend-job.yml` y `renamed-backend-job.yml` |
-| Un cambio con una prueba fallida queda rechazado | **Pendiente**: activar el ruleset y abrir en GitHub un pull request con una prueba rota |
+| El job puede ejecutar `./gradlew` en Linux | `NFR-TST-003: keeps the Gradle wrapper executable in git`; `NFR-TST-003: an executable wrapper in the git index passes`; entradas `100644 ...` y vacía rechazadas con la indicación de cómo corregirlo |
+| Un cambio con una prueba fallida queda rechazado | **Pendiente**: el PR #1 quedó bloqueado, pero el check `backend` falló por `Permission denied` en `./gradlew`, no por la prueba rota. Hay que repetirlo después de integrar la corrección |
 
 ## Resultados
 
@@ -98,15 +101,31 @@ En el equipo del desarrollador (Windows, Amazon Corretto 25.0.5.1, `TEMP` y `TMP
 
 ## Riesgos y pendientes
 
-- **Pendiente del responsable:** hacer push, activar el ruleset sobre `main` (pasos en el [README de la raíz](../../README.md#activar-el-bloqueo-en-github)), abrir un pull request con una prueba rota y comprobar que el check `backend` queda en rojo y la integración bloqueada. Después se marca `[x] hecho`.
+- **Pendiente del responsable:** integrar `fix/gradlew-exec`, comprobar que el check `backend` queda en verde y repetir el pull request con una prueba rota: el log del check `backend` debe mostrar el fallo de esa prueba. Después se marca `[x] hecho`.
 - En un repositorio privado con GitHub Free, el ruleset no se aplica; hace falta repositorio público o GitHub Pro ([ADR-002](../adr/ADR-002-verificacion-automatica.md#consecuencias)).
-- El flujo todavía no se ha ejecutado en GitHub: la primera ejecución puede revelar diferencias de Linux (por ejemplo, `CoverageGateTests` ejecuta `./gradlew` en otro proceso; ya se probó en Linux en `NFR-TST-001`).
+- El job `backend` todavía no ha terminado en verde en GitHub: la primera ejecución con el permiso corregido puede revelar otras diferencias de Linux (por ejemplo, `CoverageGateTests` ejecuta `./gradlew` en otro proceso; ya se probó en Linux en `NFR-TST-001`).
 - `actionlint` no se ejecutó.
 - La regla revisa la forma del flujo, no su ejecución: un error de sintaxis de GitHub Actions que SnakeYAML acepte solo se verá en GitHub.
 
+## Corrección: `gradlew` sin permiso de ejecución
+
+**Síntoma.** En el PR #1 (rama `test/broken_pr_ckeck`, commit `a1bbb53`, con una prueba del backend rota a propósito), el check `backend` falló a los 17 s con `Permission denied` al ejecutar `./gradlew build`. El responsable lo confirmó en el log del job. El check falló antes de compilar, así que no demuestra que una prueba fallida rechace el cambio, y habría fallado igual en cualquier pull request.
+
+**Causa.** En Windows, git trabaja con `core.fileMode=false` y no lee el permiso de ejecución de los archivos. El cambio de índice a `100755` (paso 7) no quedó en el commit `384d88e` (`ci(NFR-TST-003): ...`): `git ls-tree 384d88e backend/gradlew` muestra `100644`.
+
+**Corrección**, en la rama `fix/gradlew-exec`, creada desde `main` (`main` igual a `origin/main`, `384d88e`):
+
+1. Prueba primero: `ContinuousVerificationRulesTests` agrega `NFR-TST-003: keeps the Gradle wrapper executable in git`, que ejecuta `git ls-files -s -- gradlew` en `backend/` y exige el modo `100755`. La lectura del modo está en el método puro `ContinuousVerificationRules.wrapperModeProblem`, probado con una entrada `100755` (pasa), una `100644` (rechazada) y una vacía (archivo sin rastrear, rechazada); el mensaje de error dice cómo corregirlo. Si git no está disponible o termina con error, la prueba falla con una excepción; nunca pasa en silencio.
+2. Con los métodos vacíos, las 2 pruebas de rechazo fallaron. Con la regla implementada y el modo todavía en `100644`, falló la prueba real con `backend/gradlew is not executable in git (mode 100644, expected 100755); run git update-index --chmod=+x backend/gradlew`.
+3. `git update-index --chmod=+x backend/gradlew`: `git ls-files -s backend/gradlew` muestra `100755 249efbb032ce46a80c687c0723eb172e85f6a136 0\tbackend/gradlew`.
+4. `.\gradlew.bat clean build` (`TEMP` y `TMP` en `C:\tmp`): BUILD SUCCESSFUL, código de salida 0; 94 pruebas, 94 aprobadas, 0 fallos, 0 omitidas (90 anteriores y 4 nuevas); `Coverage: lines 100.0 %, branches none (minimum 80 %, target 100 %)`. El frontend no cambia.
+
+Desde ahora, la prueba falla en cualquier equipo si el wrapper pierde el permiso, antes de llegar a GitHub.
+
 ## Commit sugerido
 
+El commit `ci(NFR-TST-003): verify build, tests and coverage on every change` ya está en `main` (`384d88e`). Para la corrección, en la rama `fix/gradlew-exec`:
+
 ```
-git add .github README.md docs backend frontend
-git commit -m "ci(NFR-TST-003): verify build, tests and coverage on every change"
+git commit -m "fix(NFR-TST-003): make the Gradle wrapper executable on Linux"
 ```

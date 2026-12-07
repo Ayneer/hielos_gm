@@ -14,6 +14,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
@@ -33,6 +34,9 @@ import org.yaml.snakeyaml.constructor.SafeConstructor;
  *     <li>{@code noContinueOnError}: no job or step turns a failure into a success.</li>
  *     <li>{@code noIgnoredFailure}: no shell command ignores its exit code with {@code || true} or similar.</li>
  * </ul>
+ *
+ * <p>{@link #wrapperModeProblem(String)} also checks that {@code backend/gradlew} is executable in git (mode
+ * {@code 100755}), because the job runs {@code ./gradlew} on Linux.
  */
 final class ContinuousVerificationRules {
 
@@ -40,6 +44,9 @@ final class ContinuousVerificationRules {
     private static final String MAIN = "main";
     private static final String BUILD_COMMAND = "./gradlew build";
     private static final String SETUP_JAVA = "actions/setup-java@";
+    private static final String EXECUTABLE_MODE = "100755";
+    private static final String WRAPPER_FIX = "git update-index --chmod=+x backend/gradlew";
+    private static final long GIT_TIMEOUT_SECONDS = 30;
     private static final Pattern IGNORED_FAILURE = Pattern.compile("\\|\\|\\s*(?:true\\b|exit\\s+0\\b|:(?=\\s|$))",
             Pattern.MULTILINE);
 
@@ -90,6 +97,40 @@ final class ContinuousVerificationRules {
             }
         }
         return runs;
+    }
+
+    /**
+     * Returns the git index entry of a file ({@code git ls-files -s -- <file>}), or an empty string if git does
+     * not track it. Fails if git is not available or exits with an error, so the check never passes silently.
+     */
+    static String gitIndexEntry(Path folder, String file) throws IOException, InterruptedException {
+        Process git = new ProcessBuilder("git", "ls-files", "-s", "--", file)
+                .directory(folder.toFile())
+                .redirectErrorStream(true)
+                .start();
+        String output = new String(git.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
+        if (!git.waitFor(GIT_TIMEOUT_SECONDS, TimeUnit.SECONDS) || git.exitValue() != 0) {
+            throw new IllegalStateException("git ls-files failed for " + file + ": " + output);
+        }
+        return output;
+    }
+
+    /**
+     * Returns why the git index entry of the Gradle wrapper would not run on Linux, or nothing if its mode is
+     * {@code 100755}. GitHub Actions runs {@code ./gradlew}, which needs the executable bit stored in git;
+     * Windows clones with {@code core.fileMode=false} do not keep it on their own.
+     */
+    static Optional<String> wrapperModeProblem(String indexEntry) {
+        String entry = indexEntry.strip();
+        if (entry.isEmpty()) {
+            return Optional.of("backend/gradlew is not tracked by git; add it and run " + WRAPPER_FIX);
+        }
+        String mode = entry.split("\\s+", 2)[0];
+        if (!EXECUTABLE_MODE.equals(mode)) {
+            return Optional.of("backend/gradlew is not executable in git (mode " + mode + ", expected "
+                    + EXECUTABLE_MODE + "); run " + WRAPPER_FIX);
+        }
+        return Optional.empty();
     }
 
     private static void check(Set<String> violated, String rule, boolean satisfied) {
