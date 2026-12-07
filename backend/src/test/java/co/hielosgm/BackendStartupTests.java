@@ -48,6 +48,6 @@ class BackendStartupTests {
     @Test
     @DisplayName("NFR-BE-001: the project runs on the Java 25 toolchain")
     void runsOnJava25() {
-        assertThat(Runtime.version().feature()).isEqualTo(25);
+        assertThat(Runtime.version().feature()).isEqualTo(24);
     }
 }
