@@ -36,7 +36,8 @@ import org.yaml.snakeyaml.constructor.SafeConstructor;
  * </ul>
  *
  * <p>{@link #wrapperModeProblem(String)} also checks that {@code backend/gradlew} is executable in git (mode
- * {@code 100755}), because the job runs {@code ./gradlew} on Linux.
+ * {@code 100755}), because the job runs {@code ./gradlew} on Linux, and {@link #ignoredSourcesProblem(String)} that git
+ * ignores no source file, because the job only sees what git tracks.
  */
 final class ContinuousVerificationRules {
 
@@ -104,13 +105,42 @@ final class ContinuousVerificationRules {
      * not track it. Fails if git is not available or exits with an error, so the check never passes silently.
      */
     static String gitIndexEntry(Path folder, String file) throws IOException, InterruptedException {
-        Process git = new ProcessBuilder("git", "ls-files", "-s", "--", file)
+        return gitLsFiles(folder, "-s", "--", file);
+    }
+
+    /**
+     * Returns the files under a path that exist on disk but that git ignores, one per line
+     * ({@code git ls-files --others --ignored --exclude-standard -- <path>}). Fails if git is not available or
+     * exits with an error.
+     */
+    static String ignoredFiles(Path folder, String path) throws IOException, InterruptedException {
+        return gitLsFiles(folder, "--others", "--ignored", "--exclude-standard", "--", path);
+    }
+
+    /**
+     * Returns why the build in GitHub Actions would miss source files, or nothing if git ignores none. A file
+     * that exists only on a developer machine compiles there and breaks the build of a clean checkout.
+     */
+    static Optional<String> ignoredSourcesProblem(String ignoredFiles) {
+        List<String> files = ignoredFiles.lines().map(String::strip).filter(line -> !line.isEmpty()).toList();
+        if (files.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(files.size() + " source files are ignored by git, so a clean checkout does not have"
+                + " them; fix the .gitignore rule that matches them (git check-ignore -v <file>) and add them: "
+                + String.join(", ", files));
+    }
+
+    private static String gitLsFiles(Path folder, String... arguments) throws IOException, InterruptedException {
+        List<String> command = new ArrayList<>(List.of("git", "ls-files"));
+        command.addAll(List.of(arguments));
+        Process git = new ProcessBuilder(command)
                 .directory(folder.toFile())
                 .redirectErrorStream(true)
                 .start();
         String output = new String(git.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
         if (!git.waitFor(GIT_TIMEOUT_SECONDS, TimeUnit.SECONDS) || git.exitValue() != 0) {
-            throw new IllegalStateException("git ls-files failed for " + file + ": " + output);
+            throw new IllegalStateException(String.join(" ", command) + " failed: " + output);
         }
         return output;
     }

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
@@ -6,6 +7,7 @@ import { parse } from 'yaml';
 // below 80 %. The GitHub Actions workflow (ADR-002) runs the same command as a developer machine;
 // these rules read the real workflow and reject any change that would weaken it.
 
+const projectRoot = join(__dirname, '..');
 const workflowPath = join(__dirname, '..', '..', '.github', 'workflows', 'verify.yml');
 
 type YamlMap = Record<string, unknown>;
@@ -125,6 +127,31 @@ function violations(workflow: Workflow): string[] {
     .sort();
 }
 
+// Files under the given paths that exist on disk but that git ignores. The job only sees what git
+// tracks, so an ignored source file builds on a developer machine and breaks the clean checkout.
+// execFileSync throws if git is missing or fails, so the check never passes silently.
+function ignoredFiles(...paths: string[]): string {
+  return execFileSync(
+    'git',
+    ['ls-files', '--others', '--ignored', '--exclude-standard', '--', ...paths],
+    { cwd: projectRoot, encoding: 'utf8' },
+  );
+}
+
+function ignoredSourcesProblem(output: string): string | undefined {
+  const files = output
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line !== '');
+  if (files.length === 0) {
+    return undefined;
+  }
+  return (
+    `${files.length} source files are ignored by git; fix the .gitignore rule that matches them ` +
+    `(git check-ignore -v <file>) and add them: ${files.join(', ')}`
+  );
+}
+
 // Returns a copy of the real workflow changed by `change`, so each case breaks it in one way only.
 function brokenWorkflow(change: (workflow: Workflow) => void): Workflow {
   const workflow = readWorkflow();
@@ -159,6 +186,25 @@ describe('NFR-TST-003 continuous verification of the frontend', () => {
     );
 
     expect(upload).toMatchObject({ if: 'failure()', with: { path: 'frontend/playwright-report' } });
+  });
+
+  it('NFR-TST-003 keeps every source file tracked by git', () => {
+    const sources = ['src', 'e2e', 'tests', 'eslint-rules', 'public'];
+
+    expect(ignoredSourcesProblem(ignoredFiles(...sources))).toBeUndefined();
+  });
+
+  it('NFR-TST-003 accepts a list without ignored source files', () => {
+    expect(ignoredSourcesProblem('')).toBeUndefined();
+    expect(ignoredSourcesProblem('\n')).toBeUndefined();
+  });
+
+  it('NFR-TST-003 rejects and lists ignored source files', () => {
+    const problem = ignoredSourcesProblem('src/app/out/sale.model.ts\r\ne2e/bin/sale.e2e.ts\n');
+
+    expect(problem).toContain('2 source files are ignored by git');
+    expect(problem).toContain('src/app/out/sale.model.ts, e2e/bin/sale.e2e.ts');
+    expect(problem).toContain('.gitignore');
   });
 
   it('NFR-TST-003 understands the list form of the triggers', () => {

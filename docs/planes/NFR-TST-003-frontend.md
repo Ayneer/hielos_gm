@@ -44,6 +44,7 @@ La parte backend tiene su propio plan: [NFR-TST-003, backend](NFR-TST-003-backen
 6. [x] Actualizar el README del frontend y, junto con la parte backend, el README de la raíz, el glosario, la guía senior y la ficha.
 7. [x] Completar este plan con los resultados reales y el commit sugerido.
 8. [ ] Pendiente del responsable: activar el ruleset en GitHub y demostrar que un pull request con una prueba rota queda rechazado.
+9. [x] Agregar la prueba que falla si git ignora algún archivo fuente del frontend (rama `fix/gradlew-exec`).
 
 ## Pasos ejecutados
 
@@ -95,15 +96,22 @@ En el equipo del desarrollador (Windows, Node 26.14.0, npm 11.21.3), desde `fron
 
 - **Pendiente del responsable:** hacer push, activar el ruleset sobre `main` (pasos en el [README de la raíz](../../README.md#activar-el-bloqueo-en-github)), abrir un pull request con una prueba rota y comprobar que el check `frontend` queda en rojo y la integración bloqueada. Después se marca `[x] hecho`.
 - En un repositorio privado con GitHub Free, el ruleset no se aplica ([ADR-002](../adr/ADR-002-verificacion-automatica.md#consecuencias)).
-- El job `frontend` no se ha ejecutado todavía en Linux con `npx playwright install --with-deps chromium`; la primera ejecución en GitHub lo confirmará.
+- El job `frontend` ya pasó en GitHub, con `npx playwright install --with-deps chromium`, en el PR #1.
 - `actionlint` no se ejecutó.
 - Siguen los pendientes de `NFR-TST-002`: las pruebas de principio a fin de los flujos críticos.
 
+## Corrección: fuentes ignoradas por git
+
+En el backend, una regla `out/` sin anclar en `backend/.gitignore` ignoraba los paquetes `port/out`, y el job `backend` falló en GitHub por archivos que solo existían en el disco ([detalle en el plan del backend](NFR-TST-003-backend.md#corrección-fuentes-de-portout-ignoradas-por-git)). En `frontend/` no había archivos fuente ignorados, pero se agregó la misma protección:
+
+1. `continuous-verification.spec.ts` agrega `NFR-TST-003 keeps every source file tracked by git`, que ejecuta `git ls-files --others --ignored --exclude-standard` sobre `src`, `e2e`, `tests`, `eslint-rules` y `public`, y falla si devuelve algún archivo. La lectura de la salida, `ignoredSourcesProblem`, se prueba con una salida vacía (pasa) y con dos archivos (rechazada, con la lista y la indicación de revisar el `.gitignore`). Si git no está disponible o falla, `execFileSync` lanza un error y la prueba falla.
+2. Se comprobó en rojo creando un archivo ignorado temporal, `src/app/.idea/ignored.ts`: la prueba falló con `1 source files are ignored by git; ... src/app/.idea/ignored.ts`. Se borró el archivo y la prueba pasó.
+3. `npm run verify`: código de salida 0. cspell revisó 29 archivos sin problemas; build de producción de 424,95 kB; Jest con 9 suites y 201 pruebas (198 anteriores y 3 nuevas); 100 % de sentencias, ramas, funciones y líneas; Playwright con 4 pruebas aprobadas.
+
 ## Commit sugerido
 
-Un solo commit con las dos partes:
+El commit `ci(NFR-TST-003): verify build, tests and coverage on every change` ya está en `main` (`384d88e`). Esta corrección va junto con la del backend, en la rama `fix/gradlew-exec`:
 
 ```
-git add .github README.md docs backend frontend
-git commit -m "ci(NFR-TST-003): verify build, tests and coverage on every change"
+git commit -m "fix(NFR-TST-003): track ignored port/out sources and guard against it"
 ```

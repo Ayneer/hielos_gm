@@ -85,6 +85,35 @@ class ContinuousVerificationRulesTests {
     }
 
     @Test
+    @DisplayName("NFR-TST-003: keeps every source file tracked by git")
+    void everySourceFileIsTracked() throws IOException, InterruptedException {
+        String ignored = ContinuousVerificationRules.ignoredFiles(Path.of("."), "src");
+
+        assertThat(ContinuousVerificationRules.ignoredSourcesProblem(ignored)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("NFR-TST-003: no ignored source files pass")
+    void noIgnoredSourcesPass() {
+        assertThat(ContinuousVerificationRules.ignoredSourcesProblem("")).isEmpty();
+        assertThat(ContinuousVerificationRules.ignoredSourcesProblem("\n")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("NFR-TST-003: ignored source files are rejected and listed")
+    void ignoredSourcesAreRejected() {
+        String ignored = "src/test/java/sample/port/out/SaleRepositoryPort.java\n"
+                + "src/main/java/sample/bin/Tool.java\n";
+
+        assertThat(ContinuousVerificationRules.ignoredSourcesProblem(ignored))
+                .hasValueSatisfying(problem -> assertThat(problem)
+                        .contains("2 source files are ignored by git")
+                        .contains("src/test/java/sample/port/out/SaleRepositoryPort.java")
+                        .contains("src/main/java/sample/bin/Tool.java")
+                        .contains(".gitignore"));
+    }
+
+    @Test
     @DisplayName("NFR-TST-003: the list form of the triggers is understood")
     void listOfTriggersPasses() throws IOException {
         assertThat(ContinuousVerificationRules.violations(SAMPLES.resolve("valid-trigger-list.yml"))).isEmpty();

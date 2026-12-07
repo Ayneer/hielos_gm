@@ -3,7 +3,7 @@
 **Requisito:** [NFR-TST-003](../requisitos/00-no-funcionales.md#nfr-tst-003--integración-solo-con-pruebas-aprobadas)  
 **Parte:** backend  
 **Fecha:** 2026-12-07  
-**Estado:** implementado; todas las pruebas pasan en local. En GitHub, el job `backend` fallaba por el permiso de `gradlew` (ver [Corrección: `gradlew` sin permiso de ejecución](#corrección-gradlew-sin-permiso-de-ejecución)). La parte backend sigue `[ ] pendiente` hasta demostrar en GitHub que un cambio con una prueba fallida queda rechazado por esa prueba.
+**Estado:** implementado; todas las pruebas pasan en local. En GitHub, el job `backend` falló primero por el permiso de `gradlew` y después por fuentes de `port/out` que git ignoraba (ver [Corrección: `gradlew` sin permiso de ejecución](#corrección-gradlew-sin-permiso-de-ejecución) y [Corrección: fuentes de `port/out` ignoradas por git](#corrección-fuentes-de-portout-ignoradas-por-git)). La parte backend sigue `[ ] pendiente` hasta demostrar en GitHub que un cambio con una prueba fallida queda rechazado por esa prueba.
 
 ## Criterio de aceptación
 
@@ -45,7 +45,8 @@ La parte frontend tiene su propio plan: [NFR-TST-003, frontend](NFR-TST-003-fron
 7. [x] Completar este plan con los resultados reales y el commit sugerido.
 8. [ ] Pendiente del responsable: activar el ruleset en GitHub y demostrar que un pull request con una prueba rota queda rechazado.
 9. [x] Corregir el permiso de ejecución de `gradlew` en git y agregar la prueba que lo protege (rama `fix/gradlew-exec`).
-10. [ ] Pendiente del responsable: integrar la corrección, comprobar que `backend` queda en verde en `main` y repetir el pull request con la prueba rota.
+10. [x] Anclar las reglas `out/` y `bin/` de `backend/.gitignore`, agregar los 11 archivos de `port/out` que faltaban y la prueba que lo protege (rama `fix/gradlew-exec`).
+11. [ ] Pendiente del responsable: integrar las correcciones, comprobar que `backend` queda en verde en `main` y repetir el pull request con la prueba rota.
 
 ## Pasos ejecutados
 
@@ -88,6 +89,7 @@ La parte frontend tiene su propio plan: [NFR-TST-003, frontend](NFR-TST-003-fron
 | Un fallo no se puede ocultar | Ejemplos `step-continue-on-error.yml`, `job-continue-on-error.yml` e `ignored-failure.yml` |
 | El check obligatorio se llama `backend` | Ejemplos `missing-backend-job.yml` y `renamed-backend-job.yml` |
 | El job puede ejecutar `./gradlew` en Linux | `NFR-TST-003: keeps the Gradle wrapper executable in git`; `NFR-TST-003: an executable wrapper in the git index passes`; entradas `100644 ...` y vacía rechazadas con la indicación de cómo corregirlo |
+| El job compila lo mismo que un equipo de desarrollo | `NFR-TST-003: keeps every source file tracked by git`; `NFR-TST-003: no ignored source files pass`; `NFR-TST-003: ignored source files are rejected and listed`; build de una copia limpia del índice |
 | Un cambio con una prueba fallida queda rechazado | **Pendiente**: el PR #1 quedó bloqueado, pero el check `backend` falló por `Permission denied` en `./gradlew`, no por la prueba rota. Hay que repetirlo después de integrar la corrección |
 
 ## Resultados
@@ -120,12 +122,39 @@ En el equipo del desarrollador (Windows, Amazon Corretto 25.0.5.1, `TEMP` y `TMP
 3. `git update-index --chmod=+x backend/gradlew`: `git ls-files -s backend/gradlew` muestra `100755 249efbb032ce46a80c687c0723eb172e85f6a136 0\tbackend/gradlew`.
 4. `.\gradlew.bat clean build` (`TEMP` y `TMP` en `C:\tmp`): BUILD SUCCESSFUL, código de salida 0; 94 pruebas, 94 aprobadas, 0 fallos, 0 omitidas (90 anteriores y 4 nuevas); `Coverage: lines 100.0 %, branches none (minimum 80 %, target 100 %)`. El frontend no cambia.
 
-Desde ahora, la prueba falla en cualquier equipo si el wrapper pierde el permiso, antes de llegar a GitHub.
+Desde ahora, la prueba falla en cualquier equipo si el wrapper pierde el permiso, antes de llegar a GitHub. Esta corrección quedó en el commit `c1fbc6a` de la rama `fix/gradlew-exec`.
+
+## Corrección: fuentes de `port/out` ignoradas por git
+
+**Síntoma.** En el pull request de `fix/gradlew-exec`, el job `backend` ya ejecutó `./gradlew`, pero falló con 31 errores de compilación en las pruebas: `package ....port.out does not exist` y `cannot find symbol SaleRepositoryPort` o `StockRepositoryPort` en los ejemplos de `conventionsfixture` y `modulesfixture`. En local compilaba porque los archivos existen en el disco.
+
+**Causa.** `backend/.gitignore` tenía la regla `out/` (carpeta de salida de IntelliJ) sin anclar, así que ignoraba **cualquier** carpeta `out/`, también los paquetes `port/out` de Clean Architecture ([ADR-001, sección 2](../adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture)). `git check-ignore -v` lo confirmó:
+
+```
+backend/.gitignore:6:out/	backend/src/test/java/modulesfixture/invalid/inporttooutport/sales/port/out/SaleRepositoryPort.java
+```
+
+Ningún `port/out` llegó a git desde que existen los ejemplos de `NFR-MNT-001` y `NFR-MNT-002`. Habría pasado lo mismo con el primer puerto de salida real del código de producción. La regla `bin/` (salida de Eclipse y VS Code) tenía el mismo riesgo con un paquete `bin`.
+
+**Corrección**, sobre la rama `fix/gradlew-exec`:
+
+1. Prueba primero: `ContinuousVerificationRulesTests` agrega `NFR-TST-003: keeps every source file tracked by git`, que ejecuta `git ls-files --others --ignored --exclude-standard -- src` en `backend/` y falla si devuelve algún archivo. La lectura de la salida está en el método puro `ContinuousVerificationRules.ignoredSourcesProblem`, probado con una salida vacía (pasa) y con dos archivos (rechazada, con la lista y la indicación de revisar el `.gitignore`). Si git no está disponible o termina con error, la prueba falla; nunca pasa en silencio. Con los métodos vacíos falló la prueba de rechazo; con la regla implementada y el `.gitignore` sin corregir falló la prueba real, con `11 source files are ignored by git, ...` y la lista de archivos.
+2. `backend/.gitignore`: `out/` pasa a `/out/` y `bin/` a `/bin/`, anclados a la raíz de `backend/`, donde los crean los IDE. Las demás reglas no cambian.
+3. Se agregaron a git los 11 archivos que faltaban, todos interfaces de ejemplo de puertos de salida:
+   - `conventionsfixture`: `invalid/adapterwithoutsuffix/sales/port/out/SaleRepositoryPort.java`, `invalid/outportwithoutsuffix/sales/port/out/SaleRepository.java` y `valid/sales/port/out/SaleRepositoryPort.java`.
+   - `modulesfixture`: `SaleRepositoryPort.java` en `invalid/adaptertootherinport`, `invalid/adaptertousecase`, `invalid/controllertooutport`, `invalid/inporttooutport` y `valid`, y `StockRepositoryPort.java` en `invalid/crossmoduleadapter`, `invalid/crossmoduleoutport` y `valid`.
+4. `git ls-files --others --ignored --exclude-standard -- backend/src frontend/src` queda vacío; en el resto del repositorio solo quedan ignoradas carpetas generadas (`build/`, `node_modules/`, `coverage/`, `dist/`, `.gradle/`, `.angular/`). `git ls-files -s backend/gradlew` sigue en `100755`.
+5. La parte frontend agrega la misma prueba ([plan](NFR-TST-003-frontend.md#corrección-fuentes-ignoradas-por-git)); en `frontend/` no había archivos ignorados.
+
+**Resultados.**
+
+- **Copia limpia del índice**, que imita el checkout de GitHub: `git checkout-index -a --prefix=C:\tmp\hgm-index\`, y como las pruebas nuevas usan git, `git init`, `git add -A` y `git update-index --chmod=+x backend/gradlew` en esa copia. Después, `.\gradlew.bat build`: BUILD SUCCESSFUL, código de salida 0; 97 pruebas, 97 aprobadas, 0 fallos, 0 omitidas; `Coverage: lines 100.0 %, branches none (minimum 80 %, target 100 %)`. La copia se borró al terminar.
+- **Repositorio real**, `.\gradlew.bat build` (`TEMP` y `TMP` en `C:\tmp`): BUILD SUCCESSFUL, código de salida 0; 97 pruebas, 97 aprobadas (94 anteriores y 3 nuevas); la misma línea de cobertura.
 
 ## Commit sugerido
 
-El commit `ci(NFR-TST-003): verify build, tests and coverage on every change` ya está en `main` (`384d88e`). Para la corrección, en la rama `fix/gradlew-exec`:
+El commit `ci(NFR-TST-003): verify build, tests and coverage on every change` ya está en `main` (`384d88e`), y `fix(NFR-TST-003): make the Gradle wrapper executable on Linux` en `fix/gradlew-exec` (`c1fbc6a`). Para esta corrección, en la misma rama:
 
 ```
-git commit -m "fix(NFR-TST-003): make the Gradle wrapper executable on Linux"
+git commit -m "fix(NFR-TST-003): track ignored port/out sources and guard against it"
 ```
