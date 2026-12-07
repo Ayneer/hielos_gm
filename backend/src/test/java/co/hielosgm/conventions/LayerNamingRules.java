@@ -18,7 +18,8 @@ import java.util.function.Predicate;
  *
  * <p>Every module lives in {@code <root>.<module>} and has the layers {@code model}, {@code port.in},
  * {@code port.out}, {@code usecase}, {@code adapter} and {@code controller}. The module {@code shared}
- * has no layers. Dependency rules between layers belong to NFR-MNT-002 and are not checked here.
+ * has no layers. Dependency rules between modules and layers belong to NFR-MNT-002 and live in
+ * {@link ModuleBoundaryRules}.
  */
 final class LayerNamingRules {
 

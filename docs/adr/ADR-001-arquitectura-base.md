@@ -2,7 +2,7 @@
 
 **Estado:** aceptado  
 **Fecha:** 2026-12-07  
-**Cambios:** 2026-12-07, se agrega la sección 2 (Clean Architecture dentro de cada módulo), con sus sufijos de nombres y la estructura completa del frontend.  
+**Cambios:** 2026-12-07, se agrega la sección 2 (Clean Architecture dentro de cada módulo), con sus sufijos de nombres y la estructura completa del frontend. 2026-12-07, se precisan las dependencias del frontend que la tabla de la sección 2 no cubría y se registra la herramienta que las verifica (plan de [NFR-MNT-002, frontend](../planes/NFR-MNT-002-frontend.md)).  
 **Requisitos relacionados:** [NFR-MNT-001](../requisitos/00-no-funcionales.md#nfr-mnt-001--idioma-técnico-y-de-documentación), [NFR-MNT-002](../requisitos/00-no-funcionales.md#nfr-mnt-002--módulos-con-límites-de-dominio-claros), [NFR-TST-001](../requisitos/00-no-funcionales.md#nfr-tst-001--pruebas-del-backend), [NFR-TST-002](../requisitos/00-no-funcionales.md#nfr-tst-002--pruebas-del-frontend), [NFR-DATA-001](../requisitos/00-no-funcionales.md#nfr-data-001--importes-en-cop-con-decimales), [NFR-DATA-002](../requisitos/00-no-funcionales.md#nfr-data-002--consistencia-transaccional), [NFR-DATA-003](../requisitos/00-no-funcionales.md#nfr-data-003--reintentos-sin-duplicados), [NFR-DATA-005](../requisitos/00-no-funcionales.md#nfr-data-005--fechas-de-negocio-en-americabogota), [NFR-OPS-003](../requisitos/00-no-funcionales.md#nfr-ops-003--concurrencia), [FR-ACC-009](../requisitos/01-acceso-sedes.md#fr-acc-009--administrador-inicial), [FR-ACC-002](../requisitos/01-acceso-sedes.md#fr-acc-002--crear-y-recuperar-contraseña-por-correo)
 
 Los términos técnicos de este documento se definen en el [glosario técnico](../GLOSARIO-TECNICO.md).
@@ -139,7 +139,15 @@ Reglas adicionales:
 - Las funciones puras propias de un módulo van en su `model`; `shared/helpers` es solo para funciones genéricas.
 - Un módulo no importa archivos de otro. `layouts` solo depende de `core` y `shared`; `shared` no depende de `features`.
 - La lógica que exige 100 % de cobertura es `model`, `mappers`, `use-cases` y `presenters`, probada con Jest y dobles de los contratos de `interfaces`, sin renderizar.
-- Una regla automática de dependencias (por ejemplo, `eslint-plugin-boundaries`) verifica la tabla anterior (`NFR-MNT-002`). La herramienta se elige en el plan de ese requisito.
+- Una regla automática de dependencias verifica la tabla anterior (`NFR-MNT-002`) con `eslint-plugin-boundaries`, elegido en el [plan de ese requisito](../planes/NFR-MNT-002-frontend.md). Lo que la tabla no permite se rechaza.
+- Precisiones a la tabla (2026-12-07):
+  - Cada carpeta puede usar archivos de su misma carpeta dentro del mismo módulo (por ejemplo, de `model` a `model`).
+  - Toda carpeta que puede usar `model` también puede usar `shared/model`; `interfaces` también puede usar `shared/interfaces`.
+  - `shared` solo depende de `shared`, y `shared/model` solo de `shared/model`; `core` depende de `core` y `shared`; `layouts`, de `layouts`, `core` y `shared`.
+  - Los archivos raíz (`app.ts`, `app.config.ts`, `app.routes.ts`) usan `core`, `layouts` y `shared`, y entran a un módulo solo con un `import()` dinámico de su `<module>.routes.ts`. Un import estático de `features/` desde fuera del módulo es un error; así cada módulo se carga de forma diferida.
+  - `model` (de un módulo y de `shared`) no importa paquetes externos como `@angular/*` o `rxjs`; las demás carpetas sí pueden.
+  - Una prueba (`*.spec.ts`) puede usar cualquier carpeta de su propio módulo para armar dobles, pero nunca otro módulo.
+  - Importar un archivo local que no pertenece a ninguna carpeta de la tabla es un error. `core` se trata como una sola carpeta mientras no se detallen sus subcarpetas.
 
 #### Nombres
 

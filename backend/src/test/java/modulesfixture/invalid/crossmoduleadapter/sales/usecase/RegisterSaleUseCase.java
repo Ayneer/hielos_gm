@@ -1,0 +1,15 @@
+package modulesfixture.invalid.crossmoduleadapter.sales.usecase;
+
+import modulesfixture.invalid.crossmoduleadapter.inventory.adapter.persistence.StockR2dbcAdapter;
+import modulesfixture.invalid.crossmoduleadapter.sales.port.in.RegisterSalePort;
+
+/**
+ * Uses the adapter of another module.
+ */
+public class RegisterSaleUseCase implements RegisterSalePort {
+
+    @Override
+    public int register() {
+        return new StockR2dbcAdapter().count();
+    }
+}

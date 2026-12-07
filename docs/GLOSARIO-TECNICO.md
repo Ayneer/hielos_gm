@@ -20,6 +20,7 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | Bloqueo de fila (`SELECT ... FOR UPDATE`) | Instrucción que reserva filas de la base mientras dura una transacción, para que otra operación simultánea espere y no se descuente dos veces el mismo inventario o dinero. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Bloqueo optimista | Técnica de concurrencia: cada registro lleva un número de versión y, si otro usuario lo cambió mientras tanto, el guardado se rechaza en lugar de sobrescribir. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Bootstrap | Biblioteca de estilos CSS que da la rejilla adaptable para celular, tablet y escritorio. | `NFR-FE-001` |
+| Bundle inicial | Archivos JavaScript que el navegador descarga al abrir la aplicación, antes de entrar a ningún módulo. La carga diferida lo mantiene pequeño. | `NFR-MNT-002` |
 | Bytecode | Código intermedio que genera el compilador de Java (archivos `.class`) y que ejecuta la JVM. ArchUnit analiza el bytecode, no el texto del código. | `NFR-MNT-001` |
 | Carga diferida (lazy loading) | El frontend descarga el código de un módulo solo cuando el usuario entra en él, lo que acelera la primera carga. | `NFR-MNT-002` |
 | Caso de uso | Acción completa del negocio que un usuario puede pedir, como registrar una venta. Coordina el modelo y los puertos. Vive en `usecase` (backend) y `use-cases` (frontend). | [ADR-001](adr/ADR-001-arquitectura-base.md) |
@@ -39,7 +40,8 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | Docker Compose | Herramienta de Docker que levanta varios contenedores descritos en un archivo `compose.yaml` con un solo comando (`docker compose up -d`). | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | DTO (objeto de transferencia de datos) | Clase que representa exactamente los datos que viajan en la API. Se convierte al modelo y desde él. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Endpoint | Dirección concreta de la API que atiende una operación, por ejemplo, `POST /api/v1/sales`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
-| ESLint | Herramienta que revisa el código TypeScript y las plantillas del frontend contra reglas de nombres y estilo (con `typescript-eslint` y `angular-eslint`), y una regla propia que verifica carpetas, archivos y sufijos por capa. Su configuración está en `frontend/eslint.config.js`. | `NFR-MNT-001` |
+| ESLint | Herramienta que revisa el código TypeScript y las plantillas del frontend contra reglas de nombres y estilo (con `typescript-eslint` y `angular-eslint`), con una regla propia que verifica carpetas, archivos y sufijos por capa, y `eslint-plugin-boundaries`, que verifica las dependencias entre módulos y capas. Su configuración está en `frontend/eslint.config.js`. | `NFR-MNT-001`, `NFR-MNT-002` |
+| `eslint-plugin-boundaries` | Complemento de ESLint que clasifica cada archivo del frontend por capa y módulo y rechaza los imports que la tabla de dependencias de ADR-001 no permite, como usar archivos de otro módulo. Su configuración está en `frontend/eslint.config.js`. | `NFR-MNT-002` |
 | Esquema (de base de datos) | Agrupación de tablas dentro de una base PostgreSQL. ADR-001 usa un esquema por módulo. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Event loop (bucle de eventos) | Pocos hilos que atienden muchas solicitudes sin esperar: cuando una operación espera la red o la base, el hilo pasa a otra tarea. Es el modelo de WebFlux; por eso un hilo así nunca debe bloquearse. | `NFR-BE-001` |
 | EventBridge Scheduler | Servicio de AWS que ejecuta tareas programadas, por ejemplo, una vez al día. Recomendado para limpiar cotizaciones vencidas. | [SPEC](SPEC.md) |
@@ -51,6 +53,7 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | H2 | Base de datos que corre en memoria, usada a veces en pruebas. Se descartó porque se comporta distinto a PostgreSQL. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Helper | Función pura genérica reutilizable, como dar formato a pesos. Vive en `shared/helpers`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | HTTP | Protocolo con el que el navegador y el backend se comunican. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Import dinámico (`import()`) | Forma de cargar un archivo de TypeScript en el momento en que se necesita, en lugar de al inicio. Angular la usa en `loadChildren` para la carga diferida, y la regla de dependencias solo permite entrar a un módulo de esta forma. | `NFR-MNT-002` |
 | Interceptor | Pieza de Angular que revisa o modifica todas las solicitudes HTTP, por ejemplo, para agregar la clave de idempotencia o manejar errores. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Inversión de dependencias | Principio de diseño: el código de alto nivel (el caso de uso) depende de una interfaz que él define, no de la implementación concreta (el adaptador). Es la base de los puertos. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | ISO 8601 | Formato estándar de fechas y horas, por ejemplo, `2026-12-07T12:30:00-05:00`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
@@ -81,6 +84,7 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | Página | Componente asociado a una ruta que muestra una pantalla completa usando su presentador. Vive en `pages`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Perfil de Spring | Conjunto de configuración que se activa según el entorno. El perfil `local` apunta a la base de Docker y escribe los correos en el log. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Playwright | Herramienta que prueba flujos completos en un navegador real. | `NFR-TST-002` |
+| Política de rechazo por defecto (deny by default) | Forma de escribir reglas en la que todo está prohibido salvo lo que se permite de forma explícita. La regla de dependencias del frontend la usa: un import que la tabla de ADR-001 no lista falla. | `NFR-MNT-002` |
 | PostgreSQL | Base de datos relacional de código abierto elegida para el sistema. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Presentador | En el frontend, clase sin plantilla que guarda el estado de una pantalla y sus acciones, y llama a los casos de uso. La página lo muestra. Vive en `presenters`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Prettier | Herramienta que da un formato uniforme al código del frontend (sangría, comillas, largo de línea). `npm run lint` falla si un archivo no tiene ese formato. | `NFR-MNT-001` |

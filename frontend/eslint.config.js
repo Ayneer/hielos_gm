@@ -5,6 +5,7 @@ const { defineConfig, globalIgnores } = require('eslint/config');
 const angular = require('angular-eslint');
 const tseslint = require('typescript-eslint');
 const prettier = require('eslint-config-prettier');
+const boundaries = require('eslint-plugin-boundaries');
 const layerNaming = require('./eslint-rules/layer-naming.js');
 
 // Identifiers use plain ASCII letters: no accents and no ñ (NFR-MNT-001).
@@ -74,6 +75,114 @@ const layerTable = {
   ],
 };
 
+// Module boundaries (NFR-MNT-002): one element per layer of ADR-001, section 2. Feature layers
+// capture their module, so a dependency between them is allowed only inside the same module.
+const featureLayers = [
+  'model',
+  'interfaces',
+  'mappers',
+  'services',
+  'use-cases',
+  'presenters',
+  'pages',
+  'components',
+  'arguments',
+  'config',
+];
+
+function element(type, folder, capture) {
+  const pattern = ['src/app', folder].filter((part) => part !== '').join('/');
+  return { type, pattern, capture, partialMatch: false, stopMatching: true };
+}
+
+// Elements match folders and the first matching entry wins: layers before the module folder, and
+// the module folder before the application root. File categories tell apart the routes file of a
+// module, the root files and the tests.
+const boundaryElements = [
+  ...featureLayers.map((layer) => element(layer, `features/*/${layer}`, ['module'])),
+  element('module', 'features/*', ['module']),
+  element('core', 'core'),
+  element('layouts', 'layouts'),
+  element('shared-model', 'shared/model'),
+  element('shared-interfaces', 'shared/interfaces'),
+  element('shared', 'shared'),
+  element('app', ''),
+];
+const boundaryFiles = [
+  { pattern: '**/*.spec.ts', category: 'test' },
+  { pattern: 'src/app/features/*/*.routes.ts', category: 'routes' },
+  { pattern: 'src/app/*.ts', category: 'root' },
+];
+
+const sameModule = { module: '{{ from.element.captured.module }}' };
+const shared = ['shared', 'shared-model', 'shared-interfaces'];
+const packages = { module: { origin: ['external', 'core'] } };
+
+function layer(type) {
+  return { element: { type } };
+}
+
+function allow(from, ...targets) {
+  return { from, allow: targets.map((to) => ({ to })) };
+}
+
+// Each layer may use its own layer; every layer that may use `model` may also use `shared/model`.
+function featureLayer(type, sameModuleTargets, otherTargets = []) {
+  return allow(
+    layer(type),
+    { element: { types: [type, ...sameModuleTargets], captured: sameModule } },
+    ...otherTargets.map((target) => layer(target)),
+    packages,
+  );
+}
+
+// Allowed dependencies: the table of ADR-001, section 2, with its notes of 2026-12-07. Anything
+// not listed here is rejected.
+const boundaryPolicies = [
+  allow(
+    layer('model'),
+    { element: { type: 'model', captured: sameModule } },
+    layer('shared-model'),
+  ),
+  featureLayer('interfaces', ['model'], ['shared-model', 'shared-interfaces']),
+  featureLayer('mappers', ['model', 'interfaces'], ['shared-model']),
+  featureLayer('services', ['interfaces', 'mappers', 'model'], ['shared-model', 'core']),
+  featureLayer('use-cases', ['interfaces', 'model'], ['shared-model']),
+  featureLayer('presenters', ['use-cases', 'model', 'arguments'], ['shared-model']),
+  featureLayer('pages', ['presenters', 'components', 'arguments'], shared),
+  featureLayer('components', ['arguments', 'model'], shared),
+  featureLayer('arguments', ['model'], ['shared-model']),
+  featureLayer('config', ['interfaces', 'services', 'use-cases']),
+  allow(
+    { element: { type: 'module' }, file: { categories: 'routes' } },
+    { element: { types: ['pages', 'config'], captured: sameModule } },
+    packages,
+  ),
+  allow(layer('shared-model'), layer('shared-model')),
+  allow(layer('shared-interfaces'), ...shared.map(layer), packages),
+  allow(layer('shared'), ...shared.map(layer), packages),
+  allow(layer('core'), ...['core', ...shared].map(layer), packages),
+  allow(layer('layouts'), ...['layouts', 'core', ...shared].map(layer), packages),
+  allow(
+    { element: { type: 'app' }, file: { categories: 'root' } },
+    ...['app', 'core', 'layouts', ...shared].map(layer),
+    packages,
+  ),
+  // The root files reach a module only by loading its routes file lazily.
+  {
+    from: { element: { type: 'app' }, file: { categories: 'root' } },
+    allow: {
+      to: { element: { type: 'module' }, file: { categories: 'routes' } },
+      dependency: { nodeKind: 'dynamic-import' },
+    },
+  },
+  // A test may use any layer of its own module to build test doubles.
+  {
+    from: { element: { types: [...featureLayers, 'module'] }, file: { categories: 'test' } },
+    allow: { to: { element: { types: [...featureLayers, 'module'], captured: sameModule } } },
+  },
+];
+
 module.exports = defineConfig([
   globalIgnores(['dist/', 'coverage/', '.angular/']),
   {
@@ -135,6 +244,24 @@ module.exports = defineConfig([
     rules: { 'local/layer-naming': ['error', layerTable] },
   },
   {
+    files: ['src/app/**/*.ts'],
+    plugins: { boundaries },
+    settings: {
+      'boundaries/root-path': __dirname,
+      'boundaries/dependency-nodes': ['import', 'dynamic-import', 'export'],
+      'boundaries/elements': boundaryElements,
+      'boundaries/files': boundaryFiles,
+      'import/resolver': { node: { extensions: ['.ts', '.js'] } },
+    },
+    rules: {
+      'boundaries/dependencies': [
+        'error',
+        { default: 'disallow', checkAllOrigins: true, policies: boundaryPolicies },
+      ],
+      'boundaries/no-unknown-dependencies': 'error',
+    },
+  },
+  {
     files: ['**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
   },
@@ -142,7 +269,7 @@ module.exports = defineConfig([
     files: ['**/*.js'],
     languageOptions: {
       sourceType: 'commonjs',
-      globals: { module: 'writable', require: 'readonly' },
+      globals: { __dirname: 'readonly', module: 'writable', require: 'readonly' },
     },
     rules: { 'no-undef': 'error', 'no-unused-vars': 'error' },
   },

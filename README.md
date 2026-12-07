@@ -99,12 +99,13 @@ npm start
 | `typescript-eslint` | 8.75.0 |
 | cspell y `@cspell/dict-es-es` | 10.7.0 y 3.0.9 |
 | Prettier y `eslint-config-prettier` | 3.10.2 y 10.1.9 |
+| `eslint-plugin-boundaries` | 7.4.5 |
 
 Las pruebas unitarias usan Jest mediante `@angular-builders/jest`, porque Angular 22 trae Vitest por defecto y ya no ofrece Jest de forma oficial. La interfaz usa `lang="es"` y el locale `es-CO`.
 
-### Idioma, estilo y nombres por capa
+### Idioma, estilo, nombres por capa y límites entre módulos
 
-`npm run verify` empieza con `npm run lint`, que falla ante cualquier problema (`NFR-MNT-001`). También se puede ejecutar solo:
+`npm run verify` empieza con `npm run lint`, que falla ante cualquier problema (`NFR-MNT-001` y `NFR-MNT-002`). También se puede ejecutar solo:
 
 ```bash
 npm run lint
@@ -112,5 +113,6 @@ npm run lint
 
 - **ESLint** ([configuración](frontend/eslint.config.js)): nombres en `camelCase`, `PascalCase` o `UPPER_CASE` según el tipo, sin `snake_case` y solo con caracteres ASCII (sin tildes ni `ñ`); selectores de componentes y directivas con el prefijo `app`; reglas recomendadas de TypeScript, de plantillas y de accesibilidad.
 - **Regla de capas** ([`eslint-rules/layer-naming.js`](frontend/eslint-rules/layer-naming.js)): carpetas permitidas y nombres de archivo y de clase de [ADR-001, sección 2](docs/adr/ADR-001-arquitectura-base.md), por ejemplo `*.use-case.ts` con clase `*UseCase` o `<module>.config.ts` con `provide<Module>Feature()`. La tabla de carpetas y sufijos está en `eslint.config.js`; para cambiarla no hace falta tocar la regla.
+- **Límites entre módulos** (`eslint-plugin-boundaries`, en `eslint.config.js`): cada archivo de `src/app` se clasifica por carpeta y módulo, y solo se permiten los imports de la tabla de [ADR-001, sección 2](docs/adr/ADR-001-arquitectura-base.md). Un módulo de `features/` no importa archivos de otro; desde fuera solo se entra a un módulo con un `import()` dinámico de su `<module>.routes.ts` (carga diferida), y el `model` no usa paquetes como `@angular/*` o `rxjs`.
 - **cspell** ([configuración](frontend/cspell.json)): identificadores y comentarios con palabras en inglés; el texto visible entre etiquetas de las plantillas, en español. No revisa los textos entre comillas del código ni los atributos visibles como `placeholder`. Es una revisión aproximada y no reemplaza la revisión de código.
 - **Prettier**: formato uniforme del código (`src/`, salvo `index.html`, y los archivos de configuración de la revisión).

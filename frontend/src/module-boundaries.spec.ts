@@ -1,0 +1,431 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, posix } from 'node:path';
+import { deserialize, serialize } from 'node:v8';
+import { ESLint, Linter } from 'eslint';
+
+// ESLint clones rule options with structuredClone, which the jsdom test environment lacks.
+globalThis.structuredClone ??= (value) => deserialize(serialize(value));
+
+const projectConfig = require('../eslint.config.js') as Linter.Config[];
+
+// The sample project lives in a temporary folder, so the repository holds no file that breaks
+// the rules on purpose. Each sample file imports the files listed for it, so linting one file
+// checks exactly those dependencies. Paths are under src/app unless they start with src/; a
+// target without the .ts extension is a package, `lazy:` marks a dynamic import() and `export:`
+// a re-export.
+const sampleFiles = new Map<string, string[]>();
+let sampleRoot = '';
+
+function fromRoot(path: string): string {
+  return path.startsWith('src/') ? path : `src/app/${path}`;
+}
+
+function specifier(from: string, target: string): string {
+  if (!target.endsWith('.ts')) {
+    return target;
+  }
+  const relative = posix.relative(posix.dirname(fromRoot(from)), fromRoot(target).slice(0, -3));
+  return relative.startsWith('.') ? relative : `./${relative}`;
+}
+
+function sourceOf(path: string, imports: string[]): string {
+  const lines: string[] = [];
+  const used: string[] = [];
+  imports.forEach((target, index) => {
+    if (target.startsWith('export:')) {
+      lines.push(`export * from '${specifier(path, target.slice('export:'.length))}';`);
+    } else if (target.startsWith('lazy:')) {
+      const source = specifier(path, target.slice('lazy:'.length));
+      lines.push(`export const load${index} = () => import('${source}');`);
+    } else {
+      lines.push(`import * as dependency${index} from '${specifier(path, target)}';`);
+      used.push(`dependency${index}`);
+    }
+  });
+  lines.push(`export const dependencies = [${used.join(', ')}];`);
+  return `${lines.join('\n')}\n`;
+}
+
+function writeSample(): string {
+  const root = mkdtempSync(join(tmpdir(), 'module-boundaries-'));
+  const paths = new Set(sampleFiles.keys());
+  for (const imports of sampleFiles.values()) {
+    imports
+      .map((target) => target.replace(/^(lazy|export):/, ''))
+      .filter((target) => target.endsWith('.ts'))
+      .forEach((target) => paths.add(target));
+  }
+  for (const path of paths) {
+    const file = join(root, fromRoot(path));
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, sourceOf(path, sampleFiles.get(path) ?? []));
+  }
+  return root;
+}
+
+async function boundaryProblems(path: string): Promise<string[]> {
+  const eslint = new ESLint({
+    cwd: sampleRoot,
+    overrideConfigFile: true,
+    overrideConfig: [...projectConfig, { settings: { 'boundaries/root-path': sampleRoot } }],
+  });
+  const [result] = await eslint.lintFiles([join(sampleRoot, fromRoot(path))]);
+  // Only the dependency rules matter here; layer naming has its own tests (NFR-MNT-001).
+  return result.messages
+    .map((message) => message.ruleId ?? message.message)
+    .filter((rule) => rule.startsWith('boundaries/') || !rule.includes('/'));
+}
+
+// Layers of a module, as listed in ADR-001, section 2.
+const sales = {
+  model: 'features/sales/model/sale.model.ts',
+  interfaces: 'features/sales/interfaces/sales.service.interface.ts',
+  dto: 'features/sales/interfaces/sale-response.dto.ts',
+  mappers: 'features/sales/mappers/sale.mapper.ts',
+  services: 'features/sales/services/sales-http.service.ts',
+  useCases: 'features/sales/use-cases/register-sale.use-case.ts',
+  presenters: 'features/sales/presenters/sale-list.presenter.ts',
+  pages: 'features/sales/pages/sale-list/sale-list.page.ts',
+  components: 'features/sales/components/sale-card/sale-card.component.ts',
+  arguments: 'features/sales/arguments/sale-card.args.ts',
+  config: 'features/sales/config/sales.config.ts',
+  routes: 'features/sales/sales.routes.ts',
+};
+const stock = {
+  model: 'features/stock/model/stock.model.ts',
+  interfaces: 'features/stock/interfaces/stock.service.interface.ts',
+  useCases: 'features/stock/use-cases/list-stock.use-case.ts',
+  routes: 'features/stock/stock.routes.ts',
+};
+const shared = {
+  model: 'shared/model/money.model.ts',
+  interfaces: 'shared/interfaces/api-error.dto.ts',
+  components: 'shared/components/money-input.component.ts',
+  arguments: 'shared/arguments/money-input.args.ts',
+  helpers: 'shared/helpers/format-cop.helper.ts',
+  pipes: 'shared/pipes/cop.pipe.ts',
+};
+const core = 'core/interceptors/error.interceptor.ts';
+const layout = 'layouts/main.layout.ts';
+
+// Allowed dependencies: the table of ADR-001, section 2, plus the notes of 2026-12-07.
+const accepted: [string, string, string[]][] = [
+  [
+    'model uses its own layer and shared/model',
+    'features/sales/model/sale-line.model.ts',
+    [sales.model, shared.model],
+  ],
+  [
+    'interfaces use model, shared/model and shared/interfaces',
+    sales.dto,
+    [sales.interfaces, sales.model, shared.model, shared.interfaces],
+  ],
+  ['mappers use model and interfaces', sales.mappers, [sales.model, sales.dto, shared.model]],
+  [
+    'services use interfaces, mappers, model and core',
+    sales.services,
+    [sales.interfaces, sales.mappers, sales.model, shared.model, core, '@angular/common/http'],
+  ],
+  [
+    'use cases use interfaces and model',
+    sales.useCases,
+    [sales.interfaces, sales.model, shared.model, 'rxjs'],
+  ],
+  [
+    'presenters use use cases, model and arguments',
+    sales.presenters,
+    [sales.useCases, sales.model, sales.arguments, shared.model, '@angular/core'],
+  ],
+  [
+    'pages use presenters, components, arguments and shared',
+    sales.pages,
+    [
+      sales.presenters,
+      sales.components,
+      sales.arguments,
+      shared.components,
+      shared.pipes,
+      shared.helpers,
+    ],
+  ],
+  [
+    'components use arguments, model and shared',
+    sales.components,
+    [sales.arguments, sales.model, shared.components, shared.arguments, shared.model],
+  ],
+  ['arguments use model', sales.arguments, [sales.model, shared.model]],
+  [
+    'config uses interfaces, services and use cases',
+    sales.config,
+    [sales.interfaces, sales.services, sales.useCases],
+  ],
+  [
+    'module routes use pages and config',
+    sales.routes,
+    [sales.pages, sales.config, '@angular/router'],
+  ],
+  [
+    'shared uses only shared',
+    shared.components,
+    [shared.arguments, shared.helpers, shared.model, shared.interfaces],
+  ],
+  ['shared/model uses only shared/model', 'shared/model/quantity.model.ts', [shared.model]],
+  ['core uses core and shared', 'core/config/locale.ts', [core, shared.helpers, shared.interfaces]],
+  [
+    'layouts use layouts, core and shared',
+    layout,
+    ['layouts/auth.layout.ts', core, shared.components],
+  ],
+  [
+    'the root files use core, layouts and shared',
+    'app.config.ts',
+    ['app.routes.ts', core, layout, shared.helpers],
+  ],
+  [
+    'the root routes load each module lazily through its routes file',
+    'app.routes.ts',
+    [`lazy:${sales.routes}`, `lazy:${stock.routes}`],
+  ],
+  [
+    'a test uses any layer of its own module',
+    'features/sales/presenters/sale-list.presenter.spec.ts',
+    [sales.presenters, sales.interfaces, sales.services, sales.dto],
+  ],
+];
+
+const rejected: [string, string, string[], string[]][] = [
+  [
+    'a module imports the model of another module',
+    'features/sales/model/sale-stock.model.ts',
+    [stock.model],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a use case imports the contract of another module',
+    'features/sales/use-cases/check-stock.use-case.ts',
+    [stock.interfaces],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a module imports the routes of another module',
+    'features/sales/sales-extra.routes.ts',
+    [stock.routes],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a module loads another module lazily',
+    'features/sales/config/sales-extra.config.ts',
+    [`lazy:${stock.routes}`],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a module re-exports the model of another module',
+    'features/sales/model/sale-export.model.ts',
+    [`export:${stock.model}`],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a presenter imports a service',
+    'features/sales/presenters/sale-form.presenter.ts',
+    [sales.services],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a presenter imports a contract',
+    'features/sales/presenters/sale-edit.presenter.ts',
+    [sales.interfaces],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a use case imports a service',
+    'features/sales/use-cases/list-sales.use-case.ts',
+    [sales.services],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a component imports a use case',
+    'features/sales/components/sale-row/sale-row.component.ts',
+    [sales.useCases],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a component imports a presenter',
+    'features/sales/components/sale-total/sale-total.component.ts',
+    [sales.presenters],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a page imports a use case',
+    'features/sales/pages/sale-detail/sale-detail.page.ts',
+    [sales.useCases],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a model imports a contract',
+    'features/sales/model/sale-total.model.ts',
+    [sales.interfaces],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a mapper imports a service',
+    'features/sales/mappers/sale-line.mapper.ts',
+    [sales.services],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a service imports a use case',
+    'features/sales/services/sale-lines-http.service.ts',
+    [sales.useCases],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'arguments import a component',
+    'features/sales/arguments/sale-row.args.ts',
+    [sales.components],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'config imports a page',
+    'features/sales/config/sales-pages.config.ts',
+    [sales.pages],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'module routes import a use case',
+    'features/sales/sales-admin.routes.ts',
+    [sales.useCases],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a use case imports core',
+    'features/sales/use-cases/cancel-sale.use-case.ts',
+    [core],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a model imports Angular',
+    'features/sales/model/sale-state.model.ts',
+    ['@angular/core'],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a model imports rxjs',
+    'features/sales/model/sale-stream.model.ts',
+    ['rxjs'],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'shared/model imports Angular',
+    'shared/model/percentage.model.ts',
+    ['@angular/core'],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'shared/model imports a shared helper',
+    'shared/model/rate.model.ts',
+    [shared.helpers],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'shared imports a module',
+    'shared/components/sale-badge.component.ts',
+    [sales.model],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'shared imports core',
+    'shared/helpers/read-locale.helper.ts',
+    [core],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'shared imports a layout',
+    'shared/components/frame.component.ts',
+    [layout],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'core imports a module',
+    'core/guards/sales.guard.ts',
+    [sales.useCases],
+    ['boundaries/dependencies'],
+  ],
+  ['core imports a layout', 'core/config/menu.ts', [layout], ['boundaries/dependencies']],
+  [
+    'a layout imports a module',
+    'layouts/sales.layout.ts',
+    [sales.pages],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a root file imports a module statically',
+    'app-menu.ts',
+    [sales.routes],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'the root routes import a module routes file statically',
+    'app-static.routes.ts',
+    [sales.routes, `lazy:${sales.routes}`],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'the root routes load a module page instead of its routes file',
+    'app-pages.routes.ts',
+    [`lazy:${sales.pages}`],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a test imports another module',
+    'features/sales/use-cases/register-sale.use-case.spec.ts',
+    [sales.useCases, stock.useCases],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a root test imports a module',
+    'app-menu.spec.ts',
+    ['app.config.ts', sales.routes],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a file imports a local file outside every layer',
+    'core/config/environment.ts',
+    ['src/environments/environment.ts'],
+    ['boundaries/no-unknown-dependencies'],
+  ],
+];
+
+for (const [, path, imports] of [...accepted, ...rejected]) {
+  sampleFiles.set(path, imports);
+}
+
+describe('NFR-MNT-002 dependency rules between modules and layers (ADR-001)', () => {
+  beforeAll(() => {
+    sampleRoot = writeSample();
+  });
+
+  afterAll(() => {
+    rmSync(sampleRoot, { recursive: true, force: true });
+  });
+
+  it('NFR-MNT-002 declares each sample file once, so no case hides another', () => {
+    expect(sampleFiles.size).toBe(accepted.length + rejected.length);
+  });
+
+  it.each(accepted)('NFR-MNT-002 accepts: %s', async (description, path) => {
+    expect(await boundaryProblems(path)).toEqual([]);
+  });
+
+  it.each(rejected)('NFR-MNT-002 rejects: %s', async (description, path, imports, expected) => {
+    expect(await boundaryProblems(path)).toEqual(expected);
+  });
+
+  it('NFR-MNT-002 checks the files of the project from its own folder, whatever the working folder', () => {
+    const settings = projectConfig.find(
+      (config) => config.settings?.['boundaries/root-path'],
+    )?.settings;
+
+    expect(settings?.['boundaries/root-path']).toBe(join(__dirname, '..'));
+  });
+});

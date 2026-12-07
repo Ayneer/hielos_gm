@@ -285,17 +285,19 @@ La clave es la **inversión de dependencias**: el caso de uso no depende del ada
 
 ### 4.1 Angular 22 y carga diferida
 
-**Estado:** proyecto creado (`NFR-FE-001`); los módulos de dominio llegan con los requisitos funcionales.
+**Estado:** proyecto creado (`NFR-FE-001`) y límites entre módulos verificados con ESLint (`NFR-MNT-002`); los módulos de dominio llegan con los requisitos funcionales.
 
 **Qué es.** Angular es el framework de Google para aplicaciones web en TypeScript. El proyecto usa TypeScript estricto, enrutamiento, SCSS con Bootstrap 5.3 y sin render en servidor (SSR), porque el MVP funciona con conexión y no lo necesita.
 
 **Cómo funciona aquí.** Cada módulo de dominio es una funcionalidad con **carga diferida** (`loadChildren`/`loadComponent`) en `src/app/features/<module>/`: el navegador descarga el código de ventas solo cuando el usuario entra a ventas. Un módulo no importa archivos de otro.
 
+**Cómo se garantiza.** `eslint-plugin-boundaries` clasifica cada archivo por carpeta y módulo, y rechaza cualquier import que la tabla de ADR-001 no permita. La carga diferida se verifica con la misma regla: los archivos raíz solo pueden llegar a un módulo con un `import()` **dinámico** de su `<module>.routes.ts`. Un `import` estático metería el módulo en el *bundle* inicial, así que es un error de lint aunque compile.
+
 **Por qué Bootstrap 5.3 y no 6.** Da la rejilla adaptable para celular, tablet y escritorio, y la versión 6 está en alfa.
 
 > **Dilo así:** "El frontend replica los módulos del backend como funcionalidades con carga diferida: la primera carga es liviana y cada dominio está aislado, con la misma regla de no importar otro módulo."
 
-**Conceptos clave:** *lazy loading*, *bundle* inicial, TypeScript estricto, SSR y por qué no aplica aquí.
+**Conceptos clave:** *lazy loading*, *bundle* inicial, `import()` dinámico frente a estático, TypeScript estricto, SSR y por qué no aplica aquí.
 
 ### 4.2 Clean Architecture en el frontend
 
@@ -390,20 +392,21 @@ Cada prueba hace esto: "le paso este ejemplo malo a la regla y espero que falle"
 
 ### 5.2 Convenciones como código en el frontend: ESLint, cspell y Prettier
 
-**Estado:** implementado (`NFR-MNT-001`, parte frontend); 105 pruebas en total en el frontend.
+**Estado:** implementado (`NFR-MNT-001` y `NFR-MNT-002`, parte frontend); 159 pruebas en total en el frontend.
 
 **Qué es.** El mismo principio que en el backend, con las herramientas del ecosistema JavaScript. `npm run lint` corre las tres, y `npm run verify` empieza por él.
 
 - **ESLint** ([configuración](../frontend/eslint.config.js)): nombres en `camelCase`, `PascalCase` o `UPPER_CASE` según el tipo, solo ASCII, selectores con prefijo `app`, y reglas recomendadas de TypeScript, plantillas y accesibilidad.
 - **Regla propia de capas** ([`eslint-rules/layer-naming.js`](../frontend/eslint-rules/layer-naming.js)): verifica carpetas permitidas y nombres de archivo y clase (`*.use-case.ts` con clase `*UseCase`, `<module>.config.ts` con `provide<Module>Feature()`). La regla no tiene la lista de carpetas: lee una **tabla** declarada en `eslint.config.js`. Así, cambiar la arquitectura es editar datos, no lógica.
+- **`eslint-plugin-boundaries`** (en `eslint.config.js`): verifica **qué puede importar cada capa** según la tabla de ADR-001. Cada carpeta de un módulo *captura* el nombre del módulo, y una dependencia entre capas solo se permite si origen y destino capturan el mismo módulo; así `sales` nunca usa archivos de `stock`. La política por defecto es rechazar: lo que no está en la tabla falla.
 - **cspell** ([configuración](../frontend/cspell.json)): corrector ortográfico con diccionario en inglés para identificadores y comentarios, y en español para el texto visible de las plantillas. Ignora los textos entre comillas.
 - **Prettier**: formato uniforme, para que las revisiones de código hablen de lógica y no de espacios. `eslint-config-prettier` apaga las reglas de ESLint que chocarían con él.
 
-**Cómo se prueban.** Igual que en el backend: `naming-review.spec.ts` y `layer-naming.spec.ts` le pasan a las reglas código bueno y malo y esperan el resultado correcto, y además corren la revisión sobre el proyecto completo.
+**Cómo se prueban.** Igual que en el backend: `naming-review.spec.ts` y `layer-naming.spec.ts` le pasan a las reglas código bueno y malo y esperan el resultado correcto, y además corren la revisión sobre el proyecto completo. `module-boundaries.spec.ts` escribe un proyecto de ejemplo en una carpeta temporal, con un archivo por cada flecha permitida y por cada error, y lo revisa con la configuración real; así el repositorio no guarda archivos incorrectos a propósito.
 
-> **Dilo así:** "En el frontend, ESLint, una regla propia de capas, cspell y Prettier aplican las mismas convenciones que el backend. La regla de capas es dirigida por datos: la arquitectura está declarada en una tabla, y la regla y la tabla tienen sus propias pruebas."
+> **Dilo así:** "En el frontend, ESLint, una regla propia de capas, cspell y Prettier aplican las mismas convenciones que el backend. La regla de capas es dirigida por datos: la arquitectura está declarada en una tabla, y la regla y la tabla tienen sus propias pruebas. Los límites entre módulos los verifica `eslint-plugin-boundaries` con política de rechazo por defecto, y la carga diferida se exige permitiendo solo `import()` dinámico hacia las rutas de cada módulo."
 
-**Conceptos clave:** regla personalizada de ESLint, configuración dirigida por datos, linter frente a formateador.
+**Conceptos clave:** regla personalizada de ESLint, configuración dirigida por datos, linter frente a formateador, fitness function, política *deny by default*.
 
 ### 5.3 Pruebas primero
 

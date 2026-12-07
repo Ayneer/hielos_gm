@@ -88,7 +88,7 @@ Orden: 7 · Depende de: NFR-BE-001, NFR-FE-001
 - Paquetes por módulo de dominio sin dependencias circulares.
 - Pruebas: Prueba de arquitectura que rechaza dependencias no permitidas.
 
-**Frontend** · [ ] pendiente
+**Frontend** · [x] hecho
 - Funcionalidades organizadas por módulo con carga diferida.
 - Pruebas: Regla automática de dependencias entre módulos.
 
