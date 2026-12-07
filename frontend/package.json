@@ -47,5 +47,11 @@
     "prettier": "3.10.2",
     "typescript": "6.0.3",
     "typescript-eslint": "8.75.0"
+  },
+  "overrides": {
+    "glob": "14.0.8",
+    "http-proxy-middleware": "4.2.2",
+    "minimatch": "11.0.11",
+    "terser": "5.51.4"
   }
 }

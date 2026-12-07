@@ -103,6 +103,23 @@ npm start
 
 Las pruebas unitarias usan Jest mediante `@angular-builders/jest`, porque Angular 22 trae Vitest por defecto y ya no ofrece Jest de forma oficial. La interfaz usa `lang="es"` y el locale `es-CO`.
 
+### Vulnerabilidades de dependencias
+
+`npm audit` debe terminar en `found 0 vulnerabilities`. Ninguna dependencia de producción (las que llegan al navegador) tiene avisos; los que han aparecido vienen de herramientas de desarrollo y se corrigen con `overrides` en `frontend/package.json`, que fuerzan una versión corregida de una dependencia transitiva sin cambiar las versiones fijadas arriba:
+
+| Paquete | Versión forzada | Quién lo trae | Motivo |
+|---|---|---|---|
+| `http-proxy-middleware` | 4.2.2 | `@angular-devkit/build-angular` (requerido por `@angular-builders/jest`) | Corrige [GHSA-hvp5-3mrg-q5hg](https://github.com/advisories/GHSA-hvp5-3mrg-q5hg) (alta). Cambio de parche. |
+| `terser` | 5.51.4 | `@angular-devkit/build-angular` y Vite | Corrige [GHSA-6jpm-p5cq-9q44](https://github.com/advisories/GHSA-6jpm-p5cq-9q44). Cambio de parche. |
+| `glob` | 14.0.8 | Jest 30.5 (`jest-config`, `jest-runtime`, `@jest/reporters`) y `test-exclude` | Corrige GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c y GHSA-c6wh-w8c3-cv3g. Sube de 13 a 14 con la misma API. |
+| `minimatch` | 11.0.11 | `glob` y `test-exclude` (cobertura de Jest) | Corrige GHSA-g3hv-75wg-m249 y GHSA-c859-jr93-m5j4. `glob` 14 ya lo exige. |
+
+Reglas para mantenerlos:
+
+- No usar `npm audit fix --force`: baja paquetes a versiones de otras versiones de Angular (por ejemplo `@angular-devkit/build-angular` 0.1000.8, de Angular 10) y rompe el stack.
+- Cuando una versión nueva de Jest o de `@angular-devkit/build-angular` traiga ya la versión corregida, quitar el `override` correspondiente y comprobar que `npm audit` sigue en cero.
+- Después de cambiar un `override`, ejecutar `npm install`, `npm ci`, `npm run verify` y `npx ng test --coverage` (la cobertura usa `test-exclude`, que depende de `glob` y `minimatch`).
+
 ### Idioma, estilo, nombres por capa y límites entre módulos
 
 `npm run verify` empieza con `npm run lint`, que falla ante cualquier problema (`NFR-MNT-001` y `NFR-MNT-002`). También se puede ejecutar solo:
