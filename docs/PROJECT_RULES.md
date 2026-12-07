@@ -1,6 +1,6 @@
 # Reglas del proyecto — Hielos G&M
 
-**Estado:** convenciones acordadas. La topología, la API y los datos están decididos en [ADR-001](adr/ADR-001-arquitectura-base.md); la autenticación y el despliegue se decidirán mediante ADR.
+**Estado:** convenciones acordadas. La topología, la API y los datos están decididos en [ADR-001](adr/ADR-001-arquitectura-base.md), y la verificación automática en [ADR-002](adr/ADR-002-verificacion-automatica.md); la autenticación y el despliegue se decidirán mediante ADR.
 
 ## Estructura del repositorio
 
@@ -8,6 +8,8 @@ Se usará un solo repositorio con una carpeta raíz de proyecto. Para el MVP no 
 
 ```text
 hielos-gm/
+├── .github/
+│   └── workflows/verify.yml
 ├── docs/
 │   ├── SPEC.md
 │   ├── MODELO-DOMINIO.md
@@ -27,7 +29,7 @@ hielos-gm/
 └── .gitignore
 ```
 
-Los documentos, diagramas, OpenAPI y decisiones de arquitectura viven en `docs/`. El código fuente vive solo en `frontend/` o `backend/`. La configuración compartida del proyecto puede estar en la raíz.
+Los documentos, diagramas, OpenAPI y decisiones de arquitectura viven en `docs/`. El código fuente vive solo en `frontend/` o `backend/`. La configuración compartida del proyecto puede estar en la raíz, como la verificación automática en `.github/workflows/` ([ADR-002](adr/ADR-002-verificacion-automatica.md)).
 
 El `README.md` de la raíz es el índice general del repositorio. Cada proyecto tiene su propio README, [backend/README.md](../backend/README.md) y [frontend/README.md](../frontend/README.md), con los requisitos del equipo y los comandos explícitos para ejecutar, probar, probar con cobertura y construir.
 
@@ -53,6 +55,7 @@ La [guía senior](GUIA-SENIOR.md) explica cada parte importante del proyecto con
 - Frontend: Angular 22.
 - Backend: Java 25 con Spring Boot 4.2.x, WebFlux, procesamiento reactivo y Gradle.
 - Pruebas obligatorias en frontend y backend, con al menos 80 % de cobertura de líneas y ramas en todo el código; el 100 % es la meta.
+- Verificación automática con GitHub Actions en cada pull request y en cada push a `main`; un cambio en rojo no se integra ([ADR-002](adr/ADR-002-verificacion-automatica.md)).
 - Un repositorio con carpetas separadas para frontend, backend y documentación.
 - Arquitectura: monolito modular, con un módulo por dominio y límites verificados por prueba ([ADR-001](adr/ADR-001-arquitectura-base.md)).
 - Clean Architecture dentro de cada módulo: en el backend, `model`, `port.in`, `port.out`, `usecase`, `adapter` y `controller`; en el frontend, `model`, `services`, `use-cases` y `presenters` ([ADR-001](adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture)).

@@ -12,6 +12,7 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | API (interfaz de programación) | Conjunto de operaciones que el backend ofrece al frontend por HTTP, por ejemplo, registrar una venta. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | ArchUnit | Biblioteca de Java para escribir pruebas que verifican reglas de arquitectura, como qué paquete puede usar a cuál o qué sufijo lleva una clase según su capa. | `NFR-MNT-001`, `NFR-MNT-002` |
 | Argumentos (`Args`) | Objeto inmutable que agrupa todas las entradas de un componente, para recibirlas en un solo `input`. Vive en `arguments`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Artefacto (GitHub Actions) | Archivo que un job guarda al terminar para descargarlo desde la página de la ejecución. El job `frontend` guarda el reporte de Playwright solo cuando falla. | [ADR-002](adr/ADR-002-verificacion-automatica.md) |
 | AWS (Amazon Web Services) | Proveedor de servicios en la nube de Amazon. Los servicios concretos se deciden en el ADR de despliegue. | ADR pendiente |
 | Base de datos relacional | Base que guarda la información en tablas con filas y columnas relacionadas entre sí, y se consulta con SQL. PostgreSQL es una. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Base documental | Base que guarda documentos (por ejemplo, JSON) en lugar de tablas relacionadas, como DynamoDB o MongoDB. Se descartó en ADR-001. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
@@ -24,6 +25,7 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | Bytecode | Código intermedio que genera el compilador de Java (archivos `.class`) y que ejecuta la JVM. ArchUnit analiza el bytecode, no el texto del código. | `NFR-MNT-001` |
 | Carga diferida (lazy loading) | El frontend descarga el código de un módulo solo cuando el usuario entra en él, lo que acelera la primera carga. | `NFR-MNT-002` |
 | Caso de uso | Acción completa del negocio que un usuario puede pedir, como registrar una venta. Coordina el modelo y los puertos. Vive en `usecase` (backend) y `use-cases` (frontend). | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Check obligatorio (required status check) | Resultado de un job que GitHub exige en verde antes de integrar un pull request. En `main` son `backend` y `frontend`. | [ADR-002](adr/ADR-002-verificacion-automatica.md) |
 | Checkstyle | Herramienta que revisa el código Java contra reglas de nombres, idioma y estilo, y hace fallar el build si alguna no se cumple. Su configuración está en `backend/config/checkstyle/checkstyle.xml`. | `NFR-MNT-001` |
 | Clave de idempotencia (`Idempotency-Key`) | Identificador único que el frontend envía con cada intento de guardado. Si la misma solicitud llega dos veces, el backend la aplica una sola vez y devuelve el resultado original. | `NFR-DATA-003` |
 | Clean Architecture | Forma de organizar el código en capas donde las reglas del negocio no dependen de frameworks, bases de datos ni pantallas; las dependencias apuntan siempre hacia el modelo. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
@@ -50,19 +52,23 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | EventBridge Scheduler | Servicio de AWS que ejecuta tareas programadas, por ejemplo, una vez al día. Recomendado para limpiar cotizaciones vencidas. | [SPEC](SPEC.md) |
 | Fitness function (función de aptitud) | Prueba automática que verifica una característica de la arquitectura, como los nombres por capa o los límites entre módulos, y hace fallar el build si se rompe. | `NFR-MNT-001`, [Guía senior](GUIA-SENIOR.md) |
 | Fixture | Datos o código de ejemplo creados solo para una prueba. Las reglas de convenciones usan fixtures correctos y otros incorrectos a propósito. | `NFR-MNT-001` |
+| Flujo de trabajo (workflow) | Archivo YAML en `.github/workflows/` que le dice a GitHub Actions cuándo ejecutarse y qué jobs correr. El del proyecto es `verify.yml`. | [ADR-002](adr/ADR-002-verificacion-automatica.md) |
 | Flyway | Herramienta que crea y modifica las tablas de la base con archivos SQL numerados (`V1__...sql`, `V2__...sql`) guardados en el repositorio. Al arrancar, aplica en orden los que falten. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| GitHub Actions | Servicio de GitHub que ejecuta flujos de trabajo en máquinas temporales cuando ocurre algo en el repositorio, como un pull request o un push. Hace la verificación automática del proyecto. | [ADR-002](adr/ADR-002-verificacion-automatica.md) |
 | Gradle | Herramienta que compila, prueba y empaqueta el backend. El wrapper (`gradlew`) descarga la versión fijada, sin instalarla a mano. | `NFR-BE-001` |
 | Guard | Función de Angular que decide si se puede entrar a una ruta, por ejemplo, si hay sesión iniciada. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | H2 | Base de datos que corre en memoria, usada a veces en pruebas. Se descartó porque se comporta distinto a PostgreSQL. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Helper | Función pura genérica reutilizable, como dar formato a pesos. Vive en `shared/helpers`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | HTTP | Protocolo con el que el navegador y el backend se comunican. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Import dinámico (`import()`) | Forma de cargar un archivo de TypeScript en el momento en que se necesita, en lugar de al inicio. Angular la usa en `loadChildren` para la carga diferida, y la regla de dependencias solo permite entrar a un módulo de esta forma. | `NFR-MNT-002` |
+| Integración continua (CI) | Práctica de verificar automáticamente cada cambio (compilar, probar, medir cobertura) antes de integrarlo a la rama principal, para que nunca se rompa. Aquí la hace GitHub Actions. | `NFR-TST-003`, [ADR-002](adr/ADR-002-verificacion-automatica.md) |
 | Interceptor | Pieza de Angular que revisa o modifica todas las solicitudes HTTP, por ejemplo, para agregar la clave de idempotencia o manejar errores. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Inversión de dependencias | Principio de diseño: el código de alto nivel (el caso de uso) depende de una interfaz que él define, no de la implementación concreta (el adaptador). Es la base de los puertos. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | ISO 8601 | Formato estándar de fechas y horas, por ejemplo, `2026-12-07T12:30:00-05:00`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | JaCoCo | Herramienta que mide la cobertura de las pruebas en Java. Genera un reporte HTML y XML, y hace fallar el build si la cobertura baja del umbral. | `NFR-TST-001` |
 | JDBC | Forma clásica (bloqueante) de conectar Java con una base relacional. Solo se usa para que Flyway ejecute las migraciones. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Jest | Herramienta para ejecutar las pruebas unitarias y de componentes del frontend. Su configuración propia, con el umbral de cobertura, está en `frontend/jest.config.js`. | `NFR-FE-001`, `NFR-TST-002` |
+| Job (GitHub Actions) | Grupo de pasos de un flujo de trabajo que corre en su propia máquina temporal. El proyecto tiene dos, `backend` y `frontend`, que corren en paralelo. | [ADR-002](adr/ADR-002-verificacion-automatica.md) |
 | JPA | Estándar de Java que traduce tablas a objetos automáticamente. Es bloqueante y por eso no se usa. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | jsdom | Imitación del navegador escrita en JavaScript que Jest usa para renderizar componentes sin abrir un navegador real. No sirve para cargar Playwright, que necesita Node.js completo. | `NFR-TST-002` |
 | JSON | Formato de texto con el que viajan los datos entre frontend y backend. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
@@ -99,21 +105,25 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | Prueba de principio a fin (E2E, end to end) | Prueba que recorre un flujo completo como lo haría un usuario, desde la pantalla hasta el servidor, en un navegador real. En el frontend se escriben con Playwright en archivos `*.e2e.ts`. | `NFR-TST-002` |
 | Puerto de entrada | Interfaz que declara un caso de uso; es lo único que los controladores y otros módulos pueden llamar. Vive en `port/in`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Puerto de salida | Interfaz que declara lo que un caso de uso necesita del exterior (guardar, consultar, enviar correo) sin decir cómo se hace. Vive en `port/out`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Pull request | Solicitud en GitHub para integrar los cambios de una rama en otra. Muestra el resultado de los checks y permite revisarlos antes de integrar. | [ADR-002](adr/ADR-002-verificacion-automatica.md) |
 | Punto flotante | Forma binaria aproximada de guardar decimales (`double`, `float`). Produce errores de redondeo y está prohibida para dinero. | `NFR-DATA-001` |
 | R2DBC | Forma reactiva (no bloqueante) de conectar Java con una base relacional. No es una base de datos: es el conector entre el backend y PostgreSQL. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Restricción `CHECK` | Regla en la base que rechaza datos inválidos, por ejemplo, un inventario negativo. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Ruleset (protección de rama) | Conjunto de reglas de GitHub sobre una rama, por ejemplo, exigir pull request y checks obligatorios en verde antes de integrar en `main`. Se configura en GitHub, no en el repositorio. | [ADR-002](adr/ADR-002-verificacion-automatica.md) |
 | Saga | Serie de pasos en varios servicios con acciones de compensación si uno falla. Es necesaria con microservicios y se evita con un monolito. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Script de Gradle (`apply(from = ...)`) | Archivo `.gradle.kts` con configuración reutilizable que otro build aplica. La regla de cobertura vive en `backend/gradle/coverage.gradle.kts`. | `NFR-TST-001` |
 | SDD (desarrollo guiado por especificación) | Flujo del proyecto: primero se escriben especificación, modelos, requisitos, contratos y ADR; después se implementa. | [PROJECT_RULES](PROJECT_RULES.md) |
 | Servicio (frontend) | Clase Angular que implementa un contrato de `interfaces` llamando a la API por HTTP y usa un mapper para convertir los datos. Vive en `services`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Shared | Carpeta del frontend con lo reutilizable entre módulos que no tiene reglas de negocio de un módulo. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Signal | Valor reactivo de Angular que avisa a la vista cuando cambia. Los presentadores guardan el estado de cada pantalla en signals. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| SnakeYAML | Biblioteca de Java para leer YAML. Viene con Spring Boot; la prueba de la verificación automática del backend la usa para leer el flujo de trabajo. | [ADR-002](adr/ADR-002-verificacion-automatica.md) |
 | SPA (aplicación de una sola página) | Aplicación web que se descarga una vez y cambia de pantalla sin recargar la página. El frontend Angular lo es. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Spring Boot | Framework de Java con el que se construye el backend. | [PROJECT_RULES](PROJECT_RULES.md) |
 | Spring Data R2DBC | Parte de Spring que simplifica las consultas a la base usando R2DBC. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Spring Modulith | Proyecto de Spring para organizar y verificar los módulos de un monolito modular. | `NFR-MNT-002` |
 | `StepVerifier` y `WebTestClient` | Herramientas de prueba de Spring: la primera verifica flujos reactivos; la segunda llama a la API en las pruebas. | `NFR-TST-001` |
 | TDD (desarrollo guiado por pruebas) | Práctica de escribir la prueba antes del código, verla fallar y luego implementar hasta que pase. | Planes en `docs/planes/` |
+| Temurin | Distribución gratuita del JDK publicada por Eclipse Adoptium. La verificación automática compila el backend con Temurin 25. | [ADR-002](adr/ADR-002-verificacion-automatica.md) |
 | Testcontainers | Biblioteca que levanta contenedores (por ejemplo, PostgreSQL) durante las pruebas y los elimina al terminar. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | `timestamptz` | Tipo de PostgreSQL para fecha y hora con zona horaria. | `NFR-DATA-005` |
 | Token de inyección | Identificador con el que Angular entrega una dependencia; una clase abstracta o un `InjectionToken` cumplen este papel. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
@@ -125,3 +135,4 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | Volumen (Docker) | Carpeta que guarda los datos de un contenedor para que no se pierdan al reiniciarlo. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | WebFlux | Parte de Spring Boot para construir aplicaciones web reactivas. | `NFR-BE-001` |
 | Wrapper de Gradle | Script versionado (`gradlew`, `gradlew.bat`) que descarga y verifica la versión exacta de Gradle del proyecto, para no tener que instalarlo. | `NFR-BE-001` |
+| YAML | Formato de texto para configuración basado en sangría. Los flujos de trabajo de GitHub Actions se escriben en YAML; las pruebas lo leen con SnakeYAML en el backend y con el paquete `yaml` en el frontend. | [ADR-002](adr/ADR-002-verificacion-automatica.md) |

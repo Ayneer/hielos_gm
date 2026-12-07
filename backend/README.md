@@ -245,6 +245,20 @@ No hace falta pasarlas a mano: Gradle las aplica a toda tarea de pruebas. Si una
 
 Para revisar solo el estilo, sin ejecutar las pruebas: `./gradlew checkstyleMain checkstyleTest` (en Windows, `.\gradlew.bat checkstyleMain checkstyleTest`).
 
+## Verificación automática
+
+En cada pull request y en cada push a `main`, el job `backend` de GitHub Actions ([flujo de trabajo](../.github/workflows/verify.yml), [ADR-002](../docs/adr/ADR-002-verificacion-automatica.md)) ejecuta en Ubuntu, con Temurin 25:
+
+```bash
+./gradlew build
+```
+
+Es el mismo comando de [Construir](#construir): compila, revisa Checkstyle y las reglas de arquitectura, ejecuta todas las pruebas y falla por debajo de 80 % de cobertura. Para reproducir la verificación en local basta con ejecutarlo desde `backend/` (en Windows, `.\gradlew.bat build`, con `TEMP` sin espacios). Para repetirla desde cero, como en GitHub, `./gradlew clean build`.
+
+- **La regla tiene su propia prueba** (`ContinuousVerificationRulesTests`): lee `.github/workflows/verify.yml` con SnakeYAML, que ya trae Spring Boot, y falla si el flujo deja de correr en pull requests o en `main`, filtra por rutas, deja de ejecutar `./gradlew build` en `backend/` con Java 25, cambia el nombre del check `backend` o ignora un fallo con `continue-on-error` o `|| true`. Los ejemplos incorrectos están en `src/test/resources/nfr-tst-003/`.
+- **`gradlew` es ejecutable en git** (modo `100755`): en Linux, `./gradlew` lo necesita. Si se recrea el wrapper, comprobarlo con `git ls-files -s gradlew` y, si hace falta, `git update-index --chmod=+x gradlew`.
+- **Bloqueo de la integración:** lo aplica un ruleset de GitHub sobre `main` que exige el check `backend`; los pasos están en el [README de la raíz](../README.md#activar-el-bloqueo-en-github).
+
 ## Problema conocido en Windows
 
 Si la ruta de la carpeta temporal (`TEMP`) contiene espacios o un nombre corto con `~` (por ejemplo, un usuario con espacios en el nombre), Gradle falla con `Unable to establish loopback connection`. El JDK no logra crear su socket local en esa carpeta. La solución es apuntar `TEMP` y `TMP` a una carpeta sin espacios antes de ejecutar cualquier comando de Gradle. El cambio dura solo mientras la terminal esté abierta.

@@ -1,0 +1,61 @@
+# NFR-TST-003: no change is merged if the build or a test fails, or if coverage drops below 80 %.
+# Each job runs the same command as on a developer machine. The job ids and names `backend` and
+# `frontend` are the required status checks of the ruleset on `main` (ADR-002).
+# The conventions tests of both projects read this file and reject any change that weakens it.
+name: verify
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v6
+      # Compiles, runs Checkstyle and every test, and fails below 80 % of lines or branches.
+      - run: ./gradlew build
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Lint, production build, Jest with the 80 % coverage threshold and Playwright.
+      - run: npm run verify
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: frontend/playwright-report
+          if-no-files-found: ignore

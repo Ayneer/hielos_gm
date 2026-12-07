@@ -9,6 +9,7 @@ Sistema para registrar pedidos, ventas, costos, inventario y dinero de Hielos G&
 | `docs/` | Especificación, modelos, requisitos, OpenAPI y ADR | [Requisitos](docs/requisitos/README.md) y [ADR](docs/adr/README.md) |
 | `backend/` | Aplicación reactiva Spring Boot (WebFlux), Java 25 | [backend/README.md](backend/README.md) |
 | `frontend/` | Aplicación Angular 22, Node.js 26 | [frontend/README.md](frontend/README.md) |
+| `.github/workflows/` | Verificación automática con GitHub Actions | [Verificación automática](#verificación-automática) |
 
 Cada README de proyecto tiene los requisitos del equipo, los comandos para ejecutar, probar, probar con cobertura y construir, dónde quedan los reportes, las versiones fijadas y las revisiones automáticas de idioma, estilo y capas.
 
@@ -61,3 +62,29 @@ npm test
 | Verificar todo (revisión, build, pruebas con cobertura y de principio a fin) | `npm run verify` |
 
 Reporte de cobertura: `frontend/coverage/lcov-report/index.html`.
+
+## Verificación automática
+
+Cada pull request, hacia cualquier rama, y cada push a `main` ejecutan el flujo de trabajo de GitHub Actions [`.github/workflows/verify.yml`](.github/workflows/verify.yml) (`NFR-TST-003`, [ADR-002](docs/adr/ADR-002-verificacion-automatica.md)). Tiene dos jobs, que corren los mismos comandos de local:
+
+| Check | Qué ejecuta | Falla si |
+|---|---|---|
+| `backend` | `./gradlew build` en `backend/`, con Java 25 (Temurin) | No compila, Checkstyle o una regla de arquitectura falla, una prueba falla o la cobertura baja de 80 % |
+| `frontend` | `npm ci`, `npx playwright install --with-deps chromium` y `npm run verify` en `frontend/`, con el Node de `.nvmrc` | La revisión de idioma y estilo, el build de producción, una prueba de Jest o de Playwright falla, o la cobertura baja de 80 % |
+
+Si el job `frontend` falla, el reporte de Playwright queda como artefacto (`playwright-report`) en la página de la ejecución. Una prueba en cada proyecto (`ContinuousVerificationRulesTests` y `continuous-verification.spec.ts`) rechaza los cambios que debilitarían el flujo: quitar un disparador, filtrar por rutas, cambiar el comando o ignorar un fallo con `continue-on-error` o `|| true`.
+
+### Activar el bloqueo en GitHub
+
+Los checks muestran el resultado, pero solo un ruleset sobre `main` impide integrar un cambio en rojo. Lo activa una persona con permiso de administración del repositorio, una sola vez:
+
+1. En GitHub, abrir el repositorio y entrar a **Settings > Rules > Rulesets**.
+2. **New ruleset > New branch ruleset**. Nombre: `main`. **Enforcement status:** `Active`.
+3. En **Target branches**, **Add target > Include default branch** (o **Include by pattern** con `main`).
+4. Marcar **Require a pull request before merging**.
+5. Marcar **Require status checks to pass**, **Add checks** y agregar `backend` y `frontend`. Los nombres aparecen en la lista después de la primera ejecución del flujo.
+6. Marcar **Block force pushes** y guardar con **Create**.
+
+En un repositorio privado con el plan GitHub Free, GitHub no aplica los rulesets ni la protección de rama: hace falta que el repositorio sea público o una cuenta GitHub Pro, Team o Enterprise ([ADR-002](docs/adr/ADR-002-verificacion-automatica.md#consecuencias)).
+
+Para comprobar que funciona, abrir un pull request con una prueba rota a propósito: el check correspondiente queda en rojo y el botón de integrar queda bloqueado.

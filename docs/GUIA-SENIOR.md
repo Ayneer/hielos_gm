@@ -39,6 +39,7 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
    - [Cobertura: 80 % mínimo y 100 % como meta](#54-cobertura-80--mínimo-y-100--como-meta)
    - [Testcontainers en lugar de H2](#55-testcontainers-en-lugar-de-h2)
    - [Pruebas de principio a fin con Playwright](#56-pruebas-de-principio-a-fin-con-playwright)
+   - [Verificación automática (CI)](#57-verificación-automática-ci)
 6. [Entorno local](#6-entorno-local)
    - [PostgreSQL con Docker Compose](#61-postgresql-con-docker-compose)
    - [Perfil `local` y variables de entorno](#62-perfil-local-y-variables-de-entorno)
@@ -477,6 +478,31 @@ La regla se prueba como en el backend: `coverage-gate.spec.ts` ejecuta Jest en o
 > **Dilo así:** "Las pruebas unitarias y de componentes corren en Jest y cuentan para la cobertura. Los flujos críticos se prueban de principio a fin con Playwright, en escritorio y en celular emulado. Hoy solo hay una prueba de humo; cada requisito funcional crítico agrega la suya."
 
 **Conceptos clave:** pirámide de pruebas, prueba de principio a fin, prueba de humo, selectores por rol, esperas automáticas, pruebas inestables (*flaky*).
+
+### 5.7 Verificación automática (CI)
+
+**Estado:** implementado (`NFR-TST-003`, [ADR-002](adr/ADR-002-verificacion-automatica.md)): [flujo de trabajo](../.github/workflows/verify.yml), `ContinuousVerificationRulesTests` en el backend y `continuous-verification.spec.ts` en el frontend. Falta que el responsable active el ruleset sobre `main` y demuestre en GitHub que un pull request con una prueba rota queda bloqueado; hasta entonces la ficha sigue pendiente.
+
+**Qué es.** Cada pull request y cada push a `main` disparan en GitHub Actions dos jobs en paralelo: `backend` ejecuta `./gradlew build` y `frontend` ejecuta `npm ci`, la instalación de Chromium y `npm run verify`. Son los mismos comandos de local, así que la integración continua no tiene reglas propias: compilar, probar y medir la cobertura de 80 % ya están en esos comandos ([5.4](#54-cobertura-80--mínimo-y-100--como-meta)).
+
+**Cómo se impide integrar.** Un check en rojo no bloquea nada por sí solo. Lo que bloquea es un ruleset sobre `main` que exige pull request y los checks obligatorios `backend` y `frontend`. Por eso los ids y nombres de los jobs están fijos: si alguien renombra un job, el check obligatorio queda esperando un resultado que nunca llega. El ruleset vive en GitHub, no en el repositorio, y en un repositorio privado con el plan gratuito GitHub no lo aplica.
+
+**Por qué sin atajos.** Hay tres formas comunes de debilitar una verificación sin que se note: filtrar por rutas (`paths`), con lo que un check obligatorio no corre; marcar un paso con `continue-on-error`; o terminar un comando con `|| true`. Las dos pruebas leen el flujo de trabajo real y rechazan las tres, además de un disparador faltante o un comando cambiado (`./gradlew test` en lugar de `build` se saltaría Checkstyle y la cobertura). Es la misma idea de [5.1](#51-convenciones-como-código-en-el-backend-checkstyle-y-archunit): la configuración también es código y también se prueba.
+
+**Detalles que importan.**
+
+- `concurrency` con `cancel-in-progress` cancela la ejecución anterior de la misma rama cuando llega un commit nuevo.
+- `permissions: contents: read`: el flujo solo puede leer el repositorio.
+- Java sale de Temurin 25 y Node de `frontend/.nvmrc`, el mismo archivo que usa el equipo; el caché de Gradle y de npm acelera las ejecuciones siguientes.
+- `CI=true` cambia el comportamiento de Playwright ([5.6](#56-pruebas-de-principio-a-fin-con-playwright)), y si el job falla su reporte queda como artefacto.
+- YAML 1.1, el que lee SnakeYAML, interpreta la clave `on` como el booleano `true`; la regla del backend lo tiene en cuenta.
+- En Linux, `./gradlew` necesita el permiso de ejecución guardado en git (`100755`).
+
+**Por qué GitHub Actions.** El repositorio ya está en GitHub, no hay servidor que mantener y el flujo es un archivo versionado y revisado como el resto. Jenkins exige operar un servidor, GitLab CI exige mover el repositorio y un hook local se puede saltar. AWS CodeBuild se reconsidera en el ADR de despliegue, que puede reutilizar estos jobs ([ADR-002](adr/ADR-002-verificacion-automatica.md#alternativas-consideradas)).
+
+> **Dilo así:** "Cada pull request corre en GitHub Actions el mismo comando que corremos en local, para backend y frontend por separado. Un ruleset en `main` exige los dos checks en verde, y unas pruebas leen el propio flujo de trabajo para que nadie lo debilite con filtros de rutas, `continue-on-error` o `|| true`."
+
+**Conceptos clave:** integración continua, checks obligatorios, protección de rama, paridad entre local y CI, mínimo privilegio en CI, configuración como código, *shift left*.
 
 ---
 

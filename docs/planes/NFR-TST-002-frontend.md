@@ -121,7 +121,7 @@ En una copia en Linux con Node 26.14.0 se obtuvieron los mismos 177 pruebas y 10
 
 - Faltan las pruebas de principio a fin de vender, cobrar, producir y cerrar la migración; se escriben con `FR-COM-006`, `FR-FIN-003`, `FR-INV-001` y `FR-MIG-006`. Hasta entonces la parte frontend de `NFR-TST-002` no se marca como hecha.
 - Jest no tiene una advertencia por debajo de 100 %, como la del backend; el porcentaje se ve en la tabla del reporte.
-- `npm run verify` necesita `npx playwright install chromium` una vez por equipo y después de cada actualización de `@playwright/test`. En la verificación automática (`NFR-TST-003`) hará falta instalar el navegador.
+- `npm run verify` necesita `npx playwright install chromium` una vez por equipo y después de cada actualización de `@playwright/test`. En la verificación automática el job `frontend` instala el navegador con `npx playwright install --with-deps chromium` ([NFR-TST-003](NFR-TST-003-frontend.md)).
 - La prueba de humo no se ejecutó en macOS.
 - La trazabilidad del frontend (cada prueba empieza con un ID de requisito) es una convención que hoy se cumple, pero no la verifica una regla automática como `TestTraceabilityRules` en el backend.
 - `ts-jest` avisa que la opción `isolatedModules` que fija `@angular-builders/jest` está obsoleta; no afecta los resultados.

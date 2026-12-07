@@ -74,10 +74,12 @@ Orden: 6 · Depende de: NFR-TST-001, NFR-TST-002
 **Backend** · [ ] pendiente
 - Verificación automática en cada cambio.
 - Pruebas: Un cambio con una prueba fallida queda rechazado.
+- Avance: hechos el job `backend` de GitHub Actions con `./gradlew build` y la prueba que lo protege ([ADR-002](../adr/ADR-002-verificacion-automatica.md), [plan](../planes/NFR-TST-003-backend.md)). Falta activar el ruleset sobre `main` y demostrar en GitHub que un pull request con una prueba fallida queda rechazado.
 
 **Frontend** · [ ] pendiente
 - Verificación automática en cada cambio.
 - Pruebas: Un cambio con una prueba fallida queda rechazado.
+- Avance: hechos el job `frontend` de GitHub Actions con `npm run verify` y la prueba que lo protege ([ADR-002](../adr/ADR-002-verificacion-automatica.md), [plan](../planes/NFR-TST-003-frontend.md)). Falta activar el ruleset sobre `main` y demostrar en GitHub que un pull request con una prueba fallida queda rechazado.
 
 ## NFR-MNT-002 · Módulos con límites de dominio claros
 

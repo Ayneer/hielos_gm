@@ -9,6 +9,7 @@ Los términos técnicos se definen en el [glosario técnico](../GLOSARIO-TECNICO
 | ADR | Título | Estado | Fecha |
 |---|---|---|---|
 | [ADR-001](ADR-001-arquitectura-base.md) | Arquitectura base: monolito modular, Clean Architecture y PostgreSQL | aceptado | 2026-12-07 |
+| [ADR-002](ADR-002-verificacion-automatica.md) | Verificación automática con GitHub Actions | aceptado | 2026-12-07 |
 
 ADR pendientes:
 

@@ -185,6 +185,31 @@ npm run verify
 
 Ejecuta, en orden y deteniéndose en el primer error: `npm run lint`, `ng build --configuration production`, `ng test --coverage` (falla por debajo de 80 % de líneas o ramas) y `npm run e2e`. Necesita el navegador de Playwright instalado (`npx playwright install chromium`).
 
+## Verificación automática
+
+En cada pull request y en cada push a `main`, el job `frontend` de GitHub Actions ([flujo de trabajo](../.github/workflows/verify.yml), [ADR-002](../docs/adr/ADR-002-verificacion-automatica.md)) ejecuta en Ubuntu, con la versión de Node de `.nvmrc` y la variable `CI=true`:
+
+```bash
+npm ci
+npx playwright install --with-deps chromium
+npm run verify
+```
+
+`--with-deps` instala también las bibliotecas del sistema que Chromium necesita en Linux; en un equipo de desarrollo basta `npx playwright install chromium`. Con `CI=true`, Playwright arranca un servidor nuevo, reintenta una vez y rechaza las pruebas marcadas con `.only` ([Pruebas de principio a fin](#pruebas-de-principio-a-fin)). Si el job falla, el reporte de Playwright queda como artefacto `playwright-report` en la página de la ejecución.
+
+Para reproducir la verificación en local, desde `frontend/`:
+
+```bash
+npm ci
+npx playwright install chromium
+npm run verify
+```
+
+En PowerShell, para imitar también `CI`: `$env:CI = "true"; npm run verify` (y después `Remove-Item Env:CI`).
+
+- **La regla tiene su propia prueba** (`src/continuous-verification.spec.ts`): lee `.github/workflows/verify.yml` con el paquete `yaml` y falla si el flujo deja de correr en pull requests o en `main`, filtra por rutas, cambia el nombre del check `frontend`, deja de usar `.nvmrc`, de ejecutar `npm ci`, la instalación de Chromium o `npm run verify` en `frontend/`, quita `CI` o ignora un fallo con `continue-on-error` o `|| true`.
+- **Bloqueo de la integración:** lo aplica un ruleset de GitHub sobre `main` que exige el check `frontend`; los pasos están en el [README de la raíz](../README.md#activar-el-bloqueo-en-github).
+
 ## Versiones
 
 | Componente | Versión |
@@ -203,6 +228,7 @@ Ejecuta, en orden y deteniéndose en el primer error: `npm run lint`, `ng build 
 | cspell y `@cspell/dict-es-es` | 10.7.0 y 3.0.9 |
 | Prettier y `eslint-config-prettier` | 3.10.2 y 10.1.9 |
 | `eslint-plugin-boundaries` | 7.4.5 |
+| `yaml` (solo pruebas) | 2.9.1 |
 
 Las pruebas unitarias usan Jest mediante `@angular-builders/jest`, porque Angular 22 trae Vitest por defecto y ya no ofrece Jest de forma oficial. La interfaz usa `lang="es"` y el locale `es-CO`.
 
