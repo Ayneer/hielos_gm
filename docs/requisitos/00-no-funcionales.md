@@ -63,6 +63,7 @@ Orden: 5 · Depende de: NFR-FE-001
 **Frontend** · [ ] pendiente
 - Jest para unidades y componentes; Playwright para flujos críticos; reporte de cobertura que falla por debajo de 80 %.
 - Pruebas: El propio reporte de cobertura.
+- Avance: hechos el umbral de 80 % en Jest y Playwright con una prueba de humo ([plan](../planes/NFR-TST-002-frontend.md)). Faltan las pruebas de principio a fin de vender ([FR-COM-006](05-comercial.md#fr-com-006--pedidos-y-ventas-inmediatas)), cobrar ([FR-FIN-003](06-finanzas.md#fr-fin-003--anticipos-y-abonos)), producir ([FR-INV-001](04-inventario-produccion.md#fr-inv-001--producción-y-consumo-de-empaque)) y cerrar la migración ([FR-MIG-006](07-migracion.md#fr-mig-006--cerrar-la-migración)), que se escriben con cada uno.
 
 ## NFR-TST-003 · Integración solo con pruebas aprobadas
 

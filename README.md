@@ -45,16 +45,19 @@ Todos se ejecutan **dentro de `frontend/`**; los comandos son iguales en Windows
 ```bash
 cd frontend
 npm ci
+npx playwright install chromium
 npm test
 ```
 
 | Acción | Comando |
 |---|---|
 | Instalar dependencias | `npm ci` |
+| Instalar el navegador de las pruebas de principio a fin (una vez por equipo) | `npx playwright install chromium` |
 | Ejecutar en local (http://localhost:4200) | `npm start` |
 | Probar | `npm test` |
-| Probar con cobertura | `npx ng test --coverage` |
+| Probar con cobertura y umbral de 80 % | `npx ng test --coverage` |
+| Pruebas de principio a fin (Playwright) | `npm run e2e` |
 | Construir para producción | `npm run build` |
-| Verificar todo (revisión, build y pruebas) | `npm run verify` |
+| Verificar todo (revisión, build, pruebas con cobertura y de principio a fin) | `npm run verify` |
 
 Reporte de cobertura: `frontend/coverage/lcov-report/index.html`.

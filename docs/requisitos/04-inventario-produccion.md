@@ -28,7 +28,7 @@ Orden: 47 · Depende de: FR-CAT-003, FR-PUR-003, FR-INV-009, FR-COST-001
 
 **Frontend** · [ ] pendiente
 - Formulario de producción.
-- Pruebas: Bolsa sugerida y elegida.
+- Pruebas: Bolsa sugerida y elegida; flujo de principio a fin con Playwright ([NFR-TST-002](00-no-funcionales.md#nfr-tst-002--pruebas-del-frontend)).
 
 ## FR-INV-007 · Bloqueo por capacidad
 

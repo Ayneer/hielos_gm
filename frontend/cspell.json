@@ -3,7 +3,15 @@
   "version": "0.2",
   "language": "en",
   "import": ["@cspell/dict-es-es/cspell-ext.json"],
-  "files": ["src/**/*.ts", "src/**/*.html", "eslint-rules/**/*.js", "*.js"],
+  "files": [
+    "src/**/*.ts",
+    "src/**/*.html",
+    "eslint-rules/**/*.js",
+    "*.js",
+    "*.ts",
+    "e2e/**/*.ts",
+    "tests/**/*.js"
+  ],
   "words": [],
   "patterns": [
     { "name": "singleQuotedString", "pattern": "/'(?:[^'\\\\\\n]|\\\\.)*'/g" },

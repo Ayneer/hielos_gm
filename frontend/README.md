@@ -35,12 +35,14 @@ Desde `frontend/`:
 | Acción | Comando |
 |---|---|
 | Instalar dependencias | `npm ci` |
+| Instalar el navegador de Playwright (una vez por equipo) | `npx playwright install chromium` |
 | Ejecutar en local | `npm start` |
 | Probar | `npm test` |
-| Probar con cobertura | `npx ng test --coverage` |
+| Probar con cobertura y umbral de 80 % | `npx ng test --coverage` |
+| Pruebas de principio a fin | `npm run e2e` |
 | Revisar idioma, estilo y capas | `npm run lint` |
 | Construir para producción | `npm run build` |
-| Verificar todo (revisión, build y pruebas) | `npm run verify` |
+| Verificar todo (revisión, build, pruebas con cobertura y de principio a fin) | `npm run verify` |
 
 ### Instalar dependencias
 
@@ -51,6 +53,14 @@ npm ci
 ```
 
 Usa `npm install` solo para agregar o actualizar una dependencia a propósito, porque reescribe el `package-lock.json`.
+
+Las pruebas de principio a fin necesitan el navegador Chromium de Playwright. Se descarga una vez por equipo, y otra vez cada vez que cambie la versión de `@playwright/test`:
+
+```bash
+npx playwright install chromium
+```
+
+En Linux, si faltan bibliotecas del sistema, `npx playwright install --with-deps chromium` también las instala.
 
 ### Ejecutar
 
@@ -78,6 +88,20 @@ npx ng test --coverage
 
 También funciona `npm test -- --coverage`. Al terminar se imprime en la consola una tabla con el porcentaje de sentencias, ramas, funciones y líneas por archivo.
 
+La ejecución **falla si las líneas o las ramas de todo el proyecto quedan por debajo de 80 %** (`NFR-TST-002`), con un mensaje como:
+
+```text
+Jest: Coverage for lines (75%) does not meet "global" threshold (80%)
+```
+
+El 100 % es la meta. La regla está en [`jest.config.js`](jest.config.js), que `@angular-builders/jest` lee solo, sin cambiar `angular.json`:
+
+- `coverageThreshold`: 80 % de líneas y 80 % de ramas, sobre el total del proyecto.
+- `collectCoverageFrom`: todo `src/**/*.ts` salvo las pruebas, la regla propia de ESLint (`eslint-rules/`) y los archivos de configuración (`*.config.js` y `*.config.ts`). Un archivo que ninguna prueba carga cuenta como no cubierto, en lugar de desaparecer del reporte. No se excluye código para llegar al número.
+- `testPathIgnorePatterns`: el proyecto de ejemplo de `tests/` y las pruebas de `e2e/` no corren como pruebas unitarias.
+
+`src/coverage-gate.spec.ts` demuestra la regla: ejecuta Jest en otro proceso sobre el proyecto de ejemplo `tests/nfr-tst-002/coverage-fixture/`, con el mismo umbral, y comprueba que falla con 75 % de líneas y con 78 % de ramas, y que pasa con 80 % y con 100 %.
+
 Dónde queda el reporte (desde `frontend/`):
 
 | Formato | Ruta |
@@ -98,7 +122,31 @@ open coverage/lcov-report/index.html       # macOS
 start coverage\lcov-report\index.html
 ```
 
-El frontend todavía no hace fallar la ejecución por debajo de 80 %: ese umbral se configura con `NFR-TST-002` ([fichas de requisitos](../docs/requisitos/README.md)).
+### Pruebas de principio a fin
+
+```bash
+npm run e2e
+```
+
+Ejecuta `playwright test` con [`playwright.config.ts`](playwright.config.ts):
+
+- Corre los archivos `e2e/**/*.e2e.ts`. La extensión `.e2e.ts` evita que Jest los tome como pruebas unitarias.
+- Levanta `ng serve` en http://localhost:4300 antes de empezar y lo apaga al terminar. Usa el puerto 4300 para no chocar con `npm start` (4200); si ya hay un servidor en el 4300, lo reutiliza.
+- Corre cada prueba en Chromium de escritorio (`desktop`) y en Chromium emulando un celular Pixel 7 (`mobile`).
+- Con la variable `CI` definida, por ejemplo en la verificación automática: no reutiliza el servidor, reintenta una vez una prueba fallida y rechaza las pruebas marcadas con `.only`.
+
+Hoy solo existe la prueba de humo `e2e/app-shell.e2e.ts`: la aplicación abre, muestra el encabezado y el texto en español sin errores en la consola, y vuelve al inicio desde una dirección desconocida. Las pruebas de los flujos críticos (vender, cobrar, producir y cerrar la migración) se agregan con cada requisito funcional.
+
+Variantes útiles:
+
+| Acción | Comando |
+|---|---|
+| Solo escritorio o solo celular | `npm run e2e -- --project=desktop` o `npm run e2e -- --project=mobile` |
+| Ver el navegador mientras corre | `npm run e2e -- --headed` |
+| Modo interactivo para escribir y depurar pruebas | `npm run e2e -- --ui` |
+| Abrir el último reporte HTML | `npx playwright show-report` |
+
+Dónde quedan los resultados (desde `frontend/`, ignorados por git): el reporte HTML en `playwright-report/` y, si una prueba falla, su traza en `test-results/`. La traza se abre con `npx playwright show-trace <archivo>.zip`.
 
 ### Revisar idioma, estilo y capas
 
@@ -135,7 +183,7 @@ Es el comando que debe pasar antes de entregar un cambio:
 npm run verify
 ```
 
-Ejecuta, en orden y deteniéndose en el primer error: `npm run lint`, `ng build --configuration production` y `ng test`. No mide cobertura; para eso se usa `npx ng test --coverage`.
+Ejecuta, en orden y deteniéndose en el primer error: `npm run lint`, `ng build --configuration production`, `ng test --coverage` (falla por debajo de 80 % de líneas o ramas) y `npm run e2e`. Necesita el navegador de Playwright instalado (`npx playwright install chromium`).
 
 ## Versiones
 
@@ -148,6 +196,7 @@ Ejecuta, en orden y deteniéndose en el primer error: `npm run lint`, `ng build 
 | Jest | 30.5.2 |
 | `@angular-builders/jest` | 22.0.1 |
 | `jest-preset-angular` | 17.0.3 |
+| `@playwright/test` (Chromium 159) | 1.65.2 |
 | ESLint | 10.16.0 |
 | `angular-eslint` | 22.8.0 |
 | `typescript-eslint` | 8.75.0 |
@@ -178,7 +227,7 @@ Reglas para mantenerlos:
 
 - No usar `npm audit fix --force`: baja paquetes a versiones de otras versiones de Angular (por ejemplo `@angular-devkit/build-angular` 0.1000.8, de Angular 10) y rompe el stack.
 - Cuando una versión nueva de Jest o de `@angular-devkit/build-angular` traiga ya la versión corregida, quitar el `override` correspondiente y comprobar que `npm audit` sigue en cero.
-- Después de cambiar un `override`, ejecutar `npm install`, `npm ci`, `npm run verify` y `npx ng test --coverage` (la cobertura usa `test-exclude`, que depende de `glob` y `minimatch`).
+- Después de cambiar un `override`, ejecutar `npm install`, `npm ci` y `npm run verify`, que ya incluye la cobertura (usa `test-exclude`, que depende de `glob` y `minimatch`).
 
 ## Idioma, estilo, nombres por capa y límites entre módulos
 
@@ -188,10 +237,10 @@ Reglas para mantenerlos:
 - **Regla de capas** ([`eslint-rules/layer-naming.js`](eslint-rules/layer-naming.js)): carpetas permitidas y nombres de archivo y de clase de [ADR-001, sección 2](../docs/adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture), por ejemplo `*.use-case.ts` con clase `*UseCase` o `<module>.config.ts` con `provide<Module>Feature()`. La tabla de carpetas y sufijos está en `eslint.config.js`; para cambiarla no hace falta tocar la regla.
 - **Límites entre módulos** (`eslint-plugin-boundaries`, en `eslint.config.js`): cada archivo de `src/app` se clasifica por carpeta y módulo, y solo se permiten los imports de la tabla de [ADR-001, sección 2](../docs/adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture). Un módulo de `features/` no importa archivos de otro; desde fuera solo se entra a un módulo con un `import()` dinámico de su `<module>.routes.ts` (carga diferida), y el `model` no usa paquetes como `@angular/*` o `rxjs`.
 - **cspell** ([configuración](cspell.json)): identificadores y comentarios con palabras en inglés; el texto visible entre etiquetas de las plantillas, en español. No revisa los textos entre comillas del código ni los atributos visibles como `placeholder`. Es una revisión aproximada y no reemplaza la revisión de código.
-- **Prettier**: formato uniforme del código (`src/`, salvo `index.html`, y los archivos de configuración de la revisión).
+- **Prettier**: formato uniforme del código (`src/`, salvo `index.html`; `e2e/`; `tests/`, y los archivos de configuración de la revisión, de Jest y de Playwright).
 
 Corregir el formato de Prettier automáticamente:
 
 ```bash
-npx prettier --write "src/**/*.{ts,html,scss}" "!src/index.html" eslint-rules eslint.config.js cspell.json
+npx prettier --write "src/**/*.{ts,html,scss}" "!src/index.html" eslint-rules eslint.config.js cspell.json jest.config.js playwright.config.ts e2e tests
 ```

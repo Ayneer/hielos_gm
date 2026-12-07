@@ -84,7 +84,7 @@ Orden: 60 · Depende de: FR-COM-009, FR-FIN-001
 
 **Frontend** · [ ] pendiente
 - Registro de abono.
-- Pruebas: Saldo actualizado.
+- Pruebas: Saldo actualizado; flujo de principio a fin con Playwright ([NFR-TST-002](00-no-funcionales.md#nfr-tst-002--pruebas-del-frontend)).
 
 ## FR-FIN-004 · Venta a crédito
 

@@ -38,6 +38,7 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
    - [Pruebas primero](#53-pruebas-primero)
    - [Cobertura: 80 % mínimo y 100 % como meta](#54-cobertura-80--mínimo-y-100--como-meta)
    - [Testcontainers en lugar de H2](#55-testcontainers-en-lugar-de-h2)
+   - [Pruebas de principio a fin con Playwright](#56-pruebas-de-principio-a-fin-con-playwright)
 6. [Entorno local](#6-entorno-local)
    - [PostgreSQL con Docker Compose](#61-postgresql-con-docker-compose)
    - [Perfil `local` y variables de entorno](#62-perfil-local-y-variables-de-entorno)
@@ -422,7 +423,7 @@ Cada prueba hace esto: "le paso este ejemplo malo a la regla y espero que falle"
 
 ### 5.4 Cobertura: 80 % mínimo y 100 % como meta
 
-**Estado:** implementado en el backend (`NFR-TST-001`): [regla](../backend/gradle/coverage.gradle.kts), `CoverageGateTests` y `TestTraceabilityRulesTests`. En el frontend se configura en `NFR-TST-002`.
+**Estado:** implementado en el backend (`NFR-TST-001`): [regla](../backend/gradle/coverage.gradle.kts), `CoverageGateTests` y `TestTraceabilityRulesTests`. Implementado en el frontend (`NFR-TST-002`): [regla](../frontend/jest.config.js), `coverage-gate.spec.ts` y `main.spec.ts`.
 
 **Qué es.** La cobertura mide qué porcentaje de líneas y de ramas ejecutan las pruebas. JaCoCo la mide sobre **todo** el código de producción del backend, sin excluir clases. El build falla por debajo de **80 %** de líneas o de ramas; entre 80 % y 100 % pasa, pero muestra una advertencia con el enlace al reporte. El 100 % es la meta.
 
@@ -435,6 +436,13 @@ Cada prueba hace esto: "le paso este ejemplo malo a la regla y espero que falle"
 **Trazabilidad.** El criterio también pide que cada criterio de aceptación tenga al menos una prueba. `TestTraceabilityRules`, con ArchUnit, exige que el nombre visible de cada prueba empiece con un ID que exista en `docs/requisitos/`, por ejemplo `NFR-TST-001: ...`. Así la tabla "criterio → prueba" de cada plan se puede revisar en los reportes de pruebas, y un ID mal escrito rompe el build.
 
 **`main` también se prueba.** Con la cobertura sobre todo el código, el `main` de `HielosGmApplication` dejaba el backend en 33 % de líneas. `ApplicationMainTests` arranca la aplicación por `main`, guarda el contexto con un *hook* de `SpringApplication` y lo cierra al terminar.
+
+**En el frontend.** Jest aplica la misma regla con `coverageThreshold` en `frontend/jest.config.js`: 80 % de líneas y de ramas de todo el proyecto. Dos detalles importan:
+
+- **`collectCoverageFrom`.** Sin él, Jest solo mide los archivos que alguna prueba carga, y un archivo olvidado no baja el porcentaje porque ni aparece. Con `src/**/*.ts` (salvo las pruebas), la regla propia de ESLint y los archivos de configuración, todo archivo cuenta, aunque ninguna prueba lo toque. `src/main.ts` también se mide: `main.spec.ts` arranca la aplicación por ahí y prueba el caso en que el arranque falla.
+- **`verify` mide la cobertura.** `npm run verify` ejecuta `ng test --coverage`; sin `--coverage`, Jest no calcula nada y el umbral no se revisa.
+
+La regla se prueba como en el backend: `coverage-gate.spec.ts` ejecuta Jest en otro proceso sobre un proyecto de ejemplo (`frontend/tests/nfr-tst-002/coverage-fixture/`) que importa el mismo umbral. Hay cuatro escenarios: 75 % de líneas (falla), 78 % de ramas (falla), justo 80 % (pasa) y 100 % (pasa). Jest no tiene una advertencia por debajo de la meta, como la del backend; el porcentaje queda en la tabla que imprime al final.
 
 > **Dilo así:** "Medimos cobertura de líneas y ramas sobre todo el backend con JaCoCo. El build falla por debajo de 80 % y advierte por debajo de 100 %, que es la meta. No excluimos clases para llegar al número, y la propia regla tiene pruebas que la ven fallar. Además, cada prueba lleva el ID del requisito que demuestra, y una regla de ArchUnit lo verifica contra los documentos."
 
@@ -451,6 +459,24 @@ Cada prueba hace esto: "le paso este ejemplo malo a la regla y espero que falle"
 > **Dilo así:** "Las pruebas de integración corren contra PostgreSQL real con Testcontainers, no contra H2, porque lo que más nos importa probar (bloqueos, restricciones, tipos exactos) es justo lo que una base en memoria simula mal."
 
 **Conceptos clave:** paridad de entornos, prueba de integración, contenedor efímero.
+
+### 5.6 Pruebas de principio a fin con Playwright
+
+**Estado:** infraestructura implementada (`NFR-TST-002`): [configuración](../frontend/playwright.config.ts), `e2e/app-shell.e2e.ts` y `e2e-setup.spec.ts`. Las pruebas de vender, cobrar, producir y cerrar la migración se escriben con cada requisito funcional (`FR-COM-006`, `FR-FIN-003`, `FR-INV-001` y `FR-MIG-006`).
+
+**Qué es.** Playwright abre la aplicación en un navegador real y actúa como un usuario: entra a una dirección, busca elementos por su rol y su texto, y comprueba lo que ve. Es la punta de la pirámide de pruebas: pocas, lentas y las más parecidas al uso real.
+
+**Cómo funciona aquí.** `npm run e2e` ejecuta `playwright test`. La configuración levanta `ng serve` en el puerto 4300, para no chocar con `npm start` en el 4200, y corre cada prueba dos veces: en Chromium de escritorio y en Chromium emulando un celular (Pixel 7), porque el negocio vende desde el celular (`NFR-UX-003`). En un equipo de desarrollo reutiliza un servidor que ya esté corriendo; en verificación automática (`CI`) arranca uno nuevo, reintenta una vez y rechaza las pruebas marcadas con `.only`. Los archivos se llaman `*.e2e.ts` para que Jest no los tome como pruebas unitarias. `npm run verify` termina con `npm run e2e`.
+
+**Prueba de humo.** Hoy no hay flujos que probar, así que `app-shell.e2e.ts` solo comprueba que la aplicación abre, muestra el encabezado y el texto en español, no deja errores en la consola y vuelve al inicio desde una dirección desconocida. Sirve para demostrar que la infraestructura funciona: se comprobó que falla si se cambia el encabezado.
+
+**Por qué Playwright.** Lo fija la ficha de `NFR-TST-002`. Frente a Cypress, maneja varios navegadores y emulación de celular desde la misma configuración, corre pruebas en paralelo sin pagar un servicio y espera solo a que los elementos estén listos, lo que evita pausas fijas.
+
+**Cómo se prueba la configuración.** `e2e-setup.spec.ts` carga la configuración real dentro de Jest y comprueba la carpeta, el puerto, los dos dispositivos y el cambio de comportamiento con `CI`. Playwright no carga dentro de jsdom, así que la prueba lee la lista real de dispositivos en otro proceso de Node.
+
+> **Dilo así:** "Las pruebas unitarias y de componentes corren en Jest y cuentan para la cobertura. Los flujos críticos se prueban de principio a fin con Playwright, en escritorio y en celular emulado. Hoy solo hay una prueba de humo; cada requisito funcional crítico agrega la suya."
+
+**Conceptos clave:** pirámide de pruebas, prueba de principio a fin, prueba de humo, selectores por rol, esperas automáticas, pruebas inestables (*flaky*).
 
 ---
 

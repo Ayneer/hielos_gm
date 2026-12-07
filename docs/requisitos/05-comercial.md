@@ -28,7 +28,7 @@ Orden: 58 · Depende de: FR-COM-007, FR-COST-004, FR-INV-003, FR-CRM-001
 
 **Frontend** · [ ] pendiente
 - Formularios de pedido y venta.
-- Pruebas: Flujo de principio a fin.
+- Pruebas: Flujo de principio a fin con Playwright ([NFR-TST-002](00-no-funcionales.md#nfr-tst-002--pruebas-del-frontend)).
 
 ## FR-COM-009 · Entregas totales y parciales
 

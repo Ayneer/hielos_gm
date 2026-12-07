@@ -62,8 +62,9 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | ISO 8601 | Formato estándar de fechas y horas, por ejemplo, `2026-12-07T12:30:00-05:00`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | JaCoCo | Herramienta que mide la cobertura de las pruebas en Java. Genera un reporte HTML y XML, y hace fallar el build si la cobertura baja del umbral. | `NFR-TST-001` |
 | JDBC | Forma clásica (bloqueante) de conectar Java con una base relacional. Solo se usa para que Flyway ejecute las migraciones. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
-| Jest | Herramienta para ejecutar las pruebas unitarias y de componentes del frontend. | `NFR-TST-002` |
+| Jest | Herramienta para ejecutar las pruebas unitarias y de componentes del frontend. Su configuración propia, con el umbral de cobertura, está en `frontend/jest.config.js`. | `NFR-FE-001`, `NFR-TST-002` |
 | JPA | Estándar de Java que traduce tablas a objetos automáticamente. Es bloqueante y por eso no se usa. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| jsdom | Imitación del navegador escrita en JavaScript que Jest usa para renderizar componentes sin abrir un navegador real. No sirve para cargar Playwright, que necesita Node.js completo. | `NFR-TST-002` |
 | JSON | Formato de texto con el que viajan los datos entre frontend y backend. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Lambda | Servicio de AWS que ejecuta una función sin administrar un servidor. Recomendado para limpiar cotizaciones vencidas. | [SPEC](SPEC.md) |
 | Layout | Marco común de varias pantallas (menú, encabezado, sede activa) dentro del cual se muestran las páginas. Vive en `layouts`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
@@ -86,14 +87,16 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | OpenAPI | Formato estándar para describir la API: rutas, datos de entrada, respuestas y errores. Se escribe antes de implementar cada endpoint. | [PROJECT_RULES](PROJECT_RULES.md) |
 | Página | Componente asociado a una ruta que muestra una pantalla completa usando su presentador. Vive en `pages`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Perfil de Spring | Conjunto de configuración que se activa según el entorno. El perfil `local` apunta a la base de Docker y escribe los correos en el log. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
-| Playwright | Herramienta que prueba flujos completos en un navegador real. | `NFR-TST-002` |
+| Playwright | Herramienta que prueba flujos completos en un navegador real, abriendo la aplicación y actuando como un usuario. Su configuración está en `frontend/playwright.config.ts` y sus pruebas en `frontend/e2e/`. | `NFR-TST-002` |
 | Política de rechazo por defecto (deny by default) | Forma de escribir reglas en la que todo está prohibido salvo lo que se permite de forma explícita. La regla de dependencias del frontend la usa: un import que la tabla de ADR-001 no lista falla. | `NFR-MNT-002` |
 | PostgreSQL | Base de datos relacional de código abierto elegida para el sistema. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Presentador | En el frontend, clase sin plantilla que guarda el estado de una pantalla y sus acciones, y llama a los casos de uso. La página lo muestra. Vive en `presenters`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Prettier | Herramienta que da un formato uniforme al código del frontend (sangría, comillas, largo de línea). `npm run lint` falla si un archivo no tiene ese formato. | `NFR-MNT-001` |
 | Programación reactiva | Estilo en el que el código no espera bloqueado las respuestas lentas (base, red), sino que reacciona cuando llegan. Permite atender más usuarios con menos hilos. | `NFR-BE-001` |
 | Prueba de arquitectura | Prueba automática que falla si el código rompe reglas de diseño, por ejemplo, si un módulo usa partes internas de otro. | `NFR-MNT-002` |
+| Prueba de humo (smoke test) | Prueba corta que solo comprueba que lo básico funciona, por ejemplo, que la aplicación abre y muestra su estructura. Si falla, no vale la pena correr las demás. | `NFR-TST-002` |
 | Prueba de integración | Prueba que ejecuta varias piezas reales juntas, por ejemplo, el backend con PostgreSQL. | `NFR-TST-001` |
+| Prueba de principio a fin (E2E, end to end) | Prueba que recorre un flujo completo como lo haría un usuario, desde la pantalla hasta el servidor, en un navegador real. En el frontend se escriben con Playwright en archivos `*.e2e.ts`. | `NFR-TST-002` |
 | Puerto de entrada | Interfaz que declara un caso de uso; es lo único que los controladores y otros módulos pueden llamar. Vive en `port/in`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Puerto de salida | Interfaz que declara lo que un caso de uso necesita del exterior (guardar, consultar, enviar correo) sin decir cómo se hace. Vive en `port/out`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Punto flotante | Forma binaria aproximada de guardar decimales (`double`, `float`). Produce errores de redondeo y está prohibida para dinero. | `NFR-DATA-001` |
@@ -117,7 +120,7 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | Transacción | Grupo de cambios en la base que se confirman todos juntos o no se registra ninguno. | `NFR-DATA-002` |
 | Trazabilidad | Relación verificable entre un criterio de aceptación y la prueba que lo demuestra. Aquí, el nombre visible de cada prueba empieza con el ID de su requisito. | `NFR-TST-001` |
 | TypeScript estricto | Lenguaje del frontend con la revisión de tipos más exigente activada. | `NFR-FE-001` |
-| Umbral de cobertura | Porcentaje mínimo de cobertura por debajo del cual el build falla. Es 80 % de líneas y de ramas; el 100 % es la meta. | `NFR-TST-001`, `NFR-TST-002` |
+| Umbral de cobertura | Porcentaje mínimo de cobertura por debajo del cual el build falla. Es 80 % de líneas y de ramas; el 100 % es la meta. En el frontend es `coverageThreshold` de Jest. | `NFR-TST-001`, `NFR-TST-002` |
 | Variable de entorno | Valor de configuración que se da al programa desde fuera del código, como la URL o la contraseña de la base. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Volumen (Docker) | Carpeta que guarda los datos de un contenedor para que no se pierdan al reiniciarlo. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | WebFlux | Parte de Spring Boot para construir aplicaciones web reactivas. | `NFR-BE-001` |

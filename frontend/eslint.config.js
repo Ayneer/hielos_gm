@@ -273,4 +273,9 @@ module.exports = defineConfig([
     },
     rules: { 'no-undef': 'error', 'no-unused-vars': 'error' },
   },
+  {
+    // Sample projects that the coverage gate runs with Jest in another process (NFR-TST-002).
+    files: ['tests/**/*.js'],
+    languageOptions: { globals: { process: 'readonly', test: 'readonly', expect: 'readonly' } },
+  },
 ]);

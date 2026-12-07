@@ -65,7 +65,7 @@ describe('NFR-FE-001 project setup', () => {
 
   it('NFR-FE-001 offers one command that builds for production and runs the tests', () => {
     expect(packageJson.scripts['verify']).toBe(
-      'npm run lint && ng build --configuration production && ng test',
+      'npm run lint && ng build --configuration production && ng test --coverage && npm run e2e',
     );
   });
 

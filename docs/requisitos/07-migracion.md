@@ -70,4 +70,4 @@ Orden: 103 · Depende de: FR-MIG-003, FR-PUR-004, NFR-OPS-003, NFR-OPS-005, NFR-
 
 **Frontend** · [ ] pendiente
 - Revisión previa y confirmación.
-- Pruebas: Flujo de principio a fin.
+- Pruebas: Flujo de principio a fin con Playwright ([NFR-TST-002](00-no-funcionales.md#nfr-tst-002--pruebas-del-frontend)).
