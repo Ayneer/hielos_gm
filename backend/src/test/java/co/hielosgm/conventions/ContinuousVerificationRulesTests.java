@@ -58,6 +58,62 @@ class ContinuousVerificationRulesTests {
     }
 
     @Test
+    @DisplayName("NFR-TST-003: keeps the Gradle wrapper executable in git")
+    void gradleWrapperIsExecutableInGit() throws IOException, InterruptedException {
+        String entry = ContinuousVerificationRules.gitIndexEntry(Path.of("."), "gradlew");
+
+        assertThat(ContinuousVerificationRules.wrapperModeProblem(entry)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("NFR-TST-003: an executable wrapper in the git index passes")
+    void executableWrapperEntryPasses() {
+        assertThat(ContinuousVerificationRules.wrapperModeProblem(
+                "100755 249efbb032ce46a80c687c0723eb172e85f6a136 0\tgradlew")).isEmpty();
+    }
+
+    @ParameterizedTest(name = "NFR-TST-003: git index entry {0} is rejected with a hint")
+    @CsvSource(delimiter = '|', value = {
+        "100644 249efbb032ce46a80c687c0723eb172e85f6a136 0\tgradlew | not executable",
+        "''                                                         | not tracked"
+    })
+    void nonExecutableWrapperEntryIsRejected(String entry, String reason) {
+        assertThat(ContinuousVerificationRules.wrapperModeProblem(entry))
+                .hasValueSatisfying(problem -> assertThat(problem)
+                        .contains(reason)
+                        .contains("git update-index --chmod=+x backend/gradlew"));
+    }
+
+    @Test
+    @DisplayName("NFR-TST-003: keeps every source file tracked by git")
+    void everySourceFileIsTracked() throws IOException, InterruptedException {
+        String ignored = ContinuousVerificationRules.ignoredFiles(Path.of("."), "src");
+
+        assertThat(ContinuousVerificationRules.ignoredSourcesProblem(ignored)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("NFR-TST-003: no ignored source files pass")
+    void noIgnoredSourcesPass() {
+        assertThat(ContinuousVerificationRules.ignoredSourcesProblem("")).isEmpty();
+        assertThat(ContinuousVerificationRules.ignoredSourcesProblem("\n")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("NFR-TST-003: ignored source files are rejected and listed")
+    void ignoredSourcesAreRejected() {
+        String ignored = "src/test/java/sample/port/out/SaleRepositoryPort.java\n"
+                + "src/main/java/sample/bin/Tool.java\n";
+
+        assertThat(ContinuousVerificationRules.ignoredSourcesProblem(ignored))
+                .hasValueSatisfying(problem -> assertThat(problem)
+                        .contains("2 source files are ignored by git")
+                        .contains("src/test/java/sample/port/out/SaleRepositoryPort.java")
+                        .contains("src/main/java/sample/bin/Tool.java")
+                        .contains(".gitignore"));
+    }
+
+    @Test
     @DisplayName("NFR-TST-003: the list form of the triggers is understood")
     void listOfTriggersPasses() throws IOException {
         assertThat(ContinuousVerificationRules.violations(SAMPLES.resolve("valid-trigger-list.yml"))).isEmpty();

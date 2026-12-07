@@ -207,7 +207,7 @@ npm run verify
 
 En PowerShell, para imitar también `CI`: `$env:CI = "true"; npm run verify` (y después `Remove-Item Env:CI`).
 
-- **La regla tiene su propia prueba** (`src/continuous-verification.spec.ts`): lee `.github/workflows/verify.yml` con el paquete `yaml` y falla si el flujo deja de correr en pull requests o en `main`, filtra por rutas, cambia el nombre del check `frontend`, deja de usar `.nvmrc`, de ejecutar `npm ci`, la instalación de Chromium o `npm run verify` en `frontend/`, quita `CI` o ignora un fallo con `continue-on-error` o `|| true`.
+- **La regla tiene su propia prueba** (`src/continuous-verification.spec.ts`): lee `.github/workflows/verify.yml` con el paquete `yaml` y falla si el flujo deja de correr en pull requests o en `main`, filtra por rutas, cambia el nombre del check `frontend`, deja de usar `.nvmrc`, de ejecutar `npm ci`, la instalación de Chromium o `npm run verify` en `frontend/`, quita `CI` o ignora un fallo con `continue-on-error` o `|| true`. También falla si git ignora algún archivo de `src`, `e2e`, `tests`, `eslint-rules` o `public`, porque GitHub solo compila lo que está en git.
 - **Bloqueo de la integración:** lo aplica un ruleset de GitHub sobre `main` que exige el check `frontend`; los pasos están en el [README de la raíz](../README.md#activar-el-bloqueo-en-github).
 
 ## Versiones
