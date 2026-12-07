@@ -1,6 +1,6 @@
 # Hielos G&M
 
-Sistema para registrar pedidos, ventas, costos, inventario y dinero de Hielos G&M. Las reglas del negocio están en [docs/SPEC.md](docs/SPEC.md) y las convenciones del repositorio en [docs/PROJECT_RULES.md](docs/PROJECT_RULES.md).
+Sistema para registrar pedidos, ventas, costos, inventario y dinero de Hielos G&M. Las reglas del negocio están en [docs/SPEC.md](docs/SPEC.md), las convenciones del repositorio en [docs/PROJECT_RULES.md](docs/PROJECT_RULES.md), los términos técnicos en [docs/GLOSARIO-TECNICO.md](docs/GLOSARIO-TECNICO.md) y la explicación de cada parte importante en [docs/GUIA-SENIOR.md](docs/GUIA-SENIOR.md).
 
 ## Estructura
 
@@ -9,6 +9,12 @@ Sistema para registrar pedidos, ventas, costos, inventario y dinero de Hielos G&
 | `docs/` | Especificación, modelos, requisitos, OpenAPI y ADR |
 | `backend/` | Aplicación reactiva Spring Boot (WebFlux) |
 | `frontend/` | Aplicación Angular 22 |
+
+## Arquitectura
+
+Monolito modular con Clean Architecture dentro de cada módulo, PostgreSQL (R2DBC y Flyway), API JSON bajo `/api/v1` y correos reales solo en entornos productivos. Detalle y alternativas en [ADR-001](docs/adr/ADR-001-arquitectura-base.md); índice de decisiones en [docs/adr](docs/adr/README.md).
+
+En local, el backend también usa un PostgreSQL real levantado con Docker Compose; los pasos se agregan aquí cuando se implemente.
 
 ## Backend
 
@@ -38,8 +44,21 @@ Levantar la aplicación en local:
 | Spring Boot | 4.2.0 |
 | Gradle (wrapper) | 9.9.3 |
 | BlockHound (solo pruebas) | 1.0.19.RELEASE |
+| Checkstyle | 14.5.0 |
+| ArchUnit (solo pruebas) | 1.5.1 |
 
 Las pruebas instalan BlockHound en todas las ejecuciones: cualquier llamada bloqueante dentro de un flujo reactivo hace fallar la prueba (`NFR-BE-001`).
+
+BlockHound 1.0.19, la última versión publicada, usa en Java 25 mecanismos que la JVM avisa como obsoletos: carga dinámica de agentes, acceso nativo, `sun.misc.Unsafe` y la opción `AllowRedefinitionToAddDeleteMethods`. Esos avisos no son errores. La tarea de pruebas de `build.gradle.kts` los silencia con opciones de la JVM, salvo el de `AllowRedefinitionToAddDeleteMethods`, que BlockHound necesita y la JVM no permite ocultar. Si una versión futura de Java deja de aceptar esos mecanismos, habrá que actualizar BlockHound; conviene revisar sus versiones nuevas al subir de Java.
+
+### Idioma, estilo y nombres por capa
+
+`./gradlew build` también revisa el código de `main` y `test`, y falla ante cualquier violación (`NFR-MNT-001`):
+
+- **Checkstyle** ([configuración](backend/config/checkstyle/checkstyle.xml)): identificadores con las convenciones de Java y solo caracteres ASCII; comentarios sin tildes, `ñ`, `¿` ni `¡`; una lista de palabras comunes en español prohibida en identificadores y comentarios; sangría en múltiplos de 4 espacios sin tabuladores, sin `import *` ni imports sin usar, llaves obligatorias y líneas de hasta 120 caracteres. Los textos entre comillas no se revisan: ahí van los mensajes en español para el usuario. La lista de palabras es una heurística y no reemplaza la revisión de código.
+- **ArchUnit** (`LayerNamingRulesTests`): paquetes de capa y sufijos de clase de [ADR-001, sección 2](docs/adr/ADR-001-arquitectura-base.md): `Port` en `port.in` y `port.out`; `Command`, `Query` o `Result` para los datos de `port.in`; `UseCase` en `usecase`; `Adapter` en `adapter`; `Row` en `adapter.persistence`; `Controller`, `Request` o `Response` en `controller`. El sufijo `Service` no se usa.
+
+Para revisar solo el estilo, sin ejecutar las pruebas: `./gradlew checkstyleMain checkstyleTest`.
 
 ### Problema conocido en Windows
 
@@ -53,7 +72,7 @@ $env:TEMP = "C:\Temp"; $env:TMP = $env:TEMP; .\gradlew.bat build
 
 Requisitos del equipo: Node.js 26 (fijado en `frontend/.nvmrc`). npm rechaza instalar con una versión menor (`engine-strict`) y guarda versiones exactas (`save-exact`).
 
-Instalar exactamente las versiones del `package-lock.json`, compilar para producción y ejecutar todas las pruebas, desde `frontend/`:
+Instalar exactamente las versiones del `package-lock.json`, revisar el código, compilar para producción y ejecutar todas las pruebas, desde `frontend/`:
 
 ```bash
 npm ci
@@ -75,5 +94,23 @@ npm start
 | Jest | 30.5.2 |
 | `@angular-builders/jest` | 22.0.1 |
 | `jest-preset-angular` | 17.0.3 |
+| ESLint | 10.16.0 |
+| `angular-eslint` | 22.8.0 |
+| `typescript-eslint` | 8.75.0 |
+| cspell y `@cspell/dict-es-es` | 10.7.0 y 3.0.9 |
+| Prettier y `eslint-config-prettier` | 3.10.2 y 10.1.9 |
 
 Las pruebas unitarias usan Jest mediante `@angular-builders/jest`, porque Angular 22 trae Vitest por defecto y ya no ofrece Jest de forma oficial. La interfaz usa `lang="es"` y el locale `es-CO`.
+
+### Idioma, estilo y nombres por capa
+
+`npm run verify` empieza con `npm run lint`, que falla ante cualquier problema (`NFR-MNT-001`). También se puede ejecutar solo:
+
+```bash
+npm run lint
+```
+
+- **ESLint** ([configuración](frontend/eslint.config.js)): nombres en `camelCase`, `PascalCase` o `UPPER_CASE` según el tipo, sin `snake_case` y solo con caracteres ASCII (sin tildes ni `ñ`); selectores de componentes y directivas con el prefijo `app`; reglas recomendadas de TypeScript, de plantillas y de accesibilidad.
+- **Regla de capas** ([`eslint-rules/layer-naming.js`](frontend/eslint-rules/layer-naming.js)): carpetas permitidas y nombres de archivo y de clase de [ADR-001, sección 2](docs/adr/ADR-001-arquitectura-base.md), por ejemplo `*.use-case.ts` con clase `*UseCase` o `<module>.config.ts` con `provide<Module>Feature()`. La tabla de carpetas y sufijos está en `eslint.config.js`; para cambiarla no hace falta tocar la regla.
+- **cspell** ([configuración](frontend/cspell.json)): identificadores y comentarios con palabras en inglés; el texto visible entre etiquetas de las plantillas, en español. No revisa los textos entre comillas del código ni los atributos visibles como `placeholder`. Es una revisión aproximada y no reemplaza la revisión de código.
+- **Prettier**: formato uniforme del código (`src/`, salvo `index.html`, y los archivos de configuración de la revisión).

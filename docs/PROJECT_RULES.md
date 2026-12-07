@@ -1,6 +1,6 @@
 # Reglas del proyecto — Hielos G&M
 
-**Estado:** convenciones acordadas. La topología de arquitectura y el despliegue se decidirán mediante ADR.
+**Estado:** convenciones acordadas. La topología, la API y los datos están decididos en [ADR-001](adr/ADR-001-arquitectura-base.md); la autenticación y el despliegue se decidirán mediante ADR.
 
 ## Estructura del repositorio
 
@@ -12,12 +12,15 @@ hielos-gm/
 │   ├── SPEC.md
 │   ├── MODELO-DOMINIO.md
 │   ├── MODELO-LOGICO.md
+│   ├── GLOSARIO-TECNICO.md
+│   ├── GUIA-SENIOR.md
 │   ├── requisitos/
 │   └── adr/
 ├── frontend/
 │   └── aplicación Angular 22
 ├── backend/
 │   └── aplicación reactiva Spring Boot (WebFlux)
+├── compose.yaml
 ├── README.md
 └── .gitignore
 ```
@@ -27,10 +30,19 @@ Los documentos, diagramas, OpenAPI y decisiones de arquitectura viven en `docs/`
 ## Idioma y nomenclatura
 
 - La documentación del proyecto se redacta en español.
+- Todo término técnico que aparezca en la documentación se define en el [glosario técnico](GLOSARIO-TECNICO.md).
 - Todo identificador técnico que forme parte del código o de sus contratos se escribe en inglés: paquetes, clases, interfaces, métodos, variables, campos de base de datos, rutas API, esquemas OpenAPI y comentarios de código.
 - Los estados y enums persistidos o intercambiados por la API usan valores en inglés. Para entregas se distinguen `PENDING`, `PARTIALLY_DELIVERED`, `COMPLETED`, `COMPLETED_PARTIALLY`, `CANCELLED` y `ANNULLED`; la interfaz muestra etiquetas distintas en español según su significado.
 - Las etiquetas, mensajes y documentos visibles para los usuarios de Hielos G&M se presentan en español.
 - En los documentos de diseño, el texto explicativo se escribe en español y los identificadores técnicos se muestran en inglés.
+
+## Guía senior
+
+La [guía senior](GUIA-SENIOR.md) explica cada parte importante del proyecto con criterio de senior: qué es, para qué se usa, cómo funciona aquí, por qué se eligió frente a sus alternativas y una frase lista para explicarla. Complementa el [glosario técnico](GLOSARIO-TECNICO.md), que tiene las definiciones cortas.
+
+- Todo cambio que agregue una parte importante (una tecnología, una capa o carpeta de la arquitectura, un patrón, una herramienta de calidad o una decisión de ADR) agrega o actualiza su tema en la guía en el mismo cambio.
+- Cuando una parte pasa de decidida a implementada, se actualiza su **estado** en la guía con las clases, archivos y pruebas reales.
+- Cada tema usa solo las partes que apliquen, con el formato descrito al final de la guía, y enlaza al glosario en lugar de repetir definiciones.
 
 ## Stack acordado
 
@@ -38,7 +50,11 @@ Los documentos, diagramas, OpenAPI y decisiones de arquitectura viven en `docs/`
 - Backend: Java 25 con Spring Boot 4.2.x, WebFlux, procesamiento reactivo y Gradle.
 - Pruebas obligatorias en frontend y backend, con 100 % de cobertura de líneas y ramas en la lógica de negocio.
 - Un repositorio con carpetas separadas para frontend, backend y documentación.
-- La base de datos, los servicios de AWS, el alojamiento y la topología de microservicios no están fijados; requieren ADR después de validar el modelo lógico y los contratos API.
+- Arquitectura: monolito modular, con un módulo por dominio y límites verificados por prueba ([ADR-001](adr/ADR-001-arquitectura-base.md)).
+- Clean Architecture dentro de cada módulo: en el backend, `model`, `port.in`, `port.out`, `usecase`, `adapter` y `controller`; en el frontend, `model`, `services`, `use-cases` y `presenters` ([ADR-001](adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture)).
+- Base de datos: PostgreSQL con Spring Data R2DBC y migraciones Flyway, también en desarrollo local mediante Docker Compose ([ADR-001](adr/ADR-001-arquitectura-base.md)).
+- Correo: el envío real solo ocurre en entornos productivos; en local y en pruebas los correos se escriben en el log ([ADR-001](adr/ADR-001-arquitectura-base.md)).
+- Los servicios de AWS, el alojamiento y el proveedor de correo no están fijados; requieren ADR antes de la primera puesta en producción.
 - No se crearán microservicios solo para cumplir una lista tecnológica. Se mantendrán límites claros entre módulos para permitir una separación futura cuando el despliegue independiente, la escala o la propiedad del dominio lo justifiquen.
 
 ## Flujo SDD

@@ -1,0 +1,90 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC
+        "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+        "https://checkstyle.org/dtds/configuration_1_3.dtd">
+
+<!--
+    NFR-MNT-001: identifiers and comments in English, plus the basic style of the backend.
+    Spanish user-facing text belongs in string literals, which these rules do not inspect.
+    The Spanish word lists are a heuristic; code review remains the final check.
+-->
+<module name="Checker">
+    <property name="charset" value="UTF-8"/>
+    <property name="severity" value="error"/>
+    <property name="tabWidth" value="4"/>
+    <property name="fileExtensions" value="java"/>
+
+    <module name="FileTabCharacter">
+        <property name="eachLine" value="true"/>
+    </module>
+
+    <!--
+        Indentation in units of 4 spaces. Javadoc continuation lines (" * ") are allowed. The Indentation check is
+        not used because it rejects the usual layout of lambdas inside reactive call chains.
+    -->
+    <module name="RegexpSingleline">
+        <property name="id" value="indentation"/>
+        <property name="format" value="^(?:    )*(?: |  |   )[^ *]"/>
+        <property name="message" value="Indent with multiples of 4 spaces."/>
+    </module>
+
+    <module name="LineLength">
+        <property name="max" value="120"/>
+    </module>
+
+    <module name="TreeWalker">
+        <!-- Java naming conventions; every pattern accepts ASCII letters and digits only. -->
+        <module name="PackageName">
+            <property name="format" value="^(?!(?:.*\.)?(?:venta|cliente|pedido|cobro|pago|sede|caja|inventario|producto|presentacion|compra|costo|proveedor|entrega|cotizacion|credito|cartera|usuario|contrasena|correo|permiso|empaque|almacenamiento|produccion|gasto|informe|saldo|factura|comprobante|deuda|utilidad|precio|cantidad|fecha|nombre|estado|pendiente|cancelado|anulado|completado|entregado|organizacion|migracion|insumo|lote|devolucion|abono|descuento|impuesto|movimiento|ajuste|merma|bodega|vendedor|cajero|administrador|calcular|registrar|guardar|crear|buscar|obtener|listar|actualizar|eliminar|validar|enviar|consultar|para|del|los|las|una|con|que)(?:e?s)?(?:\.|$))[a-z][a-z0-9]*(?:\.[a-z][a-z0-9]*)*$"/>
+            <message key="name.invalidPattern"
+                     value="Package ''{0}'' must be lowercase ASCII English words (pattern ''{1}'')."/>
+        </module>
+        <module name="TypeName"/>
+        <module name="MethodName"/>
+        <module name="MemberName"/>
+        <module name="ParameterName"/>
+        <module name="LambdaParameterName"/>
+        <module name="CatchParameterName"/>
+        <module name="LocalVariableName"/>
+        <module name="LocalFinalVariableName"/>
+        <module name="StaticVariableName"/>
+        <module name="ConstantName"/>
+        <module name="PatternVariableName"/>
+        <module name="RecordComponentName"/>
+        <module name="ClassTypeParameterName"/>
+        <module name="MethodTypeParameterName"/>
+        <module name="InterfaceTypeParameterName"/>
+        <module name="RecordTypeParameterName"/>
+        <module name="IllegalIdentifierName">
+            <property name="id" value="asciiEnumConstant"/>
+            <property name="format" value="^[\x00-\x7F]+$"/>
+            <property name="tokens" value="ENUM_CONSTANT_DEF"/>
+            <message key="name.invalidPattern" value="Enum constant ''{0}'' must use ASCII characters only."/>
+        </module>
+
+        <!-- Rejects common Spanish words as a whole word of an identifier: calcularVenta, PENDIENTE, total_ventas. -->
+        <module name="IllegalIdentifierName">
+            <property name="id" value="spanishIdentifier"/>
+            <property name="format" value="^(?!(?:(?:|.*[_$])(?:venta|cliente|pedido|cobro|pago|sede|caja|inventario|producto|presentacion|compra|costo|proveedor|entrega|cotizacion|credito|cartera|usuario|contrasena|correo|permiso|empaque|almacenamiento|produccion|gasto|informe|saldo|factura|comprobante|deuda|utilidad|precio|cantidad|fecha|nombre|estado|pendiente|cancelado|anulado|completado|entregado|organizacion|migracion|insumo|lote|devolucion|abono|descuento|impuesto|movimiento|ajuste|merma|bodega|vendedor|cajero|administrador|calcular|registrar|guardar|crear|buscar|obtener|listar|actualizar|eliminar|validar|enviar|consultar|para|del|los|las|una|con|que)(?:e?s)?(?:[A-Z0-9_$].*)?|(?:|.*[a-z0-9_$])(?:Venta|Cliente|Pedido|Cobro|Pago|Sede|Caja|Inventario|Producto|Presentacion|Compra|Costo|Proveedor|Entrega|Cotizacion|Credito|Cartera|Usuario|Contrasena|Correo|Permiso|Empaque|Almacenamiento|Produccion|Gasto|Informe|Saldo|Factura|Comprobante|Deuda|Utilidad|Precio|Cantidad|Fecha|Nombre|Estado|Pendiente|Cancelado|Anulado|Completado|Entregado|Organizacion|Migracion|Insumo|Lote|Devolucion|Abono|Descuento|Impuesto|Movimiento|Ajuste|Merma|Bodega|Vendedor|Cajero|Administrador|Calcular|Registrar|Guardar|Crear|Buscar|Obtener|Listar|Actualizar|Eliminar|Validar|Enviar|Consultar|Para|Del|Los|Las|Una|Con|Que)(?:e?s)?(?:[A-Z0-9_$].*)?|(?:|.*[_$])(?:VENTA|CLIENTE|PEDIDO|COBRO|PAGO|SEDE|CAJA|INVENTARIO|PRODUCTO|PRESENTACION|COMPRA|COSTO|PROVEEDOR|ENTREGA|COTIZACION|CREDITO|CARTERA|USUARIO|CONTRASENA|CORREO|PERMISO|EMPAQUE|ALMACENAMIENTO|PRODUCCION|GASTO|INFORME|SALDO|FACTURA|COMPROBANTE|DEUDA|UTILIDAD|PRECIO|CANTIDAD|FECHA|NOMBRE|ESTADO|PENDIENTE|CANCELADO|ANULADO|COMPLETADO|ENTREGADO|ORGANIZACION|MIGRACION|INSUMO|LOTE|DEVOLUCION|ABONO|DESCUENTO|IMPUESTO|MOVIMIENTO|AJUSTE|MERMA|BODEGA|VENDEDOR|CAJERO|ADMINISTRADOR|CALCULAR|REGISTRAR|GUARDAR|CREAR|BUSCAR|OBTENER|LISTAR|ACTUALIZAR|ELIMINAR|VALIDAR|ENVIAR|CONSULTAR|PARA|DEL|LOS|LAS|UNA|CON|QUE)(?:E?S)?(?:[0-9_$].*)?)$).+$"/>
+            <message key="name.invalidPattern" value="Identifier ''{0}'' contains a Spanish word; use English."/>
+        </module>
+
+        <!-- Comments, including Javadoc, must be written in English. -->
+        <module name="TodoComment">
+            <property name="id" value="nonAsciiComment"/>
+            <property name="format" value="[áéíóúüñÁÉÍÓÚÜÑ¿¡]"/>
+            <message key="todo.match" value="Comment contains Spanish characters; write comments in English."/>
+        </module>
+        <module name="TodoComment">
+            <property name="id" value="spanishComment"/>
+            <property name="format" value="(?i)\b(?:venta|cliente|pedido|cobro|pago|sede|caja|inventario|producto|presentacion|compra|costo|proveedor|entrega|cotizacion|credito|cartera|usuario|contrasena|correo|permiso|empaque|almacenamiento|produccion|gasto|informe|saldo|factura|comprobante|deuda|utilidad|precio|cantidad|fecha|nombre|estado|pendiente|cancelado|anulado|completado|entregado|organizacion|migracion|insumo|lote|devolucion|abono|descuento|impuesto|movimiento|ajuste|merma|bodega|vendedor|cajero|administrador|calcular|registrar|guardar|crear|buscar|obtener|listar|actualizar|eliminar|validar|enviar|consultar|para|del|los|las|una|con|que|cuando|como|este|esta|pero|porque|segun|debe|tiene|mediante|entre|sobre|desde|hasta|tambien)(?:e?s)?\b"/>
+            <message key="todo.match" value="Comment contains a Spanish word; write comments in English."/>
+        </module>
+
+        <!-- Basic style. -->
+        <module name="AvoidStarImport"/>
+        <module name="UnusedImports"/>
+        <module name="RedundantImport"/>
+        <module name="NeedBraces"/>
+    </module>
+</module>

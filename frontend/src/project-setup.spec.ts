@@ -32,9 +32,10 @@ function typeErrorsIn(source: string): readonly ts.Diagnostic[] {
   const host = ts.createCompilerHost(options);
   const readFile = host.readFile.bind(host);
   host.readFile = (path) => (path === fileName ? source : readFile(path));
-  host.fileExists = ((exists) => (path: string) => path === fileName || exists(path))(
-    host.fileExists.bind(host),
-  );
+  host.fileExists = (
+    (exists) => (path: string) =>
+      path === fileName || exists(path)
+  )(host.fileExists.bind(host));
   const program = ts.createProgram([fileName], options, host);
   if (!program.getSourceFile(fileName)) {
     throw new Error(`The strictness probe ${fileName} was not compiled`);
@@ -64,7 +65,7 @@ describe('NFR-FE-001 project setup', () => {
 
   it('NFR-FE-001 offers one command that builds for production and runs the tests', () => {
     expect(packageJson.scripts['verify']).toBe(
-      'ng build --configuration production && ng test',
+      'npm run lint && ng build --configuration production && ng test',
     );
   });
 
@@ -92,7 +93,9 @@ describe('NFR-FE-001 project setup', () => {
     const indexHtml = readProjectFile('src/index.html');
 
     expect(indexHtml).toMatch(/<html lang="es">/);
-    expect(indexHtml).toContain('<meta name="viewport" content="width=device-width, initial-scale=1">');
+    expect(indexHtml).toContain(
+      '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    );
     expect(indexHtml).toContain('<title>Hielos G&amp;M</title>');
   });
 

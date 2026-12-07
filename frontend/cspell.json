@@ -1,0 +1,46 @@
+{
+  "$schema": "https://raw.githubusercontent.com/streetsidesoftware/cspell/main/cspell.schema.json",
+  "version": "0.2",
+  "language": "en",
+  "import": ["@cspell/dict-es-es/cspell-ext.json"],
+  "files": ["src/**/*.ts", "src/**/*.html", "eslint-rules/**/*.js", "*.js"],
+  "words": [],
+  "patterns": [
+    { "name": "singleQuotedString", "pattern": "/'(?:[^'\\\\\\n]|\\\\.)*'/g" },
+    { "name": "doubleQuotedString", "pattern": "/\"(?:[^\"\\\\\\n]|\\\\.)*\"/g" },
+    { "name": "templateString", "pattern": "/`(?:[^`\\\\]|\\\\.)*`/g" },
+    { "name": "htmlTag", "pattern": "/<[^>]*>/g" },
+    { "name": "angularInterpolation", "pattern": "/\\{\\{[\\s\\S]*?\\}\\}/g" },
+    { "name": "angularControlFlow", "pattern": "/@[a-z]+[^{\\n]*/g" }
+  ],
+  "overrides": [
+    {
+      "filename": ["**/*.ts", "**/*.js"],
+      "ignoreRegExpList": ["singleQuotedString", "doubleQuotedString", "templateString"],
+      "dictionaries": ["!companies"]
+    },
+    {
+      "filename": "**/*.html",
+      "language": "es",
+      "ignoreRegExpList": ["htmlTag", "angularInterpolation", "angularControlFlow"],
+      "dictionaries": [
+        "!aws",
+        "!coding-compound-terms",
+        "!companies",
+        "!computing-acronyms",
+        "!cryptocurrencies",
+        "!css",
+        "!django",
+        "!filetypes",
+        "!fonts",
+        "!fullstack",
+        "!npm",
+        "!public-licenses",
+        "!software-tools",
+        "!softwareTerms",
+        "!typescript",
+        "!web-services"
+      ]
+    }
+  ]
+}

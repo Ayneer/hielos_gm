@@ -1,0 +1,260 @@
+# ADR-001 · Arquitectura base: monolito modular, Clean Architecture y PostgreSQL
+
+**Estado:** aceptado  
+**Fecha:** 2026-12-07  
+**Cambios:** 2026-12-07, se agrega la sección 2 (Clean Architecture dentro de cada módulo), con sus sufijos de nombres y la estructura completa del frontend.  
+**Requisitos relacionados:** [NFR-MNT-001](../requisitos/00-no-funcionales.md#nfr-mnt-001--idioma-técnico-y-de-documentación), [NFR-MNT-002](../requisitos/00-no-funcionales.md#nfr-mnt-002--módulos-con-límites-de-dominio-claros), [NFR-TST-001](../requisitos/00-no-funcionales.md#nfr-tst-001--pruebas-del-backend), [NFR-TST-002](../requisitos/00-no-funcionales.md#nfr-tst-002--pruebas-del-frontend), [NFR-DATA-001](../requisitos/00-no-funcionales.md#nfr-data-001--importes-en-cop-con-decimales), [NFR-DATA-002](../requisitos/00-no-funcionales.md#nfr-data-002--consistencia-transaccional), [NFR-DATA-003](../requisitos/00-no-funcionales.md#nfr-data-003--reintentos-sin-duplicados), [NFR-DATA-005](../requisitos/00-no-funcionales.md#nfr-data-005--fechas-de-negocio-en-americabogota), [NFR-OPS-003](../requisitos/00-no-funcionales.md#nfr-ops-003--concurrencia), [FR-ACC-009](../requisitos/01-acceso-sedes.md#fr-acc-009--administrador-inicial), [FR-ACC-002](../requisitos/01-acceso-sedes.md#fr-acc-002--crear-y-recuperar-contraseña-por-correo)
+
+Los términos técnicos de este documento se definen en el [glosario técnico](../GLOSARIO-TECNICO.md).
+
+## Contexto
+
+[PROJECT_RULES](../PROJECT_RULES.md) fija el stack (Angular 22; Java 25, Spring Boot 4.2 con WebFlux y Gradle) y deja abiertos la topología, la base de datos y el despliegue, que deben decidirse en ADR. `NFR-MNT-002` exige registrar partición, datos y despliegue antes de implementarlos, y `NFR-TST-001` espera este ADR para definir las pruebas con base de datos.
+
+Lo que pesa en la decisión, según [SPEC](../SPEC.md) y los requisitos no funcionales:
+
+- Una organización, una sede activa y otra en preparación; de 10 a 30 usuarios a la vez (`NFR-OPS-003`).
+- Caja, inventario, saldos, estado y auditoría se confirman juntos o no se registra nada (`NFR-DATA-002`).
+- Dinero en COP sin errores de redondeo (`NFR-DATA-001`) y fechas de negocio en `America/Bogota` (`NFR-DATA-005`).
+- Reintentos sin duplicados con clave de idempotencia (`NFR-DATA-003`).
+- Inventario FIFO por sede, recálculo de costos durante la migración e informes por sede o consolidados: consultas relacionales con agregados.
+- Un equipo pequeño que debe operar el sistema sin personal de infraestructura.
+
+## Decisión
+
+### 1. Topología: monolito modular
+
+- Una sola aplicación backend (`backend/`) desplegada como una unidad, y una sola aplicación frontend (`frontend/`) servida como archivos estáticos.
+- El backend se divide en módulos de dominio, un paquete por módulo bajo `co.hielosgm`:
+
+| Módulo | Paquete | Fichas de requisitos |
+|---|---|---|
+| Acceso y usuarios | `access` | [01](../requisitos/01-acceso-sedes.md) |
+| Organización y sedes | `organization` | [01](../requisitos/01-acceso-sedes.md) |
+| Catálogo | `catalog` | [02](../requisitos/02-catalogo-clientes.md) |
+| Clientes | `customer` | [02](../requisitos/02-catalogo-clientes.md) |
+| Compras y costos | `purchasing`, `costing` | [03](../requisitos/03-compras-costos.md) |
+| Inventario y producción | `inventory`, `production` | [04](../requisitos/04-inventario-produccion.md) |
+| Comercial | `sales` | [05](../requisitos/05-comercial.md) |
+| Finanzas | `finance` | [06](../requisitos/06-finanzas.md) |
+| Migración | `migration` | [07](../requisitos/07-migracion.md) |
+| Informes | `reporting` | [08](../requisitos/08-informes.md) |
+| Auditoría y utilidades comunes | `audit`, `shared` | transversal |
+
+- Reglas entre módulos:
+  - Un módulo solo usa la API pública de otro, que son sus puertos de entrada (`port.in`, sección 2); el resto de sus paquetes no se importa desde fuera.
+  - Sin dependencias circulares.
+  - Cada módulo es dueño de sus tablas; otro módulo no las escribe directamente.
+  - Una operación que cruza módulos (por ejemplo, una venta que mueve inventario, caja y auditoría) se coordina en una sola transacción local llamando a las API públicas de los módulos, no mediante eventos asíncronos.
+- Una prueba de arquitectura hace cumplir estas reglas y las de la sección 2 (`NFR-MNT-002`). La herramienta concreta (Spring Modulith o ArchUnit) se elige en el plan de ese requisito.
+- En el frontend, cada módulo de dominio es una funcionalidad con carga diferida (`loadChildren`/`loadComponent`) bajo `src/app/features/<module>/`, con la misma regla de dependencias.
+
+### 2. Capas dentro de cada módulo: Clean Architecture
+
+El código de cada módulo se organiza con Clean Architecture: las reglas del negocio no dependen de Spring, de la base de datos, de la API ni de Angular, y se prueban al 100 % sin infraestructura.
+
+#### Backend
+
+Cada módulo de la sección 1 (`co.hielosgm.<module>`) tiene los mismos paquetes:
+
+```text
+co/hielosgm/sales/
+├── model/              entidades, objetos de valor y reglas del negocio
+├── port/
+│   ├── in/             interfaces de los casos de uso (API pública del módulo)
+│   └── out/            interfaces que el caso de uso necesita: repositorios, correo, reloj
+├── usecase/            implementación de cada caso de uso
+├── adapter/
+│   ├── persistence/    implementación de los puertos de salida con R2DBC
+│   └── mail/ ...       otros adaptadores de salida, si el módulo los necesita
+└── controller/         endpoints WebFlux y sus objetos de solicitud y respuesta (DTO)
+```
+
+| Capa | Contiene | Puede depender de | No puede depender de |
+|---|---|---|---|
+| `model` | Entidades, objetos de valor (`Money`, `Quantity`), reglas e invariantes | Solo Java | Spring, Reactor, R2DBC, ninguna otra capa |
+| `port.in` | Una interfaz por caso de uso, con sus comandos y resultados | `model`, Reactor (`Mono`, `Flux`) | `usecase`, `adapter`, `controller` |
+| `port.out` | Interfaces hacia lo externo (guardar, consultar, enviar correo, hora actual) | `model`, Reactor | `usecase`, `adapter`, `controller` |
+| `usecase` | Implementa un `port.in`; coordina el modelo y los `port.out` y define la transacción | `model`, `port.in`, `port.out`, Reactor, anotación de transacción de Spring | `adapter`, `controller`, R2DBC, WebFlux |
+| `adapter` | Implementa un `port.out` con tecnología concreta (R2DBC, correo, reloj) | `model`, `port.out`, Spring, R2DBC | `usecase`, `controller` |
+| `controller` | Recibe la solicitud HTTP, la convierte en comando, llama al `port.in` y devuelve la respuesta | `port.in`, `model` solo para leer | `usecase`, `adapter`, `port.out` |
+
+Reglas adicionales:
+
+- Entre módulos solo se llama al `port.in` de otro módulo. Nunca a su `usecase`, `adapter`, `controller` ni a sus `port.out`. Esa es la API pública del módulo mencionada en la sección 1.
+- Las tablas de la base (filas R2DBC) son clases del `adapter.persistence`, separadas de las entidades del `model`; el adaptador convierte entre ambas.
+- Los DTO de la API viven en `controller` y siguen el contrato OpenAPI; el `model` no conoce JSON.
+- La lógica de negocio que exige 100 % de cobertura es `model` y `usecase`, probada con dobles de los `port.out`, sin base de datos ni servidor. Los `adapter` y `controller` se cubren con pruebas de integración (Testcontainers y `WebTestClient`).
+- Una prueba de arquitectura (por ejemplo, con ArchUnit) verifica la tabla anterior en todos los módulos (`NFR-MNT-002`).
+- `co.hielosgm.shared` solo contiene tipos del modelo comunes (por ejemplo, `Money`) y utilidades sin dependencias de infraestructura.
+
+#### Frontend
+
+Estructura de `frontend/src/app/`:
+
+```text
+src/app/
+├── core/             lo transversal y único: interceptores (errores, sesión, idempotencia), guards y configuración global (locale es-CO)
+├── layouts/          marcos de pantalla: main.layout.ts (menú y sede activa), auth.layout.ts (inicio de sesión)
+├── shared/           lo reutilizable sin reglas de negocio de un módulo
+│   ├── components/   piezas visuales genéricas (campo de importe, tabla, aviso sin conexión)
+│   ├── arguments/    argumentos de los componentes compartidos
+│   ├── helpers/      funciones puras genéricas (formato COP, fechas en America/Bogota)
+│   ├── interfaces/   contratos y DTO comunes (ApiErrorDto)
+│   ├── model/        tipos comunes del negocio (Money)
+│   ├── pipes/
+│   └── directives/
+└── features/<module>/   un módulo de dominio con carga diferida
+    ├── model/        tipos y reglas puras del negocio del módulo
+    ├── interfaces/   contratos de servicio (clases abstractas) y DTO de la API
+    ├── mappers/      conversión entre DTO y modelo
+    ├── services/     implementación HTTP de los contratos
+    ├── use-cases/    acciones del usuario
+    ├── presenters/   estado y lógica de cada pantalla, sin plantilla
+    ├── pages/        componentes de ruta: una pantalla completa cada uno
+    ├── components/   piezas visuales del módulo, solo con entradas y salidas
+    ├── arguments/    objeto que agrupa las entradas de cada componente
+    ├── config/       provee las implementaciones de los contratos y los valores del módulo
+    └── <module>.routes.ts
+```
+
+| Carpeta | Contiene | Puede depender de |
+|---|---|---|
+| `model` | Tipos y funciones puras del negocio (`Sale`, cálculo de totales mostrados) | `shared/model` |
+| `interfaces` | Contratos de servicio como clases abstractas, que sirven de token de inyección (`SalesService`), y tipos de la API (`SaleResponseDto`) | `model` |
+| `mappers` | Funciones puras que convierten DTO ↔ modelo | `model`, `interfaces` |
+| `services` | Implementan un contrato de `interfaces` con `HttpClient` (`SalesHttpService`) | `interfaces`, `mappers`, `model`, `core` |
+| `use-cases` | Una clase por acción (registrar venta, listar pedidos); generan la clave de idempotencia y devuelven `Observable` o `signal` | `interfaces` (contratos), `model` |
+| `presenters` | Una clase por pantalla con su estado (`signal`) y sus acciones; llama a los casos de uso | `use-cases`, `model`, `arguments` |
+| `pages` | Componente de ruta con plantilla; muestra el estado de su presentador | `presenters`, `components`, `arguments`, `shared` |
+| `components` | Componentes visuales que reciben un objeto `arguments` y emiten eventos; sin casos de uso ni servicios | `arguments`, `model`, `shared` |
+| `arguments` | Objetos inmutables con todas las entradas de un componente | `model` |
+| `config` | `provide<Module>Feature()`: enlaza cada contrato con su implementación y define valores del módulo (ruta base de la API, tamaño de página) mediante `InjectionToken` | `interfaces`, `services`, `use-cases` |
+| `<module>.routes.ts` | Rutas del módulo; registra `provide<Module>Feature()` en `providers` | `pages`, `config` |
+
+Reglas adicionales:
+
+- Los casos de uso dependen del contrato en `interfaces`, nunca de `services`; `config` es el único lugar que conoce la implementación HTTP. Es el equivalente de los puertos del backend.
+- Un componente recibe sus entradas en un solo objeto (`input.required<SaleCardArgs>()`). Cada cambio crea un objeto nuevo; nunca se modifica el existente.
+- Las funciones puras propias de un módulo van en su `model`; `shared/helpers` es solo para funciones genéricas.
+- Un módulo no importa archivos de otro. `layouts` solo depende de `core` y `shared`; `shared` no depende de `features`.
+- La lógica que exige 100 % de cobertura es `model`, `mappers`, `use-cases` y `presenters`, probada con Jest y dobles de los contratos de `interfaces`, sin renderizar.
+- Una regla automática de dependencias (por ejemplo, `eslint-plugin-boundaries`) verifica la tabla anterior (`NFR-MNT-002`). La herramienta se elige en el plan de ese requisito.
+
+#### Nombres
+
+Los nombres de capas, paquetes y carpetas están en inglés, como pide `NFR-MNT-001`. Clases por sufijo:
+
+| Backend | Sufijo | Ejemplo |
+|---|---|---|
+| Puerto de entrada (interfaz en `port.in`) | `Port` | `RegisterSalePort` |
+| Datos de entrada y salida del caso de uso (en `port.in`) | `Command`, `Query`, `Result` | `RegisterSaleCommand` (cambia datos), `FindSalesQuery` (consulta), `SaleResult` (respuesta) |
+| Caso de uso (en `usecase`, implementa su puerto de entrada) | `UseCase` | `RegisterSaleUseCase implements RegisterSalePort` |
+| Puerto de salida (interfaz en `port.out`) | `Port` | `SaleRepositoryPort`, `MailSenderPort`, `ClockPort` |
+| Adaptador (en `adapter`, implementa un puerto de salida) | `Adapter` | `SaleR2dbcAdapter`, `LogMailSenderAdapter`, `SmtpMailSenderAdapter` |
+| Controlador (en `controller`, con `@RestController`) | `Controller` | `SaleController` |
+| DTO de la API (en `controller`) | `Request`, `Response` | `RegisterSaleRequest`, `SaleResponse` |
+| Fila de base de datos (en `adapter.persistence`) | `Row` | `SaleRow` |
+
+En el backend no se usa el sufijo `Service`. Los puertos de entrada y de salida comparten el sufijo `Port` y se distinguen por su paquete (`port.in` o `port.out`).
+
+| Frontend | Archivo | Clase o tipo |
+|---|---|---|
+| Modelo | `sale.model.ts` | `Sale` |
+| Contrato de servicio | `sales.service.interface.ts` | `SalesService` (clase abstracta) |
+| DTO | `sale-response.dto.ts` | `SaleResponseDto` |
+| Mapper | `sale.mapper.ts` | `SaleMapper` |
+| Servicio | `sales-http.service.ts` | `SalesHttpService` |
+| Caso de uso | `register-sale.use-case.ts` | `RegisterSaleUseCase` |
+| Presentador | `sale-list.presenter.ts` | `SaleListPresenter` |
+| Página | `sale-list.page.ts` | `SaleListPage` |
+| Componente | `sale-card.component.ts` | `SaleCardComponent` |
+| Argumentos | `sale-card.args.ts` | `SaleCardArgs` |
+| Configuración | `sales.config.ts` | `provideSalesFeature()` |
+| Layout | `main.layout.ts` | `MainLayout` |
+| Helper | `format-cop.helper.ts` | `formatCop()` |
+
+### 3. Comunicación frontend–backend
+
+- API HTTP con JSON bajo el prefijo `/api/v1`, descrita en OpenAPI en `docs/openapi/` antes de implementar cada endpoint.
+- Identificadores, rutas, campos y enums en inglés; errores con código estable que la interfaz traduce (`NFR-UX-001`).
+- Las operaciones que crean efectos (ventas, pagos, entregas, etc.) aceptan el encabezado `Idempotency-Key` (`NFR-DATA-003`).
+- Importes como cadenas decimales en JSON (por ejemplo, `"12500.00"`), nunca como número de punto flotante; la política de redondeo se documenta en OpenAPI (`NFR-DATA-001`).
+- Fechas con zona explícita (ISO 8601); las fechas de negocio se interpretan en `America/Bogota`.
+- La autenticación y la sesión se deciden en un ADR propio antes de `FR-ACC-001`.
+
+### 4. Datos: PostgreSQL con R2DBC
+
+- Base de datos relacional PostgreSQL (versión mayor vigente soportada por el proveedor administrado que se elija), una sola base para todo el sistema.
+- Acceso reactivo con Spring Data R2DBC y el controlador `r2dbc-postgresql`, para no bloquear los flujos de WebFlux (`NFR-BE-001`).
+- Migraciones de esquema versionadas con Flyway. Flyway usa JDBC: el controlador JDBC se incluye solo para ejecutar las migraciones al arrancar, no para el acceso a datos de la aplicación.
+- Un esquema de PostgreSQL por módulo (por ejemplo, `sales`, `inventory`) para que la propiedad de las tablas sea visible y la separación futura sea posible.
+- Tipos y reglas:
+  - Dinero y costos: `NUMERIC` con escala fija; en Java, `BigDecimal`.
+  - Instantes: `timestamptz`; fechas de negocio: `date` calculada en `America/Bogota` con un reloj inyectable.
+  - Transacciones con `TransactionalOperator` o `@Transactional` reactivo; concurrencia con bloqueo optimista (columna `version`) y, donde se descuenta inventario o caja, bloqueo de fila (`SELECT ... FOR UPDATE`) o restricciones `CHECK` que impidan saldos negativos fuera de la migración.
+  - Claves de idempotencia en una tabla con restricción única por organización y clave.
+  - Auditoría en tablas de solo inserción escritas en la misma transacción que la acción (`NFR-SEC-004`).
+- Pruebas de integración contra PostgreSQL real en contenedor con Testcontainers (`NFR-TST-001`), no con una base en memoria.
+
+### 5. Base de datos en desarrollo local
+
+- En local la aplicación también apunta a un PostgreSQL real, de la misma versión mayor que producción; no se usa una base en memoria.
+- El PostgreSQL local se levanta con Docker Compose desde un archivo `compose.yaml` en la raíz del repositorio (`docker compose up -d`), con un volumen para que los datos sobrevivan al reinicio del contenedor.
+- La conexión se configura en un perfil `local` de Spring (`application-local.yml`) que lee URL, usuario y contraseña de variables de entorno (`DB_URL`, `DB_USER`, `DB_PASSWORD`), con valores por defecto que coinciden con `compose.yaml`. Ninguna contraseña real se guarda en el repositorio.
+- Al arrancar con `./gradlew bootRun --args='--spring.profiles.active=local'`, Flyway aplica las migraciones pendientes, de modo que la base local siempre tiene el esquema del código.
+- Quien prefiera un PostgreSQL instalado en Windows puede usarlo cambiando solo las variables de entorno.
+- Docker ya es necesario para las pruebas con Testcontainers, así que no agrega una herramienta nueva al equipo.
+
+### 6. Correo por entorno
+
+- El backend envía correos (enlace de creación y recuperación de contraseña, `FR-ACC-009` y `FR-ACC-002`) a través de una interfaz propia del módulo `access`; el resto del código no conoce el proveedor.
+- El envío real a buzones solo ocurre en los entornos productivos. El proveedor se decide en el ADR de despliegue.
+- En local (perfil `local`) y en las pruebas, una implementación que no envía nada escribe en el log del backend el destinatario, el asunto y el enlace. Así se puede abrir el enlace a mano. De forma opcional, `compose.yaml` incluye Mailpit, un buzón de prueba con interfaz web, para ver los correos completos sin que salgan del equipo.
+- El flujo del administrador inicial es el mismo en todos los entornos, como pide [SPEC](../SPEC.md): la instalación crea el usuario con rol `ADMINISTRATOR`, nombre y correo, y este crea su contraseña con el enlace. En local, el nombre y el correo vienen de variables de entorno y el enlace se toma del log. No existe una vía para fijar contraseñas por fuera del enlace, para que lo que se prueba en local sea lo que corre en producción.
+
+### 7. Despliegue
+
+Fuera de este ADR. El alojamiento en AWS, las copias (`NFR-OPS-002`), la disponibilidad (`NFR-OPS-005`) y el trabajo programado de limpieza de cotizaciones se deciden en un ADR posterior, antes de la primera puesta en producción. Este ADR solo fija que el backend se empaqueta como una unidad desplegable y el frontend como archivos estáticos.
+
+## Alternativas consideradas
+
+| Alternativa | Por qué no |
+|---|---|
+| Microservicios por dominio | Una venta toca inventario, caja, cartera y auditoría en una sola transacción (`NFR-DATA-002`); repartirla exigiría sagas y consistencia eventual. Con 10 a 30 usuarios y un equipo pequeño, el costo de operación no se justifica. PROJECT_RULES pide no crear microservicios solo por cumplir una lista. |
+| Monolito sin límites de módulo | Más rápido al inicio, pero impide cumplir `NFR-MNT-002` y la separación futura. |
+| MySQL o MariaDB | Válidas, pero PostgreSQL tiene mejor soporte de `NUMERIC`, `timestamptz`, esquemas y restricciones, y un controlador R2DBC más maduro. |
+| Base documental (DynamoDB, MongoDB) | Las reglas de FIFO, saldos, informes consolidados y transacciones entre varias entidades son relacionales; con DynamoDB se perderían consultas ad hoc y transacciones amplias. |
+| JDBC/JPA bloqueante | Contradice el backend reactivo de `NFR-BE-001`; obligaría a aislar cada llamada en `boundedElastic`. |
+| H2 u otra base en memoria para pruebas | Difiere de PostgreSQL en tipos, bloqueos y restricciones; las pruebas de concurrencia no serían confiables. |
+| Liquibase | Equivalente a Flyway; Flyway es más simple con migraciones en SQL plano. |
+| Capas técnicas globales (`controllers/`, `services/`, `repositories/` para todo el sistema) | Mezcla los dominios y contradice los módulos de la sección 1. |
+| Capas simples sin puertos (controlador → servicio → repositorio de Spring Data) | Más rápido, pero el negocio queda atado a R2DBC y Spring, y probarlo al 100 % exige base de datos. |
+| Prohibir Reactor en puertos y casos de uso | Obligaría a convertir de y hacia tipos reactivos en cada capa; todo el backend es reactivo (`NFR-BE-001`), así que se permite en puertos y casos de uso, pero no en `model`. |
+| Frontend solo con componentes y servicios (estilo Angular por defecto) | La lógica de negocio terminaría dentro de los componentes, más difícil de probar. |
+| Presentador y página en un solo componente | La lógica de pantalla solo se podría probar renderizando la plantilla. |
+| Casos de uso que llaman directamente al servicio HTTP | Ataría los casos de uso a `HttpClient`; con un contrato en `interfaces` se prueban con dobles y se cambia la implementación desde `config`. |
+
+## Consecuencias
+
+**Positivas**
+
+- Las reglas del negocio se prueban rápido, sin Spring, base ni navegador; cambiar R2DBC, el proveedor de correo o la forma de la API afecta solo a un adaptador o controlador.
+- Una venta, su entrega, el movimiento de caja y la auditoría se confirman en una sola transacción de base de datos.
+- Un solo despliegue y una sola base: menos costo y menos operación.
+- Los límites de módulo, verificados por prueba, permiten separar un módulo más adelante si la escala o el despliegue independiente lo justifican.
+
+**Negativas y riesgos**
+
+- Clean Architecture agrega archivos y conversiones (DTO ↔ modelo ↔ fila de base) frente a un diseño por capas simple, y un caso de uso trivial también pasa por puerto, caso de uso y adaptador.
+- Los planes de `NFR-MNT-001` deben alinear su revisión automática de nombres con los paquetes y sufijos de la sección 2.
+- R2DBC no ofrece relaciones automáticas como JPA: las consultas con varias tablas se escriben a mano.
+- Flyway necesita el controlador JDBC además del de R2DBC.
+- Un fallo de la aplicación afecta a todos los módulos a la vez; la disponibilidad se trata en el ADR de despliegue.
+- Las pruebas de integración y la base local necesitan Docker en el equipo; las pruebas también en la verificación automática (`NFR-TST-003`).
+
+## Seguimiento
+
+- Índice y plantilla en [docs/adr/README.md](README.md).
+- ADR pendientes: autenticación y sesión; despliegue en AWS (alojamiento, copias, monitoreo, proveedor de correo y tarea programada).
+- PROJECT_RULES y el README de la raíz se actualizaron al aceptar este ADR. Los pasos concretos de `compose.yaml` y del perfil `local` se documentan en el README cuando se implementen.

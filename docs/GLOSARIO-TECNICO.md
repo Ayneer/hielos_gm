@@ -1,0 +1,114 @@
+# Glosario técnico — Hielos G&M
+
+Términos técnicos usados en la documentación y el código del proyecto, en orden alfabético. Los conceptos del negocio (venta, cobro, sede, migración del negocio, etc.) se definen en [SPEC](SPEC.md) y [MODELO-DOMINIO](MODELO-DOMINIO.md).
+
+Cuando un documento use un término técnico nuevo, se agrega aquí con su definición.
+
+| Término | Definición | Dónde se decide o usa |
+|---|---|---|
+| Adaptador | Clase que implementa un puerto de salida con una tecnología concreta, por ejemplo, guardar una venta con R2DBC o enviar un correo. Vive en `adapter`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| ADR (Architecture Decision Record) | Documento corto que registra una decisión de arquitectura: contexto, decisión, alternativas y consecuencias. | [docs/adr](adr/README.md) |
+| Angular | Framework de Google para construir aplicaciones web en TypeScript. El frontend usa la versión 22. | [PROJECT_RULES](PROJECT_RULES.md) |
+| API (interfaz de programación) | Conjunto de operaciones que el backend ofrece al frontend por HTTP, por ejemplo, registrar una venta. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| ArchUnit | Biblioteca de Java para escribir pruebas que verifican reglas de arquitectura, como qué paquete puede usar a cuál o qué sufijo lleva una clase según su capa. | `NFR-MNT-001`, `NFR-MNT-002` |
+| Argumentos (`Args`) | Objeto inmutable que agrupa todas las entradas de un componente, para recibirlas en un solo `input`. Vive en `arguments`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| AWS (Amazon Web Services) | Proveedor de servicios en la nube de Amazon. Los servicios concretos se deciden en el ADR de despliegue. | ADR pendiente |
+| Base de datos relacional | Base que guarda la información en tablas con filas y columnas relacionadas entre sí, y se consulta con SQL. PostgreSQL es una. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Base documental | Base que guarda documentos (por ejemplo, JSON) en lugar de tablas relacionadas, como DynamoDB o MongoDB. Se descartó en ADR-001. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| `BigDecimal` | Tipo de Java para números decimales exactos. Se usa para dinero y costos, en lugar de `double`. | `NFR-DATA-001` |
+| BlockHound | Herramienta que detecta llamadas bloqueantes dentro de flujos reactivos y hace fallar la prueba. | `NFR-BE-001` |
+| Bloqueo de fila (`SELECT ... FOR UPDATE`) | Instrucción que reserva filas de la base mientras dura una transacción, para que otra operación simultánea espere y no se descuente dos veces el mismo inventario o dinero. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Bloqueo optimista | Técnica de concurrencia: cada registro lleva un número de versión y, si otro usuario lo cambió mientras tanto, el guardado se rechaza en lugar de sobrescribir. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Bootstrap | Biblioteca de estilos CSS que da la rejilla adaptable para celular, tablet y escritorio. | `NFR-FE-001` |
+| Bytecode | Código intermedio que genera el compilador de Java (archivos `.class`) y que ejecuta la JVM. ArchUnit analiza el bytecode, no el texto del código. | `NFR-MNT-001` |
+| Carga diferida (lazy loading) | El frontend descarga el código de un módulo solo cuando el usuario entra en él, lo que acelera la primera carga. | `NFR-MNT-002` |
+| Caso de uso | Acción completa del negocio que un usuario puede pedir, como registrar una venta. Coordina el modelo y los puertos. Vive en `usecase` (backend) y `use-cases` (frontend). | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Checkstyle | Herramienta que revisa el código Java contra reglas de nombres, idioma y estilo, y hace fallar el build si alguna no se cumple. Su configuración está en `backend/config/checkstyle/checkstyle.xml`. | `NFR-MNT-001` |
+| Clave de idempotencia (`Idempotency-Key`) | Identificador único que el frontend envía con cada intento de guardado. Si la misma solicitud llega dos veces, el backend la aplica una sola vez y devuelve el resultado original. | `NFR-DATA-003` |
+| Clean Architecture | Forma de organizar el código en capas donde las reglas del negocio no dependen de frameworks, bases de datos ni pantallas; las dependencias apuntan siempre hacia el modelo. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Cobertura | Porcentaje de líneas y ramas del código que las pruebas ejecutan. La lógica de negocio exige 100 %. | `NFR-TST-001`, `NFR-TST-002` |
+| Configuración de funcionalidad | Función `provide<Module>Feature()` que indica qué implementación usa cada contrato del módulo y define sus valores (ruta de la API, tamaño de página). Vive en `config`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Consistencia eventual | Modelo en el que los datos de varios servicios quedan de acuerdo después de un tiempo, no al instante. Es propio de los microservicios y se evita en ADR-001. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Contenedor | Paquete aislado que trae un programa con todo lo que necesita para ejecutarse igual en cualquier equipo. Docker los crea y ejecuta. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Contrato de servicio | Clase abstracta que declara lo que un caso de uso del frontend necesita de la API, sin decir cómo se obtiene. Vive en `interfaces`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Controlador | Clase que recibe una solicitud HTTP, la convierte en comando, llama al caso de uso y devuelve la respuesta. Vive en `controller`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Core | Carpeta del frontend con lo transversal y único de la aplicación: interceptores, guards y configuración global. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| cspell | Revisor ortográfico de código. En el frontend comprueba que identificadores y comentarios usen palabras en inglés y que el texto visible de las plantillas esté en español. Su configuración está en `frontend/cspell.json`. | `NFR-MNT-001` |
+| Doble de prueba | Implementación falsa de un puerto (por ejemplo, un repositorio en memoria) que se usa en las pruebas para no depender de la base de datos ni de la red. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Docker | Herramienta para crear y ejecutar contenedores. Se usa para PostgreSQL local y para las pruebas de integración. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Docker Compose | Herramienta de Docker que levanta varios contenedores descritos en un archivo `compose.yaml` con un solo comando (`docker compose up -d`). | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| DTO (objeto de transferencia de datos) | Clase que representa exactamente los datos que viajan en la API. Se convierte al modelo y desde él. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Endpoint | Dirección concreta de la API que atiende una operación, por ejemplo, `POST /api/v1/sales`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| ESLint | Herramienta que revisa el código TypeScript y las plantillas del frontend contra reglas de nombres y estilo (con `typescript-eslint` y `angular-eslint`), y una regla propia que verifica carpetas, archivos y sufijos por capa. Su configuración está en `frontend/eslint.config.js`. | `NFR-MNT-001` |
+| Esquema (de base de datos) | Agrupación de tablas dentro de una base PostgreSQL. ADR-001 usa un esquema por módulo. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Event loop (bucle de eventos) | Pocos hilos que atienden muchas solicitudes sin esperar: cuando una operación espera la red o la base, el hilo pasa a otra tarea. Es el modelo de WebFlux; por eso un hilo así nunca debe bloquearse. | `NFR-BE-001` |
+| EventBridge Scheduler | Servicio de AWS que ejecuta tareas programadas, por ejemplo, una vez al día. Recomendado para limpiar cotizaciones vencidas. | [SPEC](SPEC.md) |
+| Fitness function (función de aptitud) | Prueba automática que verifica una característica de la arquitectura, como los nombres por capa o los límites entre módulos, y hace fallar el build si se rompe. | `NFR-MNT-001`, [Guía senior](GUIA-SENIOR.md) |
+| Fixture | Datos o código de ejemplo creados solo para una prueba. Las reglas de convenciones usan fixtures correctos y otros incorrectos a propósito. | `NFR-MNT-001` |
+| Flyway | Herramienta que crea y modifica las tablas de la base con archivos SQL numerados (`V1__...sql`, `V2__...sql`) guardados en el repositorio. Al arrancar, aplica en orden los que falten. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Gradle | Herramienta que compila, prueba y empaqueta el backend. El wrapper (`gradlew`) descarga la versión fijada, sin instalarla a mano. | `NFR-BE-001` |
+| Guard | Función de Angular que decide si se puede entrar a una ruta, por ejemplo, si hay sesión iniciada. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| H2 | Base de datos que corre en memoria, usada a veces en pruebas. Se descartó porque se comporta distinto a PostgreSQL. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Helper | Función pura genérica reutilizable, como dar formato a pesos. Vive en `shared/helpers`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| HTTP | Protocolo con el que el navegador y el backend se comunican. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Interceptor | Pieza de Angular que revisa o modifica todas las solicitudes HTTP, por ejemplo, para agregar la clave de idempotencia o manejar errores. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Inversión de dependencias | Principio de diseño: el código de alto nivel (el caso de uso) depende de una interfaz que él define, no de la implementación concreta (el adaptador). Es la base de los puertos. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| ISO 8601 | Formato estándar de fechas y horas, por ejemplo, `2026-12-07T12:30:00-05:00`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| JaCoCo | Herramienta que mide la cobertura de las pruebas en Java. | `NFR-TST-001` |
+| JDBC | Forma clásica (bloqueante) de conectar Java con una base relacional. Solo se usa para que Flyway ejecute las migraciones. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Jest | Herramienta para ejecutar las pruebas unitarias y de componentes del frontend. | `NFR-TST-002` |
+| JPA | Estándar de Java que traduce tablas a objetos automáticamente. Es bloqueante y por eso no se usa. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| JSON | Formato de texto con el que viajan los datos entre frontend y backend. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Lambda | Servicio de AWS que ejecuta una función sin administrar un servidor. Recomendado para limpiar cotizaciones vencidas. | [SPEC](SPEC.md) |
+| Layout | Marco común de varias pantallas (menú, encabezado, sede activa) dentro del cual se muestran las páginas. Vive en `layouts`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Liquibase | Herramienta equivalente a Flyway. Se descartó por ser más compleja. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Llamada bloqueante | Operación que deja un hilo esperando sin hacer nada (por ejemplo, una consulta JDBC). En un backend reactivo está prohibida en los flujos principales. | `NFR-BE-001` |
+| Locale | Configuración regional que define cómo se muestran números, monedas y fechas. El frontend usa `es-CO`. | `NFR-FE-001` |
+| Lockfile (`package-lock.json`) | Archivo que guarda la versión exacta de cada dependencia, también las indirectas, para que `npm ci` instale lo mismo en cualquier equipo. | `NFR-FE-001` |
+| Log | Registro de texto donde la aplicación escribe lo que va haciendo. En local, los correos se escriben ahí en lugar de enviarse. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Mailpit | Buzón de correo de prueba que corre en un contenedor y muestra los correos en una página web local, sin enviarlos a nadie. Opcional en desarrollo. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Mapper | Función o clase pura que convierte los datos de la API (DTO) en modelo y viceversa. Vive en `mappers`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Microservicios | Arquitectura en la que cada parte del sistema es una aplicación separada con su propio despliegue y, a menudo, su propia base. Se descartó para el MVP. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Migración de esquema | Cambio versionado en la estructura de la base (crear una tabla, agregar una columna), aplicado por Flyway. No confundir con la migración del negocio desde Excel, descrita en [SPEC](SPEC.md). | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Modelo | Capa con las entidades, los objetos de valor y las reglas del negocio, sin dependencias de frameworks. Vive en `model`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Módulo de dominio | Parte del sistema que agrupa una capacidad del negocio (ventas, inventario, finanzas...) con su código y sus tablas. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| `Mono` y `Flux` | Tipos de Reactor que representan resultados futuros: `Mono` entrega cero o un valor y `Flux` cero o varios. Se usan en puertos, casos de uso y adaptadores del backend, pero no en `model`. | `NFR-BE-001`, [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Monolito modular | Una sola aplicación desplegada como una unidad, dividida por dentro en módulos con límites claros que una prueba verifica. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Node.js y npm | Node.js ejecuta las herramientas del frontend; npm instala sus dependencias. | `NFR-FE-001` |
+| `NUMERIC` | Tipo de PostgreSQL para números decimales exactos. Se usa para dinero y costos. | `NFR-DATA-001` |
+| Objeto de valor | Tipo del modelo que se identifica por su valor y no por un identificador, por ejemplo, `Money` (importe y moneda). | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| OpenAPI | Formato estándar para describir la API: rutas, datos de entrada, respuestas y errores. Se escribe antes de implementar cada endpoint. | [PROJECT_RULES](PROJECT_RULES.md) |
+| Página | Componente asociado a una ruta que muestra una pantalla completa usando su presentador. Vive en `pages`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Perfil de Spring | Conjunto de configuración que se activa según el entorno. El perfil `local` apunta a la base de Docker y escribe los correos en el log. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Playwright | Herramienta que prueba flujos completos en un navegador real. | `NFR-TST-002` |
+| PostgreSQL | Base de datos relacional de código abierto elegida para el sistema. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Presentador | En el frontend, clase sin plantilla que guarda el estado de una pantalla y sus acciones, y llama a los casos de uso. La página lo muestra. Vive en `presenters`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Prettier | Herramienta que da un formato uniforme al código del frontend (sangría, comillas, largo de línea). `npm run lint` falla si un archivo no tiene ese formato. | `NFR-MNT-001` |
+| Programación reactiva | Estilo en el que el código no espera bloqueado las respuestas lentas (base, red), sino que reacciona cuando llegan. Permite atender más usuarios con menos hilos. | `NFR-BE-001` |
+| Prueba de arquitectura | Prueba automática que falla si el código rompe reglas de diseño, por ejemplo, si un módulo usa partes internas de otro. | `NFR-MNT-002` |
+| Prueba de integración | Prueba que ejecuta varias piezas reales juntas, por ejemplo, el backend con PostgreSQL. | `NFR-TST-001` |
+| Puerto de entrada | Interfaz que declara un caso de uso; es lo único que los controladores y otros módulos pueden llamar. Vive en `port/in`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Puerto de salida | Interfaz que declara lo que un caso de uso necesita del exterior (guardar, consultar, enviar correo) sin decir cómo se hace. Vive en `port/out`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Punto flotante | Forma binaria aproximada de guardar decimales (`double`, `float`). Produce errores de redondeo y está prohibida para dinero. | `NFR-DATA-001` |
+| R2DBC | Forma reactiva (no bloqueante) de conectar Java con una base relacional. No es una base de datos: es el conector entre el backend y PostgreSQL. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Restricción `CHECK` | Regla en la base que rechaza datos inválidos, por ejemplo, un inventario negativo. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Saga | Serie de pasos en varios servicios con acciones de compensación si uno falla. Es necesaria con microservicios y se evita con un monolito. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| SDD (desarrollo guiado por especificación) | Flujo del proyecto: primero se escriben especificación, modelos, requisitos, contratos y ADR; después se implementa. | [PROJECT_RULES](PROJECT_RULES.md) |
+| Servicio (frontend) | Clase Angular que implementa un contrato de `interfaces` llamando a la API por HTTP y usa un mapper para convertir los datos. Vive en `services`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Shared | Carpeta del frontend con lo reutilizable entre módulos que no tiene reglas de negocio de un módulo. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Signal | Valor reactivo de Angular que avisa a la vista cuando cambia. Los presentadores guardan el estado de cada pantalla en signals. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| SPA (aplicación de una sola página) | Aplicación web que se descarga una vez y cambia de pantalla sin recargar la página. El frontend Angular lo es. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Spring Boot | Framework de Java con el que se construye el backend. | [PROJECT_RULES](PROJECT_RULES.md) |
+| Spring Data R2DBC | Parte de Spring que simplifica las consultas a la base usando R2DBC. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Spring Modulith | Proyecto de Spring para organizar y verificar los módulos de un monolito modular. | `NFR-MNT-002` |
+| `StepVerifier` y `WebTestClient` | Herramientas de prueba de Spring: la primera verifica flujos reactivos; la segunda llama a la API en las pruebas. | `NFR-TST-001` |
+| TDD (desarrollo guiado por pruebas) | Práctica de escribir la prueba antes del código, verla fallar y luego implementar hasta que pase. | Planes en `docs/planes/` |
+| Testcontainers | Biblioteca que levanta contenedores (por ejemplo, PostgreSQL) durante las pruebas y los elimina al terminar. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| `timestamptz` | Tipo de PostgreSQL para fecha y hora con zona horaria. | `NFR-DATA-005` |
+| Token de inyección | Identificador con el que Angular entrega una dependencia; una clase abstracta o un `InjectionToken` cumplen este papel. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Transacción | Grupo de cambios en la base que se confirman todos juntos o no se registra ninguno. | `NFR-DATA-002` |
+| TypeScript estricto | Lenguaje del frontend con la revisión de tipos más exigente activada. | `NFR-FE-001` |
+| Variable de entorno | Valor de configuración que se da al programa desde fuera del código, como la URL o la contraseña de la base. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Volumen (Docker) | Carpeta que guarda los datos de un contenedor para que no se pierdan al reiniciarlo. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| WebFlux | Parte de Spring Boot para construir aplicaciones web reactivas. | `NFR-BE-001` |
+| Wrapper de Gradle | Script versionado (`gradlew`, `gradlew.bat`) que descarga y verifica la versión exacta de Gradle del proyecto, para no tener que instalarlo. | `NFR-BE-001` |

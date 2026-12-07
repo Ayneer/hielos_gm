@@ -1,0 +1,397 @@
+import { join } from 'node:path';
+import { deserialize, serialize } from 'node:v8';
+import { ESLint, Linter, Rule } from 'eslint';
+import { parser } from 'typescript-eslint';
+
+// ESLint clones rule options with structuredClone, which the jsdom test environment lacks.
+globalThis.structuredClone ??= (value) => deserialize(serialize(value));
+
+const projectRoot = join(__dirname, '..');
+const layerNaming = require('../eslint-rules/layer-naming.js') as Rule.RuleModule;
+const projectConfig = require('../eslint.config.js') as Linter.Config[];
+
+const sampleTable = {
+  layers: [
+    { folder: 'features/*/use-cases', file: '*.use-case.ts', classSuffix: 'UseCase' },
+    { folder: 'features/*/interfaces', file: '*.service.interface.ts', classSuffix: 'Service' },
+    { folder: 'features/*/interfaces', file: '*.dto.ts', typeSuffix: 'Dto' },
+    {
+      folder: 'features/*/config',
+      file: '{module}.config.ts',
+      exportedFunction: 'provide{Module}Feature',
+    },
+    { folder: 'features/*/model', file: '*.model.ts' },
+  ],
+  closedFolders: [
+    { folder: '', folders: ['features'], files: ['app.ts'] },
+    {
+      folder: 'features/*',
+      folders: ['use-cases', 'interfaces', 'config', 'model'],
+      files: ['{module}.routes.ts'],
+    },
+  ],
+};
+
+async function lint(config: Linter.Config[], code: string, filePath: string): Promise<string[]> {
+  const eslint = new ESLint({ cwd: projectRoot, overrideConfigFile: true, overrideConfig: config });
+  const [result] = await eslint.lintText(code, { filePath });
+  return result.messages.map((message) => message.messageId ?? message.message);
+}
+
+function ruleConfig(options?: object): Linter.Config[] {
+  return [
+    {
+      files: ['**/*.ts'],
+      languageOptions: { parser },
+      plugins: { local: { rules: { 'layer-naming': layerNaming } } },
+      rules: { 'local/layer-naming': options ? ['error', options] : 'error' },
+    },
+  ];
+}
+
+function inApp(relativePath: string): string {
+  return join(projectRoot, 'src', 'app', relativePath);
+}
+
+function lintWithSample(code: string, relativePath: string): Promise<string[]> {
+  return lint(ruleConfig(sampleTable), code, inApp(relativePath));
+}
+
+function lintWithProject(code: string, relativePath: string): Promise<string[]> {
+  return lint(projectConfig, code, inApp(relativePath));
+}
+
+describe('NFR-MNT-001 layer naming rule driven by a folder table', () => {
+  it('NFR-MNT-001 accepts folders, files and declarations that follow the table', async () => {
+    const files: [string, string][] = [
+      ['app.ts', 'export class App {}'],
+      ['features/sales/sales.routes.ts', 'export const salesRoutes = [];'],
+      ['features/sales/sales.routes.spec.ts', 'export const checked = true;'],
+      ['features/sales/model/sale.model.ts', 'export class Sale {}\nexport type SaleId = string;'],
+      ['features/sales/use-cases/register-sale.use-case.ts', 'export class RegisterSaleUseCase {}'],
+      [
+        'features/sales/use-cases/nested/list-sales.use-case.ts',
+        'export class ListSalesUseCase {}',
+      ],
+      [
+        'features/sales/use-cases/register-sale.use-case.ts',
+        'export interface RegisterSaleInput { total: number }\nexport function totalOf(): number { return 1; }',
+      ],
+      ['features/sales/use-cases/register-sale.use-case.spec.ts', 'class FakeSalesService {}'],
+      [
+        'features/sales/interfaces/sales.service.interface.ts',
+        'export abstract class SalesService {}',
+      ],
+      [
+        'features/sales/interfaces/sale-response.dto.ts',
+        'export interface SaleResponseDto { id: string }\nexport type SaleListDto = SaleResponseDto[];',
+      ],
+      [
+        'features/cash-register/config/cash-register.config.ts',
+        'export function provideCashRegisterFeature() { return []; }',
+      ],
+    ];
+
+    for (const [path, code] of files) {
+      expect({ path, messages: await lintWithSample(code, path) }).toEqual({ path, messages: [] });
+    }
+  });
+
+  it('NFR-MNT-001 rejects a file name that the table does not list for its folder', async () => {
+    const messages = await lintWithSample(
+      'export class RegisterSaleUseCase {}',
+      'features/sales/use-cases/register-sale.ts',
+    );
+
+    expect(messages).toEqual(['fileName']);
+  });
+
+  it('NFR-MNT-001 rejects a class without the suffix of its folder', async () => {
+    const messages = await lintWithSample(
+      'export class RegisterSale {}',
+      'features/sales/use-cases/register-sale.use-case.ts',
+    );
+
+    expect(messages).toEqual(['nameSuffix']);
+  });
+
+  it('NFR-MNT-001 rejects an anonymous class where a suffix is required', async () => {
+    const messages = await lintWithSample(
+      'export default class {}',
+      'features/sales/use-cases/register-sale.use-case.ts',
+    );
+
+    expect(messages).toEqual(['nameSuffix']);
+  });
+
+  it('NFR-MNT-001 rejects interfaces and type aliases without the suffix of their file', async () => {
+    const messages = await lintWithSample(
+      'export interface SaleResponse { id: string }\nexport type SaleList = SaleResponse[];',
+      'features/sales/interfaces/sale-response.dto.ts',
+    );
+
+    expect(messages).toEqual(['nameSuffix', 'nameSuffix']);
+  });
+
+  it('NFR-MNT-001 checks the file name of a test but not the names of its test doubles', async () => {
+    const messages = await lintWithSample(
+      'class FakeSalesApi {}',
+      'features/sales/use-cases/register-sale.spec.ts',
+    );
+
+    expect(messages).toEqual(['fileName']);
+  });
+
+  it('NFR-MNT-001 requires the configuration file to carry the module name', async () => {
+    const messages = await lintWithSample(
+      'export function provideSalesFeature() { return []; }',
+      'features/sales/config/feature.config.ts',
+    );
+
+    expect(messages).toEqual(['fileName']);
+  });
+
+  it('NFR-MNT-001 rejects a misnamed provide function in the configuration', async () => {
+    const code = [
+      'export function provideSales() { return []; }',
+      'export function provideVentasFeature() { return []; }',
+      'function provideSalesFeature() { return []; }',
+      'export default function () { return []; }',
+    ].join('\n');
+
+    const messages = await lintWithSample(code, 'features/sales/config/sales.config.ts');
+
+    expect(messages).toEqual(['functionName', 'functionName', 'functionName']);
+  });
+
+  it('NFR-MNT-001 rejects a layer folder written in Spanish', async () => {
+    const messages = await lintWithSample(
+      'export class RegisterSaleUseCase {}',
+      'features/sales/casos-de-uso/register-sale.use-case.ts',
+    );
+
+    expect(messages).toEqual(['unknownFolder']);
+  });
+
+  it('NFR-MNT-001 rejects a folder that the table does not list', async () => {
+    expect(
+      await lintWithSample('export const round = 1;', 'features/sales/helpers/round.ts'),
+    ).toEqual(['unknownFolder']);
+    expect(await lintWithSample('export const round = 1;', 'utils/round.ts')).toEqual([
+      'unknownFolder',
+    ]);
+  });
+
+  it('NFR-MNT-001 rejects a file that the table does not list at a closed folder', async () => {
+    expect(await lintWithSample('export const sales = [];', 'features/sales/sales.ts')).toEqual([
+      'unexpectedFile',
+    ]);
+    expect(await lintWithSample('export const menu = [];', 'main-menu.ts')).toEqual([
+      'unexpectedFile',
+    ]);
+  });
+
+  it('NFR-MNT-001 ignores files outside the source root', async () => {
+    const messages = await lint(
+      ruleConfig(sampleTable),
+      'export class RegisterSale {}',
+      join(projectRoot, 'other', 'features', 'sales', 'casos-de-uso', 'register-sale.ts'),
+    );
+
+    expect(messages).toEqual([]);
+  });
+
+  it('NFR-MNT-001 reads paths with forward slashes as well as Windows separators', async () => {
+    const root = projectRoot.replace(/\\/g, '/');
+    const posixPath = `${root}/src/app/features/sales/use-cases/register-sale.ts`;
+
+    expect(await lint(ruleConfig(sampleTable), 'export class RegisterSale {}', posixPath)).toEqual([
+      'fileName',
+    ]);
+  });
+
+  it('NFR-MNT-001 checks nothing when no table is given', async () => {
+    const messages = await lint(
+      ruleConfig(),
+      'export class RegisterSale {}',
+      inApp('features/sales/casos-de-uso/register-sale.ts'),
+    );
+
+    expect(messages).toEqual([]);
+  });
+});
+
+const projectAccepts: [string, string][] = [
+  ['app.ts', 'export class App {}\n'],
+  ['app.config.ts', 'export const appConfig = {};\n'],
+  ['app.routes.ts', 'export const routes = [];\n'],
+  ['core/interceptors/error.interceptor.ts', 'export const errorInterceptor = 1;\n'],
+  ['layouts/main.layout.ts', 'export class MainLayout {}\n'],
+  ['shared/components/money-input.component.ts', 'export class MoneyInputComponent {}\n'],
+  [
+    'shared/arguments/money-input.args.ts',
+    'export interface MoneyInputArgs {\n  value: number;\n}\n',
+  ],
+  [
+    'shared/helpers/format-cop.helper.ts',
+    'export function formatCop(value: number): string {\n  return String(value);\n}\n',
+  ],
+  ['shared/interfaces/api-error.dto.ts', 'export interface ApiErrorDto {\n  code: string;\n}\n'],
+  ['shared/interfaces/clock.service.interface.ts', 'export abstract class ClockService {}\n'],
+  ['shared/model/money.model.ts', 'export interface Money {\n  amount: number;\n}\n'],
+  ['shared/pipes/cop.pipe.ts', 'export class CopPipe {}\n'],
+  ['shared/directives/autofocus.directive.ts', 'export class AutofocusDirective {}\n'],
+  ['features/sales/sales.routes.ts', 'export const salesRoutes = [];\n'],
+  ['features/sales/model/sale.model.ts', 'export interface Sale {\n  id: string;\n}\n'],
+  [
+    'features/sales/interfaces/sales.service.interface.ts',
+    'export abstract class SalesService {}\n',
+  ],
+  [
+    'features/sales/interfaces/sale-response.dto.ts',
+    'export interface SaleResponseDto {\n  id: string;\n}\n',
+  ],
+  ['features/sales/mappers/sale.mapper.ts', 'export class SaleMapper {}\n'],
+  ['features/sales/services/sales-http.service.ts', 'export class SalesHttpService {}\n'],
+  ['features/sales/use-cases/register-sale.use-case.ts', 'export class RegisterSaleUseCase {}\n'],
+  ['features/sales/presenters/sale-list.presenter.ts', 'export class SaleListPresenter {}\n'],
+  ['features/sales/pages/sale-list/sale-list.page.ts', 'export class SaleListPage {}\n'],
+  [
+    'features/sales/components/sale-card/sale-card.component.ts',
+    'export class SaleCardComponent {}\n',
+  ],
+  [
+    'features/sales/arguments/sale-card.args.ts',
+    'export interface SaleCardArgs {\n  total: number;\n}\n',
+  ],
+  [
+    'features/sales/config/sales.config.ts',
+    'export function provideSalesFeature() {\n  return [];\n}\n',
+  ],
+];
+
+const projectRejects: [string, string, string[]][] = [
+  ['main-menu.ts', 'export const menu = [];\n', ['unexpectedFile']],
+  ['helpers/round.ts', 'export const round = 1;\n', ['unknownFolder']],
+  ['layouts/main.ts', 'export class MainLayout {}\n', ['fileName']],
+  ['layouts/main.layout.ts', 'export class MainLayoutComponent {}\n', ['nameSuffix']],
+  ['shared/money.ts', 'export const money = 1;\n', ['unexpectedFile']],
+  ['shared/utils/round.ts', 'export const round = 1;\n', ['unknownFolder']],
+  ['shared/components/money-input.ts', 'export class MoneyInputComponent {}\n', ['fileName']],
+  ['shared/components/money-input.component.ts', 'export class MoneyInput {}\n', ['nameSuffix']],
+  [
+    'shared/arguments/money-input.ts',
+    'export interface MoneyInputArgs {\n  value: number;\n}\n',
+    ['fileName'],
+  ],
+  [
+    'shared/arguments/money-input.args.ts',
+    'export interface MoneyInputProps {\n  value: number;\n}\n',
+    ['nameSuffix'],
+  ],
+  ['shared/helpers/format-cop.ts', 'export const formatCop = 1;\n', ['fileName']],
+  [
+    'shared/interfaces/api-error.ts',
+    'export interface ApiErrorDto {\n  code: string;\n}\n',
+    ['fileName'],
+  ],
+  [
+    'shared/interfaces/api-error.dto.ts',
+    'export interface ApiError {\n  code: string;\n}\n',
+    ['nameSuffix'],
+  ],
+  ['shared/model/money.ts', 'export interface Money {\n  amount: number;\n}\n', ['fileName']],
+  ['features/sales/sales.ts', 'export const sales = [];\n', ['unexpectedFile']],
+  [
+    'features/sales/casos-de-uso/register-sale.use-case.ts',
+    'export class RegisterSaleUseCase {}\n',
+    ['unknownFolder'],
+  ],
+  ['features/sales/paginas/sale-list.page.ts', 'export class SaleListPage {}\n', ['unknownFolder']],
+  ['features/sales/model/sale.ts', 'export interface Sale {\n  id: string;\n}\n', ['fileName']],
+  [
+    'features/sales/interfaces/sales-service.ts',
+    'export abstract class SalesService {}\n',
+    ['fileName'],
+  ],
+  [
+    'features/sales/interfaces/sales.service.interface.ts',
+    'export abstract class SalesContract {}\n',
+    ['nameSuffix'],
+  ],
+  [
+    'features/sales/interfaces/sale-response.dto.ts',
+    'export interface SaleResponse {\n  id: string;\n}\n',
+    ['nameSuffix'],
+  ],
+  ['features/sales/mappers/sale-mapper.ts', 'export class SaleMapper {}\n', ['fileName']],
+  ['features/sales/mappers/sale.mapper.ts', 'export class SaleConverter {}\n', ['nameSuffix']],
+  [
+    'features/sales/services/sales-api.service.ts',
+    'export class SalesApiService {}\n',
+    ['fileName'],
+  ],
+  [
+    'features/sales/services/sales-http.service.ts',
+    'export class SalesService {}\n',
+    ['nameSuffix'],
+  ],
+  [
+    'features/sales/use-cases/register-sale.ts',
+    'export class RegisterSaleUseCase {}\n',
+    ['fileName'],
+  ],
+  [
+    'features/sales/use-cases/register-sale.use-case.ts',
+    'export class RegisterSale {}\n',
+    ['nameSuffix'],
+  ],
+  [
+    'features/sales/presenters/sale-list.component.ts',
+    'export class SaleListPresenter {}\n',
+    ['fileName'],
+  ],
+  [
+    'features/sales/presenters/sale-list.presenter.ts',
+    'export class SaleList {}\n',
+    ['nameSuffix'],
+  ],
+  ['features/sales/pages/sale-list.component.ts', 'export class SaleListPage {}\n', ['fileName']],
+  ['features/sales/pages/sale-list.page.ts', 'export class SaleListComponent {}\n', ['nameSuffix']],
+  ['features/sales/components/sale-card.ts', 'export class SaleCardComponent {}\n', ['fileName']],
+  [
+    'features/sales/components/sale-card.component.ts',
+    'export class SaleCard {}\n',
+    ['nameSuffix'],
+  ],
+  [
+    'features/sales/arguments/sale-card.ts',
+    'export interface SaleCardArgs {\n  total: number;\n}\n',
+    ['fileName'],
+  ],
+  [
+    'features/sales/arguments/sale-card.args.ts',
+    'export interface SaleCardInputs {\n  total: number;\n}\n',
+    ['nameSuffix'],
+  ],
+  [
+    'features/sales/config/feature.config.ts',
+    'export function provideSalesFeature() {\n  return [];\n}\n',
+    ['fileName'],
+  ],
+  [
+    'features/sales/config/sales.config.ts',
+    'export function provideSales() {\n  return [];\n}\n',
+    ['functionName'],
+  ],
+];
+
+describe('NFR-MNT-001 layer naming in the project configuration (ADR-001, section 2)', () => {
+  it.each(projectAccepts)('NFR-MNT-001 accepts %s', async (path, code) => {
+    expect(await lintWithProject(code, path)).toEqual([]);
+  });
+
+  it.each(projectRejects)('NFR-MNT-001 rejects %s', async (path, code, expected) => {
+    expect(await lintWithProject(code, path)).toEqual(expected);
+  });
+});

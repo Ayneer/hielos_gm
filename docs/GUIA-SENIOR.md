@@ -1,0 +1,503 @@
+# Guía senior — Hielos G&M
+
+Explicaciones concretas de cada parte importante del proyecto, para entenderla y poder explicarla con criterio de senior. Cada tema cubre solo lo que aplica: qué es, para qué se usa, cómo funciona aquí, por qué se eligió (o por qué no la alternativa) y una frase lista para decirla, con los conceptos clave que vale la pena dominar.
+
+Las definiciones cortas de los términos están en el [glosario técnico](GLOSARIO-TECNICO.md); esta guía no las repite, las amplía con el contexto del proyecto. Las decisiones formales viven en [ADR-001](adr/ADR-001-arquitectura-base.md) y las convenciones en [PROJECT_RULES](PROJECT_RULES.md).
+
+Algunas partes ya están implementadas y otras solo están decididas en ADR-001. Cada tema lo indica con su **estado**.
+
+Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los términos que se usan en el texto de la guía están definidos en el glosario.
+
+## Índice
+
+1. [Arquitectura](#1-arquitectura)
+   - [Monolito modular](#11-monolito-modular)
+   - [Clean Architecture en el backend](#12-clean-architecture-en-el-backend)
+   - [Nombres por sufijo de capa](#13-nombres-por-sufijo-de-capa)
+   - [ADR y flujo SDD](#14-adr-y-flujo-sdd)
+2. [Backend](#2-backend)
+   - [Spring Boot con WebFlux (programación reactiva)](#21-spring-boot-con-webflux-programación-reactiva)
+   - [BlockHound](#22-blockhound)
+   - [Gradle y el wrapper](#23-gradle-y-el-wrapper)
+3. [Datos](#3-datos)
+   - [PostgreSQL](#31-postgresql)
+   - [R2DBC](#32-r2dbc)
+   - [Flyway](#33-flyway)
+   - [Dinero con `BigDecimal` y `NUMERIC`](#34-dinero-con-bigdecimal-y-numeric)
+   - [Transacciones y concurrencia](#35-transacciones-y-concurrencia)
+   - [Idempotencia](#36-idempotencia)
+4. [Frontend](#4-frontend)
+   - [Angular 22 y carga diferida](#41-angular-22-y-carga-diferida)
+   - [Clean Architecture en el frontend](#42-clean-architecture-en-el-frontend)
+   - [Jest en lugar de Vitest](#43-jest-en-lugar-de-vitest)
+   - [Versiones exactas y Node fijado](#44-versiones-exactas-y-node-fijado)
+   - [Español y región `es-CO`](#45-español-y-región-es-co)
+5. [Calidad y pruebas](#5-calidad-y-pruebas)
+   - [Convenciones como código en el backend: Checkstyle y ArchUnit](#51-convenciones-como-código-en-el-backend-checkstyle-y-archunit)
+   - [Convenciones como código en el frontend: ESLint, cspell y Prettier](#52-convenciones-como-código-en-el-frontend-eslint-cspell-y-prettier)
+   - [Pruebas primero](#53-pruebas-primero)
+   - [Cobertura del 100 % solo en la lógica de negocio](#54-cobertura-del-100--solo-en-la-lógica-de-negocio)
+   - [Testcontainers en lugar de H2](#55-testcontainers-en-lugar-de-h2)
+6. [Entorno local](#6-entorno-local)
+   - [PostgreSQL con Docker Compose](#61-postgresql-con-docker-compose)
+   - [Perfil `local` y variables de entorno](#62-perfil-local-y-variables-de-entorno)
+   - [Correo por entorno: log y Mailpit](#63-correo-por-entorno-log-y-mailpit)
+   - [Problema de `TEMP` en Windows](#64-problema-de-temp-en-windows)
+7. [Cómo mantener esta guía](#7-cómo-mantener-esta-guía)
+
+---
+
+## 1. Arquitectura
+
+### 1.1 Monolito modular
+
+**Estado:** decidido en [ADR-001, sección 1](adr/ADR-001-arquitectura-base.md#1-topología-monolito-modular); los paquetes de módulo se crean con el primer requisito funcional.
+
+**Qué es.** Una sola aplicación que se despliega como una unidad, pero dividida por dentro en módulos de dominio con fronteras estrictas: `sales`, `inventory`, `finance`, `access`, etc. Cada módulo es un paquete bajo `co.hielosgm` en el backend y una carpeta bajo `src/app/features/` en el frontend.
+
+**Para qué se usa.** Para tener la simplicidad de un monolito (un despliegue, una base, una transacción) sin el desorden de un monolito sin límites, donde cualquier clase usa cualquier otra.
+
+**Cómo funciona aquí.**
+- Un módulo solo puede llamar a otro a través de sus puertos de entrada (`port.in`). Esa es su API pública; el resto de sus paquetes es privado.
+- Cada módulo es dueño de sus tablas (en un esquema de PostgreSQL propio). Otro módulo no las escribe directamente.
+- Una operación que cruza módulos, como una venta que mueve inventario, caja y auditoría, se hace en una sola transacción local, llamando a los `port.in` de cada módulo.
+- Una prueba de arquitectura verificará estas reglas (`NFR-MNT-002`).
+
+**Por qué no microservicios.** Una venta toca inventario, caja, cartera y auditoría, y todo debe confirmarse junto o no registrarse (`NFR-DATA-002`). Con microservicios, esa operación se reparte entre servicios y bases distintos, y hay que coordinarla con sagas y aceptar consistencia eventual. Para 10 a 30 usuarios y un equipo pequeño, ese costo no se justifica. Y como los límites ya existen dentro del monolito, separar un módulo más adelante es posible.
+
+**Por qué no un monolito sin límites.** Es más rápido al inicio, pero con el tiempo todo depende de todo, y separar o cambiar un dominio se vuelve imposible.
+
+> **Dilo así:** "Elegimos un monolito modular porque el negocio necesita transacciones que cruzan dominios, como una venta que mueve inventario y caja a la vez, y con microservicios eso significaría sagas y consistencia eventual. Los módulos tienen API pública y tablas propias, y una prueba de arquitectura vigila los límites; así, si algún día la escala lo justifica, podemos extraer un módulo sin reescribir el sistema."
+
+**Conceptos clave:** *modular monolith*, *bounded context* (contexto delimitado), API pública de un módulo, consistencia fuerte frente a consistencia eventual, *saga*, costo operativo de los microservicios.
+
+### 1.2 Clean Architecture en el backend
+
+**Estado:** decidido en [ADR-001, sección 2](adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture); los nombres ya se verifican con ArchUnit ([5.1](#51-convenciones-como-código-en-el-backend-checkstyle-y-archunit)).
+
+**Qué es.** Una forma de organizar el código en capas donde las reglas del negocio están en el centro y no dependen de nada técnico: ni de Spring, ni de la base de datos, ni del formato de la API. Las dependencias siempre apuntan hacia adentro, hacia el modelo. La variante que usamos se conoce también como **puertos y adaptadores** (arquitectura hexagonal).
+
+**Para qué se usa.** Para poder probar el negocio rápido y al 100 % sin levantar base de datos ni servidor, y para que cambiar una tecnología (R2DBC, el proveedor de correo, la forma de la API) afecte solo a una clase en el borde.
+
+**Cómo funciona aquí.** Cada módulo tiene los mismos paquetes. Siguiendo una venta de punta a punta:
+
+1. `controller/SaleController` recibe el HTTP con un `RegisterSaleRequest`, lo convierte en un `RegisterSaleCommand` y llama al puerto de entrada.
+2. `port/in/RegisterSalePort` es una interfaz: "registrar una venta". Es lo único que el controlador (y otros módulos) conocen.
+3. `usecase/RegisterSaleUseCase` implementa ese puerto. Coordina el modelo, define la transacción y usa puertos de salida para lo externo.
+4. `port/out/SaleRepositoryPort` es otra interfaz: "guardar una venta". El caso de uso la usa sin saber cómo se guarda.
+5. `adapter/persistence/SaleR2dbcAdapter` implementa ese puerto con R2DBC. Convierte la entidad `Sale` del modelo en una fila `SaleRow` de la base.
+6. `model/Sale` tiene las reglas del negocio y no importa nada de Spring.
+
+La clave es la **inversión de dependencias**: el caso de uso no depende del adaptador, sino de una interfaz que él mismo define (`port.out`). Spring inyecta el adaptador concreto al arrancar. En las pruebas, se inyecta un doble.
+
+**Por qué no capas simples (controlador → servicio → repositorio de Spring Data).** Es más rápido de escribir, pero el negocio queda atado a Spring y a R2DBC, y probarlo al 100 % exige base de datos. Tampoco usamos capas técnicas globales (`controllers/`, `services/` para todo el sistema), porque mezclan dominios y contradicen los módulos.
+
+**El costo, dicho con honestidad.** Hay más archivos y más conversiones (DTO ↔ modelo ↔ fila), y hasta un caso de uso trivial pasa por puerto, caso de uso y adaptador. Se acepta porque el sistema maneja dinero e inventario, y ahí la facilidad de prueba pesa más.
+
+> **Dilo así:** "Cada módulo sigue puertos y adaptadores. El negocio vive en `model` y `usecase`, que solo dependen de interfaces: los puertos de entrada son la API del módulo y los de salida describen lo que el caso de uso necesita del mundo. R2DBC, el correo o HTTP son adaptadores en el borde. Eso nos permite probar la lógica al 100 % con dobles, sin base ni servidor, y cambiar una tecnología tocando una sola clase."
+
+**Conceptos clave:** regla de dependencias, inversión de dependencias (la D de SOLID), puerto de entrada y de salida, adaptador, doble de prueba, separación entre entidad de dominio, fila de base y DTO.
+
+### 1.3 Nombres por sufijo de capa
+
+**Estado:** implementado y verificado en el build (backend con ArchUnit, frontend con ESLint).
+
+**Qué es.** Cada clase lleva un sufijo que dice en qué capa está: `RegisterSalePort`, `RegisterSaleUseCase`, `SaleR2dbcAdapter`, `SaleController`, `RegisterSaleRequest`, `SaleRow`. La tabla completa está en [ADR-001, Nombres](adr/ADR-001-arquitectura-base.md#nombres).
+
+**Para qué se usa.** Para que al leer un nombre sepas su rol sin abrir el archivo, y para que una herramienta pueda comprobar automáticamente que cada cosa está donde debe.
+
+**Por qué no el sufijo `Service`.** "Servicio" no dice nada: en muchos proyectos una clase `SaleService` termina siendo caso de uso, repositorio y utilidades a la vez. Prohibirlo obliga a decidir si algo es un caso de uso (`UseCase`) o un adaptador (`Adapter`). Los puertos de entrada y salida comparten el sufijo `Port` y se distinguen por su paquete (`port.in` o `port.out`).
+
+> **Dilo así:** "Los sufijos son parte del contrato de la arquitectura, no una preferencia de estilo: dicen la capa de cada clase y una prueba los verifica. Evitamos `Service` a propósito, porque es el nombre donde suele terminar todo lo que no se decidió dónde va."
+
+**Conceptos clave:** *screaming architecture* (la estructura dice qué hace el sistema), lenguaje ubicuo, convenciones verificables.
+
+### 1.4 ADR y flujo SDD
+
+**Estado:** en uso; índice en [docs/adr](adr/README.md).
+
+**Qué es.** Un ADR (*Architecture Decision Record*) es un documento corto que registra una decisión: contexto, decisión, alternativas descartadas y consecuencias. El flujo SDD (*Spec-Driven Development*) del proyecto ordena el trabajo: primero las reglas del negocio en [SPEC](SPEC.md), luego los modelos, los requisitos, los contratos OpenAPI y los ADR, y solo después el código.
+
+**Para qué se usa.** Para que dentro de seis meses alguien pueda saber **por qué** se eligió PostgreSQL o el monolito, no solo **qué** se eligió. Sin ADR, cada persona nueva reabre las mismas discusiones.
+
+**Cómo funciona aquí.** Un ADR aceptado no se edita para revertirlo: se escribe uno nuevo que lo reemplaza. Sí se amplía con decisiones complementarias, anotadas en su línea **Cambios** (así se agregó la sección 2 de ADR-001). Cada requisito implementado deja además un plan ejecutado en `docs/planes/`, con decisiones, pruebas y resultados reales.
+
+> **Dilo así:** "Las decisiones de arquitectura quedan en ADR con sus alternativas y consecuencias, antes de implementar. Así el razonamiento queda versionado junto al código y no depende de la memoria de nadie."
+
+**Conceptos clave:** ADR inmutable, trazabilidad requisito → decisión → prueba, *docs as code*.
+
+---
+
+## 2. Backend
+
+### 2.1 Spring Boot con WebFlux (programación reactiva)
+
+**Estado:** implementado (`NFR-BE-001`); probado en `BackendStartupTests`.
+
+**Qué es.** Spring Boot es el framework que arma la aplicación Java: servidor, configuración e inyección de dependencias. WebFlux es su variante **reactiva**: en lugar de dedicar un hilo a cada solicitud mientras espera la base o la red, usa pocos hilos que nunca se bloquean. Mientras una consulta espera respuesta, el hilo atiende otra cosa. Los resultados se representan con `Mono` (cero o un valor futuro) y `Flux` (varios valores futuros), de la biblioteca Reactor.
+
+**Para qué se usa.** Para atender muchas solicitudes concurrentes con pocos recursos, porque casi todo el tiempo de una solicitud se va esperando entrada y salida.
+
+**Cómo funciona aquí.**
+- `application.yml` fija `web-application-type: reactive`.
+- `BackendStartupTests` comprueba que el contexto es reactivo, que el servidor responde (404 en una ruta inexistente), que el stack servlet (Tomcat, `DispatcherServlet`) **no** está en el classpath y que corre en Java 25.
+- La consecuencia más importante: **nada en el camino de una solicitud puede bloquear**. Por eso la base usa R2DBC y no JDBC ([3.2](#32-r2dbc)), y por eso existe BlockHound ([2.2](#22-blockhound)).
+
+**Por qué (y la objeción honesta).** El stack venía acordado en PROJECT_RULES. Con 10 a 30 usuarios, el rendimiento no exige WebFlux, y un senior debe reconocerlo. Lo que sí exige es disciplina: el modelo reactivo es más difícil de depurar y castiga cualquier llamada bloqueante. Lo compensamos con BlockHound y con `Mono` y `Flux` permitidos en puertos y casos de uso, pero no en `model`, para que el negocio siga siendo Java puro.
+
+> **Dilo así:** "El backend es reactivo de punta a punta: WebFlux en HTTP, R2DBC en la base y Reactor entre capas. La regla es que ningún hilo de evento se bloquea, y no lo dejamos a la disciplina: BlockHound hace fallar cualquier prueba que bloquee. El modelo de dominio se mantiene sin Reactor para que el negocio sea Java puro y fácil de probar."
+
+**Conceptos clave:** *event loop*, I/O no bloqueante, `Mono` y `Flux`, *backpressure*, `Schedulers.parallel()` frente a `Schedulers.boundedElastic()`, servlet frente a reactivo.
+
+### 2.2 BlockHound
+
+**Estado:** implementado (`NFR-BE-001`); probado en `BlockingCallDetectionTests`.
+
+**Qué es.** Una herramienta que instrumenta la JVM durante las pruebas y lanza un error si un hilo no bloqueante ejecuta una llamada bloqueante (`Thread.sleep`, leer un archivo, JDBC, etc.).
+
+**Para qué se usa.** Un bloqueo en WebFlux no da error: simplemente congela uno de los pocos hilos y la aplicación se vuelve lenta bajo carga, sin pista clara. BlockHound convierte ese problema silencioso en una prueba roja.
+
+**Cómo funciona aquí.**
+- Se instala automáticamente en **todas** las pruebas con `blockhound-junit-platform`, así que cualquier prueba futura también lo vigila.
+- `build.gradle.kts` agrega `-XX:+AllowRedefinitionToAddDeleteMethods`, que BlockHound necesita desde Java 13.
+- `BlockingCallDetectionTests` prueba la propia herramienta, como se hace con las reglas de convenciones: un bloqueo en un hilo reactivo **debe** fallar, un flujo sin bloqueos **debe** pasar, y un bloqueo movido a `boundedElastic` (el pool pensado para eso) **debe** permitirse.
+
+**Riesgo conocido.** La versión 1.0.19 funciona en Java 25 con avisos de opciones obsoletas y podría romperse en un JDK futuro.
+
+> **Dilo así:** "En un backend reactivo, un bloqueo no falla: degrada el rendimiento en silencio. Por eso BlockHound corre en todas las pruebas y convierte cualquier llamada bloqueante en un fallo, y tenemos pruebas que demuestran que lo detecta."
+
+**Conceptos clave:** instrumentación de bytecode, hilo no bloqueante, `boundedElastic`, *fail fast*.
+
+### 2.3 Gradle y el wrapper
+
+**Estado:** implementado.
+
+**Qué es.** Gradle es la herramienta que compila, descarga dependencias, corre las pruebas y empaqueta el backend. El **wrapper** (`gradlew`, `gradlew.bat` y `gradle/wrapper/`) es un script versionado en el repo que descarga la versión exacta de Gradle (9.9.3) y verifica su suma SHA-256.
+
+**Para qué se usa.** Para que cualquier persona compile y pruebe todo con un solo comando, `./gradlew build`, sin instalar Gradle y con la misma versión que el resto del equipo.
+
+**Cómo funciona aquí.**
+- Script en Kotlin DSL (`build.gradle.kts`), elegido por el tipado y el autocompletado en el IDE.
+- La *toolchain* fija Java 25.
+- `build` no solo compila: corre Checkstyle (`maxWarnings = 0`), todas las pruebas, BlockHound y ArchUnit. Si algo falla, el build falla.
+- Checkstyle trae su propio binding de SLF4J que choca con Logback de Spring Boot; por eso se excluye `slf4j-simple` en la dependencia de pruebas.
+
+> **Dilo así:** "Un solo comando, `./gradlew build`, compila y ejecuta todas las verificaciones: estilo, arquitectura, bloqueos y pruebas. El wrapper con suma verificada garantiza que todos usamos exactamente la misma versión de Gradle, en local y en CI."
+
+**Conceptos clave:** build reproducible, wrapper, *toolchain*, *quality gate*, conflicto de dependencias transitivas.
+
+---
+
+## 3. Datos
+
+### 3.1 PostgreSQL
+
+**Estado:** decidido en [ADR-001, sección 4](adr/ADR-001-arquitectura-base.md#4-datos-postgresql-con-r2dbc); aún sin código.
+
+**Qué es.** Una base de datos relacional de código abierto.
+
+**Por qué esta y no otra.**
+- **Frente a una base documental (MongoDB, DynamoDB):** FIFO de inventario, saldos, informes consolidados y transacciones que tocan varias entidades son problemas relacionales. Con una base documental perderíamos consultas ad hoc y transacciones amplias.
+- **Frente a MySQL o MariaDB:** son válidas, pero PostgreSQL tiene mejor soporte de `NUMERIC`, `timestamptz`, esquemas y restricciones `CHECK`, y un controlador R2DBC más maduro.
+
+**Cómo se usará.** Una sola base para todo el sistema, con un **esquema por módulo** (`sales`, `inventory`...). Así se ve qué tablas son de quién y una separación futura es posible.
+
+> **Dilo así:** "Nuestro dominio es relacional: saldos, FIFO, informes consolidados y transacciones entre varias entidades. PostgreSQL nos da eso más tipos exactos para dinero y fechas con zona, y usamos un esquema por módulo para que la propiedad de los datos sea explícita."
+
+**Conceptos clave:** ACID, esquema por módulo, restricciones como última línea de defensa.
+
+### 3.2 R2DBC
+
+**Estado:** decidido en ADR-001; aún sin código.
+
+**Qué es.** La especificación de acceso **reactivo** a bases relacionales; es el equivalente no bloqueante de JDBC. Usaremos Spring Data R2DBC con el controlador `r2dbc-postgresql`.
+
+**Por qué no JDBC o JPA.** JDBC bloquea el hilo mientras espera la base. En WebFlux eso obligaría a envolver cada consulta en `boundedElastic`, perdiendo la ventaja del modelo reactivo, y BlockHound lo marcaría.
+
+**El costo.** R2DBC no tiene relaciones automáticas como JPA (no hay `@OneToMany` con carga perezosa): las consultas con varias tablas se escriben a mano. Eso, en un sistema con informes y FIFO, también es una ventaja, porque las consultas quedan explícitas.
+
+> **Dilo así:** "Usamos R2DBC porque el backend es reactivo de punta a punta y JDBC bloquearía. Perdemos el mapeo automático de relaciones de JPA, pero ganamos consultas explícitas y un stack sin bloqueos."
+
+**Conceptos clave:** controlador reactivo, ORM frente a mapeo explícito, problema N+1.
+
+### 3.3 Flyway
+
+**Estado:** decidido en ADR-001; aún sin código.
+
+**Qué es.** Una herramienta de **migraciones versionadas**: cada cambio del esquema es un archivo SQL numerado (`V1__create_sales.sql`, `V2__...`) que se aplica una sola vez y en orden. Flyway registra en una tabla qué migraciones ya aplicó.
+
+**Para qué se usa.** Para que el esquema de la base viaje con el código. Al arrancar la aplicación, Flyway aplica las migraciones pendientes, así cualquier base (local, pruebas, producción) queda con el esquema que el código espera.
+
+**Detalle importante.** Flyway usa JDBC. El controlador JDBC se incluye **solo** para ejecutar las migraciones al arrancar, no para el acceso a datos de la aplicación, que sigue siendo R2DBC.
+
+**Por qué no Liquibase.** Son equivalentes; Flyway es más simple con SQL plano.
+
+> **Dilo así:** "El esquema es código: migraciones SQL versionadas con Flyway que se aplican al arrancar. Nadie cambia la base a mano, y todos los entornos convergen al mismo esquema."
+
+**Conceptos clave:** migración versionada, *schema drift*, migraciones inmutables (no se edita una ya aplicada; se agrega otra).
+
+### 3.4 Dinero con `BigDecimal` y `NUMERIC`
+
+**Estado:** decidido en ADR-001 (`NFR-DATA-001`); aún sin código.
+
+**Qué es.** El dinero nunca se guarda como `double` o `float`. En Java se usa `BigDecimal`, en PostgreSQL `NUMERIC` con escala fija y en JSON una cadena decimal (`"12500.00"`).
+
+**Por qué.** `double` es binario y no representa exactamente muchos decimales: `0.1 + 0.2` da `0.30000000000000004`. En un sistema de caja, esos centavos de error se acumulan y los saldos dejan de cuadrar. En JSON va como cadena porque JavaScript también usa punto flotante para los números.
+
+> **Dilo así:** "El dinero viaja como decimal exacto en todas las capas: `BigDecimal` en Java, `NUMERIC` en la base y cadena en JSON, porque el frontend en JavaScript también perdería precisión con números. La política de redondeo queda documentada en el contrato OpenAPI."
+
+**Conceptos clave:** punto flotante IEEE 754, escala y precisión, objeto de valor `Money`, política de redondeo.
+
+### 3.5 Transacciones y concurrencia
+
+**Estado:** decidido en ADR-001 (`NFR-DATA-002`, `NFR-OPS-003`); aún sin código.
+
+**Qué es.** Una transacción agrupa varios cambios para que se confirmen todos o ninguno. La concurrencia trata qué pasa cuando dos usuarios cambian lo mismo a la vez.
+
+**Cómo funciona aquí.**
+- El caso de uso define la transacción (`@Transactional` reactivo o `TransactionalOperator`). Una venta, su movimiento de inventario, su caja y su auditoría se confirman juntos.
+- **Bloqueo optimista** (columna `version`): si otro usuario cambió el registro mientras tanto, el guardado se rechaza en lugar de sobrescribir en silencio.
+- **Bloqueo de fila** (`SELECT ... FOR UPDATE`) donde se descuenta inventario o caja, para que dos ventas simultáneas no vendan el mismo hielo dos veces.
+- **Restricciones `CHECK`** en la base para impedir saldos negativos, como última línea de defensa.
+- **Auditoría** en tablas de solo inserción, escrita en la misma transacción que la acción (`NFR-SEC-004`).
+
+> **Dilo así:** "La consistencia la garantiza la base, no la aplicación: una transacción por operación de negocio, bloqueo optimista para ediciones, bloqueo de fila donde se descuenta stock o caja, y restricciones `CHECK` como red de seguridad. La auditoría se escribe en la misma transacción, así nunca hay una acción sin su registro."
+
+**Conceptos clave:** ACID, bloqueo optimista frente a pesimista, condición de carrera, *lost update*, defensa en profundidad.
+
+### 3.6 Idempotencia
+
+**Estado:** decidido en ADR-001 (`NFR-DATA-003`); aún sin código.
+
+**Qué es.** Una operación es idempotente si repetirla da el mismo resultado que hacerla una vez. El frontend envía un encabezado `Idempotency-Key` único con cada intento de guardado; si la misma solicitud llega dos veces, el backend la aplica una sola vez y devuelve el resultado original.
+
+**Para qué se usa.** El usuario pulsa "Guardar" con mala señal, la respuesta no llega y vuelve a pulsar. Sin idempotencia, se registrarían dos ventas y dos movimientos de caja.
+
+**Cómo funciona aquí.** El caso de uso del frontend genera la clave; el backend la guarda en una tabla con restricción única por organización y clave, dentro de la misma transacción de la operación.
+
+> **Dilo así:** "Toda operación que crea efectos acepta `Idempotency-Key`. Un reintento por red lenta no duplica la venta: la base rechaza la segunda clave por restricción única y devolvemos el resultado original."
+
+**Conceptos clave:** idempotencia, *at-least-once delivery*, restricción única como mecanismo de deduplicación.
+
+---
+
+## 4. Frontend
+
+### 4.1 Angular 22 y carga diferida
+
+**Estado:** proyecto creado (`NFR-FE-001`); los módulos de dominio llegan con los requisitos funcionales.
+
+**Qué es.** Angular es el framework de Google para aplicaciones web en TypeScript. El proyecto usa TypeScript estricto, enrutamiento, SCSS con Bootstrap 5.3 y sin render en servidor (SSR), porque el MVP funciona con conexión y no lo necesita.
+
+**Cómo funciona aquí.** Cada módulo de dominio es una funcionalidad con **carga diferida** (`loadChildren`/`loadComponent`) en `src/app/features/<module>/`: el navegador descarga el código de ventas solo cuando el usuario entra a ventas. Un módulo no importa archivos de otro.
+
+**Por qué Bootstrap 5.3 y no 6.** Da la rejilla adaptable para celular, tablet y escritorio, y la versión 6 está en alfa.
+
+> **Dilo así:** "El frontend replica los módulos del backend como funcionalidades con carga diferida: la primera carga es liviana y cada dominio está aislado, con la misma regla de no importar otro módulo."
+
+**Conceptos clave:** *lazy loading*, *bundle* inicial, TypeScript estricto, SSR y por qué no aplica aquí.
+
+### 4.2 Clean Architecture en el frontend
+
+**Estado:** decidido en ADR-001, sección 2; la estructura de carpetas y nombres ya se verifica con ESLint.
+
+**Qué es.** La misma idea del backend, adaptada a Angular: la lógica no vive en los componentes.
+
+**Cómo funciona aquí.** Siguiendo una lista de ventas:
+
+1. `pages/sale-list.page.ts`: componente de ruta con la plantilla; solo muestra el estado de su presentador.
+2. `presenters/sale-list.presenter.ts`: estado de la pantalla con `signal` y sus acciones, **sin plantilla**.
+3. `use-cases/register-sale.use-case.ts`: una acción del usuario; genera la clave de idempotencia.
+4. `interfaces/sales.service.interface.ts`: el contrato `SalesService` como **clase abstracta**. Es el equivalente del puerto de salida.
+5. `services/sales-http.service.ts`: la implementación real con `HttpClient`.
+6. `config/sales.config.ts`: `provideSalesFeature()` es el **único** lugar que dice "`SalesService` se implementa con `SalesHttpService`".
+7. `components/sale-card.component.ts` recibe un solo objeto inmutable `SaleCardArgs` y emite eventos; no llama casos de uso ni servicios.
+
+**Por qué clase abstracta y no `interface` de TypeScript.** Las interfaces de TypeScript desaparecen al compilar, así que Angular no puede usarlas como token de inyección. Una clase abstracta sí existe en tiempo de ejecución.
+
+**Por qué no el estilo por defecto (componentes que llaman servicios).** La lógica termina dentro de los componentes y solo se puede probar renderizando. Separar presentador y página permite probar la lógica de pantalla con Jest, sin DOM.
+
+> **Dilo así:** "En el frontend, la página solo pinta; el presentador tiene el estado con signals, los casos de uso tienen las acciones y dependen de contratos abstractos, y un único archivo de configuración enlaza el contrato con la implementación HTTP. Así probamos toda la lógica sin renderizar y con dobles de los contratos."
+
+**Conceptos clave:** patrón presentador (MVP), *smart* frente a *dumb components*, `InjectionToken`, inyección de dependencias de Angular, signals, inmutabilidad de entradas.
+
+### 4.3 Jest en lugar de Vitest
+
+**Estado:** implementado (`NFR-FE-001`).
+
+**Qué es.** Jest es el ejecutor de pruebas unitarias. Angular 22 trae Vitest por defecto y ya no ofrece Jest de forma oficial; lo integramos con `@angular-builders/jest` y `jest-preset-angular`.
+
+**Por qué.** Fue elección del negocio. El costo, dicho con honestidad: dependemos de paquetes de la comunidad que deben publicar versión compatible con cada Angular nuevo, y `@angular-builders/jest` arrastra `@angular-devkit/build-angular` (webpack), que trae avisos de `npm audit` en dependencias de desarrollo. No afectan lo que llega al navegador.
+
+> **Dilo así:** "Usamos Jest por decisión del equipo, sabiendo que Angular 22 empuja Vitest. El riesgo es depender de builders de la comunidad en cada actualización, y está registrado en el plan de `NFR-FE-001`."
+
+**Conceptos clave:** ejecutor de pruebas, jsdom, riesgo de dependencia de terceros, deuda técnica consciente.
+
+### 4.4 Versiones exactas y Node fijado
+
+**Estado:** implementado.
+
+**Qué es.** Todas las dependencias tienen versión exacta, sin `^` ni `~` (`.npmrc` con `save-exact=true`). Node 26 queda fijado en `.nvmrc` y en `engines`, y `engine-strict=true` hace que npm rechace instalar con un Node menor. `npm ci` instala exactamente lo del `package-lock.json`.
+
+**Por qué.** Un `^` permite que una actualización menor de una dependencia entre sin que nadie la pida, y el build que pasaba ayer falla hoy. Una prueba (`project-setup.spec.ts`) verifica que ninguna dependencia use rangos.
+
+> **Dilo así:** "Los builds son reproducibles: versiones exactas, lockfile con `npm ci` y Node fijado con `engine-strict`. Las actualizaciones son decisiones explícitas, no accidentes."
+
+**Conceptos clave:** versionado semántico, lockfile, `npm ci` frente a `npm install`, build reproducible.
+
+### 4.5 Español y región `es-CO`
+
+**Estado:** implementado.
+
+**Qué es.** `index.html` declara `lang="es"` y `app.config.ts` registra los datos de `es-CO` y los fija como `LOCALE_ID`, para que números, monedas y fechas salgan con formato colombiano.
+
+**La regla de idiomas.** El código y sus contratos van en inglés; lo que ve el usuario, en español ([PROJECT_RULES](PROJECT_RULES.md#idioma-y-nomenclatura)). Por eso los enums viajan en inglés (`PARTIALLY_DELIVERED`) y la interfaz muestra la etiqueta en español.
+
+> **Dilo así:** "Separamos el idioma técnico del idioma del usuario: identificadores, API y enums en inglés; textos visibles en español con locale `es-CO`. Así el contrato es estable y la traducción vive solo en la presentación."
+
+**Conceptos clave:** i18n, locale, separación entre valor técnico y etiqueta visible.
+
+---
+
+## 5. Calidad y pruebas
+
+### 5.1 Convenciones como código en el backend: Checkstyle y ArchUnit
+
+**Estado:** implementado (`NFR-MNT-001`, parte backend); 32 pruebas.
+
+**El problema que resuelve.** Acordamos reglas: código en inglés, Clean Architecture y sufijos por capa. Si esas reglas solo viven en un documento, con el tiempo alguien las rompe sin darse cuenta. Por eso son **reglas automáticas**: cada `./gradlew build` falla si alguien las viola. Esto se conoce como *architecture as code* o *fitness functions*.
+
+**Las dos herramientas.**
+- **Checkstyle** ([configuración](../backend/config/checkstyle/checkstyle.xml)) lee el código fuente como texto y revisa estilo e idioma: sin tildes ni `ñ` en los nombres, sin palabras comunes en español como `venta` o `cliente`, sangría de 4 espacios, sin `import *` y líneas de hasta 120 caracteres. Los textos entre comillas no se revisan, porque ahí van los mensajes en español para el usuario.
+- **ArchUnit** analiza las clases ya compiladas y revisa la arquitectura: en qué paquete está cada clase y cómo se llama. Por ejemplo, que todo lo de `port.in` termine en `Port`, o que una clase con `@RestController` esté en `controller` y termine en `Controller`. Checkstyle no puede hacer esto porque no entiende paquetes ni anotaciones.
+
+**¿Por qué hay tantos archivos en `test/`?** Porque **una regla también hay que probarla**. Si solo corres la regla sobre el código actual y no encuentra nada, no sabes si el código está bien o si la regla no funciona. Hoy casi no hay código, así que pasaría siempre. Por eso se usan **fixtures**, código de ejemplo creado solo para las pruebas:
+- `conventionsfixture/` es un mini módulo de ventas inventado, con clases **correctas** (`RegisterSalePort`, `RegisterSaleUseCase`, `SaleR2dbcAdapter`) y clases **incorrectas a propósito** (un `RegisterSaleService`, un paquete `service`).
+- `resources/nfr-mnt-001/checkstyle/` tiene archivos con un error cada uno (un identificador en español, una `ñ`, un comentario con tilde).
+
+Cada prueba hace esto: "le paso este ejemplo malo a la regla y espero que falle", y "le paso el bueno y espero que pase". Si alguien rompe la regla, por ejemplo al borrar una línea del XML de Checkstyle, la prueba se pone en rojo.
+
+**Las pruebas.**
+- `LanguageAndStyleRulesTests` (15 pruebas): ejecuta Checkstyle sobre cada archivo de ejemplo.
+- `LayerNamingRulesTests` (17 pruebas): ejecuta ArchUnit sobre el módulo inventado.
+- `LayerNamingRules`: define las reglas de ArchUnit; se reutilizan en las pruebas y contra el código real.
+
+**Límite honesto.** La lista de palabras en español es una heurística: no reemplaza la revisión de código. Las reglas de **dependencias** entre capas (quién puede importar a quién) son de `NFR-MNT-002`, no de este requisito.
+
+> **Dilo así:** "Las convenciones no dependen de la disciplina del equipo: están codificadas como pruebas. Checkstyle cubre estilo e idioma, y ArchUnit cubre capas y nombres de Clean Architecture. Además, las reglas tienen sus propias pruebas con fixtures positivos y negativos, así que sabemos que detectan violaciones y no solo que el código actual pasa. Todo corre en el build, entonces una violación nunca llega a producción."
+
+**Conceptos clave:** *fitness functions*, fixtures, pruebas positivas y negativas, *shift-left*, análisis estático del texto (Checkstyle) frente a análisis del bytecode (ArchUnit).
+
+### 5.2 Convenciones como código en el frontend: ESLint, cspell y Prettier
+
+**Estado:** implementado (`NFR-MNT-001`, parte frontend); 105 pruebas en total en el frontend.
+
+**Qué es.** El mismo principio que en el backend, con las herramientas del ecosistema JavaScript. `npm run lint` corre las tres, y `npm run verify` empieza por él.
+
+- **ESLint** ([configuración](../frontend/eslint.config.js)): nombres en `camelCase`, `PascalCase` o `UPPER_CASE` según el tipo, solo ASCII, selectores con prefijo `app`, y reglas recomendadas de TypeScript, plantillas y accesibilidad.
+- **Regla propia de capas** ([`eslint-rules/layer-naming.js`](../frontend/eslint-rules/layer-naming.js)): verifica carpetas permitidas y nombres de archivo y clase (`*.use-case.ts` con clase `*UseCase`, `<module>.config.ts` con `provide<Module>Feature()`). La regla no tiene la lista de carpetas: lee una **tabla** declarada en `eslint.config.js`. Así, cambiar la arquitectura es editar datos, no lógica.
+- **cspell** ([configuración](../frontend/cspell.json)): corrector ortográfico con diccionario en inglés para identificadores y comentarios, y en español para el texto visible de las plantillas. Ignora los textos entre comillas.
+- **Prettier**: formato uniforme, para que las revisiones de código hablen de lógica y no de espacios. `eslint-config-prettier` apaga las reglas de ESLint que chocarían con él.
+
+**Cómo se prueban.** Igual que en el backend: `naming-review.spec.ts` y `layer-naming.spec.ts` le pasan a las reglas código bueno y malo y esperan el resultado correcto, y además corren la revisión sobre el proyecto completo.
+
+> **Dilo así:** "En el frontend, ESLint, una regla propia de capas, cspell y Prettier aplican las mismas convenciones que el backend. La regla de capas es dirigida por datos: la arquitectura está declarada en una tabla, y la regla y la tabla tienen sus propias pruebas."
+
+**Conceptos clave:** regla personalizada de ESLint, configuración dirigida por datos, linter frente a formateador.
+
+### 5.3 Pruebas primero
+
+**Estado:** práctica en uso; cada plan en `docs/planes/` lo registra.
+
+**Qué es.** En cada requisito se escriben las pruebas **antes** de la implementación, y se comprueba que **fallan**. Solo entonces se implementa hasta que pasen. Por ejemplo, en `NFR-MNT-001` backend, 33 de 39 pruebas fallaron antes de crear la configuración de Checkstyle y las reglas de ArchUnit.
+
+**Por qué ver la prueba fallar.** Una prueba que nunca falló puede estar mal escrita y pasar siempre. En `NFR-FE-001` pasó exactamente eso: la prueba de compilación estricta pasaba sin compilar el archivo, por una diferencia de separadores de ruta en Windows. Se detectó y corrigió.
+
+> **Dilo así:** "Escribimos la prueba primero y la vemos fallar; si nunca la vimos en rojo, no sabemos si prueba algo. Cada requisito queda trazado de criterio de aceptación a prueba en su plan."
+
+**Conceptos clave:** TDD (rojo, verde, refactor), criterio de aceptación, falso positivo en pruebas, trazabilidad.
+
+### 5.4 Cobertura del 100 % solo en la lógica de negocio
+
+**Estado:** acordado (`NFR-TST-001`, `NFR-TST-002`); el umbral automático aún no está configurado.
+
+**Qué es.** La cobertura mide qué porcentaje de líneas y ramas ejecutan las pruebas. El proyecto exige 100 % en la **lógica de negocio**: `model` y `usecase` en el backend; `model`, `mappers`, `use-cases` y `presenters` en el frontend.
+
+**Por qué no 100 % en todo.** Los adaptadores y controladores se cubren con pruebas de integración ([5.5](#55-testcontainers-en-lugar-de-h2)), que miden otra cosa. Exigir 100 % unitario en código de infraestructura produce pruebas frágiles que solo repiten la implementación. Y Clean Architecture es lo que hace realista el 100 % donde importa: el negocio no depende de nada difícil de simular.
+
+> **Dilo así:** "Exigimos 100 % de líneas y ramas donde están las reglas del negocio, que gracias a la arquitectura se prueban sin infraestructura. Los bordes se prueban con integración real. La cobertura no es la meta; es la alarma de que una regla del negocio quedó sin probar."
+
+**Conceptos clave:** cobertura de líneas frente a ramas, pirámide de pruebas, prueba unitaria frente a integración, JaCoCo.
+
+### 5.5 Testcontainers en lugar de H2
+
+**Estado:** decidido en ADR-001; aún sin código.
+
+**Qué es.** Testcontainers levanta un PostgreSQL real en un contenedor Docker durante las pruebas de integración y lo destruye al terminar.
+
+**Por qué no H2 u otra base en memoria.** H2 difiere de PostgreSQL en tipos, bloqueos y restricciones. Una prueba de concurrencia o de `SELECT ... FOR UPDATE` que pasa en H2 no garantiza nada en producción.
+
+> **Dilo así:** "Las pruebas de integración corren contra PostgreSQL real con Testcontainers, no contra H2, porque lo que más nos importa probar (bloqueos, restricciones, tipos exactos) es justo lo que una base en memoria simula mal."
+
+**Conceptos clave:** paridad de entornos, prueba de integración, contenedor efímero.
+
+---
+
+## 6. Entorno local
+
+### 6.1 PostgreSQL con Docker Compose
+
+**Estado:** decidido en [ADR-001, sección 5](adr/ADR-001-arquitectura-base.md#5-base-de-datos-en-desarrollo-local); `compose.yaml` aún no existe.
+
+**Qué es.** Docker Compose levanta servicios definidos en un archivo (`compose.yaml` en la raíz) con un solo comando: `docker compose up -d`. Aquí levanta un PostgreSQL de la misma versión mayor que producción, con un volumen para que los datos sobrevivan al reiniciar el contenedor.
+
+**Por qué.** En local también se usa un PostgreSQL real, por la misma razón que en las pruebas: lo que funciona en local debe funcionar en producción. Y no agrega herramientas al equipo, porque Docker ya es necesario para Testcontainers.
+
+> **Dilo así:** "El entorno local es una réplica mínima de producción: PostgreSQL real con Docker Compose y migraciones de Flyway al arrancar. Nada de bases en memoria que se comportan distinto."
+
+**Conceptos clave:** paridad dev/prod (factor X de *Twelve-Factor App*), volumen persistente, infraestructura declarativa.
+
+### 6.2 Perfil `local` y variables de entorno
+
+**Estado:** decidido en ADR-001; aún sin código.
+
+**Qué es.** Un perfil de Spring es un conjunto de configuración que se activa por nombre. El perfil `local` (`application-local.yml`) lee la conexión de variables de entorno (`DB_URL`, `DB_USER`, `DB_PASSWORD`), con valores por defecto que coinciden con `compose.yaml`. Se arranca con `./gradlew bootRun --args='--spring.profiles.active=local'`.
+
+**Por qué.** Ninguna contraseña real se guarda en el repositorio, y quien prefiera un PostgreSQL instalado en Windows solo cambia las variables.
+
+> **Dilo así:** "La configuración vive en el entorno, no en el código: perfiles de Spring con variables de entorno y valores por defecto solo para desarrollo. Ningún secreto real entra al repositorio."
+
+**Conceptos clave:** perfil de Spring, configuración externa (factor III de *Twelve-Factor App*), gestión de secretos.
+
+### 6.3 Correo por entorno: log y Mailpit
+
+**Estado:** decidido en [ADR-001, sección 6](adr/ADR-001-arquitectura-base.md#6-correo-por-entorno); aún sin código.
+
+**Qué es.** El backend envía correos (crear y recuperar contraseña) a través de un puerto de salida del módulo `access`. En producción, un adaptador real envía el correo. En local y en pruebas, un adaptador que **no envía nada** escribe en el log el destinatario, el asunto y el enlace. Opcionalmente, `compose.yaml` incluirá **Mailpit**, un buzón falso con interfaz web para ver los correos completos sin que salgan del equipo.
+
+**Por qué es un buen ejemplo de Clean Architecture.** El caso de uso solo conoce `MailSenderPort`. Cambiar de "escribir en el log" a "enviar por SMTP" es cambiar el adaptador (`LogMailSenderAdapter` frente a `SmtpMailSenderAdapter`), sin tocar el negocio.
+
+**Por qué no hay atajo para fijar contraseñas en local.** El administrador inicial crea su contraseña con el enlace en todos los entornos. Si en local hubiera una vía distinta, lo que se prueba en local no sería lo que corre en producción.
+
+> **Dilo así:** "El correo es un puerto con un adaptador por entorno: log en local y pruebas, proveedor real en producción. El flujo de negocio es idéntico en todos lados, así que lo que probamos en local es lo que corre en producción."
+
+**Conceptos clave:** adaptador por entorno, *test double* de infraestructura, paridad de flujos.
+
+### 6.4 Problema de `TEMP` en Windows
+
+**Estado:** documentado en el [README](../README.md#problema-conocido-en-windows).
+
+**Qué pasa.** Si la carpeta temporal tiene espacios o un nombre corto con `~`, Gradle falla con `Unable to establish loopback connection`, porque el JDK no logra crear su socket local ahí. Se resuelve apuntando `TEMP` y `TMP` a una carpeta sin espacios, como `C:\Temp`.
+
+> **Dilo así:** "Es un problema del JDK en Windows con rutas temporales con espacios, no del proyecto; está documentado con su solución en el README."
+
+**Conceptos clave:** diagnóstico de entorno frente a error de código, documentar problemas conocidos.
+
+---
+
+## 7. Cómo mantener esta guía
+
+- Cada parte importante nueva (una tecnología, una capa, un patrón o una decisión de ADR) agrega o actualiza su tema aquí en el mismo cambio, como indica [PROJECT_RULES](PROJECT_RULES.md#guía-senior).
+- Cuando algo pase de "decidido" a "implementado", se actualiza su **estado** y se agregan las clases, archivos o pruebas reales.
+- Los términos nuevos se definen primero en el [glosario técnico](GLOSARIO-TECNICO.md); aquí se explican con contexto y se enlazan.
+- Cada tema usa solo las partes que apliquen: qué es, para qué se usa, cómo funciona aquí, por qué (o por qué no la alternativa), **Dilo así** y **Conceptos clave**.

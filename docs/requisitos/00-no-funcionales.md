@@ -8,11 +8,11 @@ Orden: 1 · Depende de: —
 
 **Criterio de aceptación:** Código, contratos API, estados, campos, enums y comentarios en inglés; documentación de producto en español.
 
-**Backend** · [x] pendiente
+**Backend** · [x] hecho
 - Identificadores y comentarios en inglés.
 - Pruebas: Revisión automática de estilo y nombres.
 
-**Frontend** · [x] pendiente
+**Frontend** · [x] hecho
 - Identificadores y comentarios en inglés; textos visibles en español.
 - Pruebas: Revisión automática de estilo y nombres.
 
@@ -22,7 +22,7 @@ Orden: 2 · Depende de: NFR-MNT-001
 
 **Criterio de aceptación:** Proyecto en `backend/` con Java 25, Spring Boot 4.2.x, WebFlux y Gradle 9.1 o superior con su wrapper. Compila y prueba con un solo comando en un equipo limpio.
 
-**Backend** · [ ] pendiente
+**Backend** · [x] hecho
 - Proyecto Gradle con toolchain de Java 25, wrapper versionado y WebFlux reactivo, sin llamadas bloqueantes en los flujos reactivos.
 - Pruebas: Arranque de la aplicación y verificación de que no hay llamadas bloqueantes.
 

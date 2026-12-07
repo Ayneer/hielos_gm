@@ -12,7 +12,8 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "verify": "ng build --configuration production && ng test"
+    "lint": "eslint . && cspell lint --no-progress && prettier --check \"src/**/*.{ts,html,scss}\" \"!src/index.html\" eslint-rules eslint.config.js cspell.json",
+    "verify": "npm run lint && ng build --configuration production && ng test"
   },
   "dependencies": {
     "@angular/common": "22.3.2",
@@ -32,12 +33,18 @@
     "@angular/build": "22.3.0",
     "@angular/cli": "22.3.0",
     "@angular/compiler-cli": "22.3.2",
+    "@cspell/dict-es-es": "3.0.9",
     "@types/jest": "30.0.0",
+    "angular-eslint": "22.8.0",
+    "cspell": "10.7.0",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.1.9",
     "jest": "30.5.2",
     "jest-environment-jsdom": "30.5.2",
     "jest-preset-angular": "17.0.3",
     "jsdom": "31.0.1",
     "prettier": "3.10.2",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0"
   }
 }

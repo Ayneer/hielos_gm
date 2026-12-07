@@ -1,0 +1,42 @@
+# Registro de decisiones de arquitectura (ADR)
+
+Cada decisión de arquitectura se registra aquí antes de implementarse, como indica el [flujo SDD](../PROJECT_RULES.md#flujo-sdd).
+
+Los términos técnicos se definen en el [glosario técnico](../GLOSARIO-TECNICO.md).
+
+## Índice
+
+| ADR | Título | Estado | Fecha |
+|---|---|---|---|
+| [ADR-001](ADR-001-arquitectura-base.md) | Arquitectura base: monolito modular, Clean Architecture y PostgreSQL | aceptado | 2026-12-07 |
+
+ADR pendientes:
+
+- Autenticación y sesión (antes de `FR-ACC-001`).
+- Despliegue en AWS: alojamiento, copias, monitoreo, proveedor de correo y tarea programada de cotizaciones (antes de `NFR-OPS-002`).
+
+## Estados
+
+- **propuesto:** en revisión; no se implementa todavía.
+- **aceptado:** aprobado; se puede implementar.
+- **reemplazado:** sustituido por otro ADR, que se enlaza.
+
+Un ADR aceptado no se edita para revertir su decisión: se escribe uno nuevo que lo reemplace. Sí se puede ampliar con una decisión complementaria aprobada, anotada con su fecha en la línea **Cambios** del encabezado.
+
+## Plantilla
+
+Archivo `ADR-NNN-titulo-corto.md`:
+
+```markdown
+# ADR-NNN · Título
+
+**Estado:** propuesto  
+**Fecha:** AAAA-MM-DD  
+**Requisitos relacionados:** enlaces a las fichas
+
+## Contexto
+## Decisión
+## Alternativas consideradas
+## Consecuencias
+## Seguimiento
+```
