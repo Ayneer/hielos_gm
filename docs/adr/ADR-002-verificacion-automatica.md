@@ -90,5 +90,5 @@ Este ADR solo verifica; no construye imágenes ni despliega. El despliegue en AW
 ## Seguimiento
 
 - Planes de implementación: [NFR-TST-003, backend](../planes/NFR-TST-003-backend.md) y [NFR-TST-003, frontend](../planes/NFR-TST-003-frontend.md).
-- Pendiente del responsable del proyecto: activar el ruleset sobre `main` y demostrar con un pull request de prueba que un cambio con una prueba fallida queda rechazado.
+- 2026-12-07: el ruleset sobre `main` está activo, y en el PR #1 una prueba fallida dejó el check `backend` en rojo y bloqueó la integración ([demostración](../planes/NFR-TST-003-backend.md#demostración-en-github)).
 - El ADR de despliegue en AWS decide si reutiliza estos jobs.

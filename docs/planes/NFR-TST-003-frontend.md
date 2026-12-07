@@ -3,7 +3,7 @@
 **Requisito:** [NFR-TST-003](../requisitos/00-no-funcionales.md#nfr-tst-003--integración-solo-con-pruebas-aprobadas)  
 **Parte:** frontend  
 **Fecha:** 2026-12-07  
-**Estado:** implementado; todas las pruebas pasan en local. La parte frontend sigue `[ ] pendiente` hasta demostrar en GitHub que un cambio con una prueba fallida queda rechazado.
+**Estado:** terminado; todas las pruebas pasan, y en GitHub un pull request con una prueba fallida quedó rechazado ([Demostración en GitHub](#demostración-en-github)).
 
 ## Criterio de aceptación
 
@@ -43,7 +43,7 @@ La parte backend tiene su propio plan: [NFR-TST-003, backend](NFR-TST-003-backen
 5. [x] Ejecutar `npm run verify` completo y `npm audit`.
 6. [x] Actualizar el README del frontend y, junto con la parte backend, el README de la raíz, el glosario, la guía senior y la ficha.
 7. [x] Completar este plan con los resultados reales y el commit sugerido.
-8. [ ] Pendiente del responsable: activar el ruleset en GitHub y demostrar que un pull request con una prueba rota queda rechazado.
+8. [x] Activar el ruleset en GitHub y demostrar que un pull request con una prueba rota queda rechazado.
 9. [x] Agregar la prueba que falla si git ignora algún archivo fuente del frontend (rama `fix/gradlew-exec`).
 
 ## Pasos ejecutados
@@ -76,7 +76,7 @@ La parte backend tiene su propio plan: [NFR-TST-003, backend](NFR-TST-003-backen
 | Un fallo no se puede ocultar | Casos with a step that continues on error, with a job that continues on error, with a command that hides its failure (`\|\| true`), with a command that hides its failure with exit 0 |
 | El check obligatorio se llama `frontend` | Casos without a frontend job, with another name for the frontend check |
 | El reporte de un fallo queda disponible | `NFR-TST-003 keeps the Playwright report of a failed run` |
-| Un cambio con una prueba fallida queda rechazado | **Pendiente**: activar el ruleset y abrir en GitHub un pull request con una prueba rota |
+| Un cambio con una prueba fallida queda rechazado | PR #1 en GitHub: un check obligatorio en rojo por una prueba fallida bloqueó la integración ([Demostración en GitHub](#demostración-en-github)). El check `frontend` es obligatorio en el mismo ruleset y ejecuta `npm run verify`, que termina con error si falla una prueba de Jest o de Playwright |
 
 ## Resultados
 
@@ -94,11 +94,23 @@ En el equipo del desarrollador (Windows, Node 26.14.0, npm 11.21.3), desde `fron
 
 ## Riesgos y pendientes
 
-- **Pendiente del responsable:** hacer push, activar el ruleset sobre `main` (pasos en el [README de la raíz](../../README.md#activar-el-bloqueo-en-github)), abrir un pull request con una prueba rota y comprobar que el check `frontend` queda en rojo y la integración bloqueada. Después se marca `[x] hecho`.
-- En un repositorio privado con GitHub Free, el ruleset no se aplica ([ADR-002](../adr/ADR-002-verificacion-automatica.md#consecuencias)).
+- La prueba rota de la demostración era del backend. El rechazo de una prueba del frontend se apoya en el mismo mecanismo (check obligatorio `frontend` y código de salida de `npm run verify`), pero no se vio en GitHub con una prueba del frontend rota.
+- El ruleset se aplica hoy. Si el repositorio pasa a privado con GitHub Free, GitHub deja de aplicarlo ([ADR-002](../adr/ADR-002-verificacion-automatica.md#consecuencias)).
 - El job `frontend` ya pasó en GitHub, con `npx playwright install --with-deps chromium`, en el PR #1.
 - `actionlint` no se ejecutó.
 - Siguen los pendientes de `NFR-TST-002`: las pruebas de principio a fin de los flujos críticos.
+
+## Demostración en GitHub
+
+El 2026-12-07, con el ruleset de `main` activo (pull request obligatorio y checks obligatorios `backend` y `frontend`):
+
+1. **PR #2** (`fix/gradlew-exec`), con las dos correcciones de abajo: `backend` y `frontend` en verde; se integró en `main` (`2ebff15`).
+2. **PR #1** ("test: intentionally break a test to verify CI", rama `test/broken_pr_ckeck`), rebasado sobre ese `main`. Cambia `BackendStartupTests` para esperar Java 24:
+   - El job `backend` falló en el paso "Run ./gradlew build" a los 1 min 20 s por esa prueba: `BackendStartupTests > NFR-BE-001: the project runs on the Java 25 toolchain FAILED` (`AssertionFailedError`: se esperaba 24 y fue 25, `BackendStartupTests.java:51`).
+   - El job `frontend` pasó.
+   - El botón **Merge pull request** quedó deshabilitado: GitHub no deja integrar el cambio.
+
+Antes hubo dos intentos que no valían como demostración, porque el check `backend` falló por otra causa y habría fallado igual en un pull request sano: primero `Permission denied` al ejecutar `./gradlew`, y después 31 errores de compilación por fuentes de `port/out` que git ignoraba. Las dos causas se corrigieron y ahora las protege una prueba (ver las secciones de corrección del [plan del backend](NFR-TST-003-backend.md#corrección-gradlew-sin-permiso-de-ejecución)).
 
 ## Corrección: fuentes ignoradas por git
 
@@ -110,8 +122,8 @@ En el backend, una regla `out/` sin anclar en `backend/.gitignore` ignoraba los 
 
 ## Commit sugerido
 
-El commit `ci(NFR-TST-003): verify build, tests and coverage on every change` ya está en `main` (`384d88e`). Esta corrección va junto con la del backend, en la rama `fix/gradlew-exec`:
+Las correcciones ya están en `main`. Para registrar la demostración, junto con la parte backend, en la rama `docs/nfr-tst-003-evidence`:
 
 ```
-git commit -m "fix(NFR-TST-003): track ignored port/out sources and guard against it"
+git commit -m "docs(NFR-TST-003): record CI rejection evidence"
 ```

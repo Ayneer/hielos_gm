@@ -3,7 +3,7 @@
 **Requisito:** [NFR-TST-003](../requisitos/00-no-funcionales.md#nfr-tst-003--integración-solo-con-pruebas-aprobadas)  
 **Parte:** backend  
 **Fecha:** 2026-12-07  
-**Estado:** implementado; todas las pruebas pasan en local. En GitHub, el job `backend` falló primero por el permiso de `gradlew` y después por fuentes de `port/out` que git ignoraba (ver [Corrección: `gradlew` sin permiso de ejecución](#corrección-gradlew-sin-permiso-de-ejecución) y [Corrección: fuentes de `port/out` ignoradas por git](#corrección-fuentes-de-portout-ignoradas-por-git)). La parte backend sigue `[ ] pendiente` hasta demostrar en GitHub que un cambio con una prueba fallida queda rechazado por esa prueba.
+**Estado:** terminado; todas las pruebas pasan, y en GitHub un pull request con una prueba fallida quedó rechazado ([Demostración en GitHub](#demostración-en-github)).
 
 ## Criterio de aceptación
 
@@ -43,10 +43,10 @@ La parte frontend tiene su propio plan: [NFR-TST-003, frontend](NFR-TST-003-fron
 5. [x] Ejecutar `.\gradlew.bat build` completo y validar el YAML.
 6. [x] Actualizar el README de la raíz, el README del backend, el glosario técnico, la guía senior y la ficha.
 7. [x] Completar este plan con los resultados reales y el commit sugerido.
-8. [ ] Pendiente del responsable: activar el ruleset en GitHub y demostrar que un pull request con una prueba rota queda rechazado.
+8. [x] Activar el ruleset en GitHub y demostrar que un pull request con una prueba rota queda rechazado.
 9. [x] Corregir el permiso de ejecución de `gradlew` en git y agregar la prueba que lo protege (rama `fix/gradlew-exec`).
 10. [x] Anclar las reglas `out/` y `bin/` de `backend/.gitignore`, agregar los 11 archivos de `port/out` que faltaban y la prueba que lo protege (rama `fix/gradlew-exec`).
-11. [ ] Pendiente del responsable: integrar las correcciones, comprobar que `backend` queda en verde en `main` y repetir el pull request con la prueba rota.
+11. [x] Integrar las correcciones (PR #2), comprobar que `backend` queda en verde en `main` y repetir el pull request con la prueba rota.
 
 ## Pasos ejecutados
 
@@ -76,7 +76,7 @@ La parte frontend tiene su propio plan: [NFR-TST-003, frontend](NFR-TST-003-fron
 | `docs/PROJECT_RULES.md` | `.github/` en la estructura y verificación automática en el stack |
 | `docs/GLOSARIO-TECNICO.md` | Nuevos: artefacto, check obligatorio, flujo de trabajo, GitHub Actions, integración continua, job, pull request, ruleset, SnakeYAML, Temurin, YAML |
 | `docs/GUIA-SENIOR.md` | Nuevo tema 5.7 |
-| `docs/requisitos/00-no-funcionales.md` | Línea de avance en las dos partes de `NFR-TST-003`, que siguen `[ ] pendiente` |
+| `docs/requisitos/00-no-funcionales.md` | `[x] hecho` en las dos partes de `NFR-TST-003`, después de la demostración |
 | `docs/planes/NFR-TST-002-frontend.md` | El riesgo de instalar el navegador en la verificación automática apunta a este cambio |
 | `docs/planes/NFR-TST-003-backend.md` | Este plan |
 
@@ -90,7 +90,7 @@ La parte frontend tiene su propio plan: [NFR-TST-003, frontend](NFR-TST-003-fron
 | El check obligatorio se llama `backend` | Ejemplos `missing-backend-job.yml` y `renamed-backend-job.yml` |
 | El job puede ejecutar `./gradlew` en Linux | `NFR-TST-003: keeps the Gradle wrapper executable in git`; `NFR-TST-003: an executable wrapper in the git index passes`; entradas `100644 ...` y vacía rechazadas con la indicación de cómo corregirlo |
 | El job compila lo mismo que un equipo de desarrollo | `NFR-TST-003: keeps every source file tracked by git`; `NFR-TST-003: no ignored source files pass`; `NFR-TST-003: ignored source files are rejected and listed`; build de una copia limpia del índice |
-| Un cambio con una prueba fallida queda rechazado | **Pendiente**: el PR #1 quedó bloqueado, pero el check `backend` falló por `Permission denied` en `./gradlew`, no por la prueba rota. Hay que repetirlo después de integrar la corrección |
+| Un cambio con una prueba fallida queda rechazado | PR #1 en GitHub: el check obligatorio `backend` falló por `NFR-BE-001: the project runs on the Java 25 toolchain` y el ruleset de `main` bloqueó la integración ([Demostración en GitHub](#demostración-en-github)) |
 
 ## Resultados
 
@@ -103,11 +103,22 @@ En el equipo del desarrollador (Windows, Amazon Corretto 25.0.5.1, `TEMP` y `TMP
 
 ## Riesgos y pendientes
 
-- **Pendiente del responsable:** integrar `fix/gradlew-exec`, comprobar que el check `backend` queda en verde y repetir el pull request con una prueba rota: el log del check `backend` debe mostrar el fallo de esa prueba. Después se marca `[x] hecho`.
-- En un repositorio privado con GitHub Free, el ruleset no se aplica; hace falta repositorio público o GitHub Pro ([ADR-002](../adr/ADR-002-verificacion-automatica.md#consecuencias)).
-- El job `backend` todavía no ha terminado en verde en GitHub: la primera ejecución con el permiso corregido puede revelar otras diferencias de Linux (por ejemplo, `CoverageGateTests` ejecuta `./gradlew` en otro proceso; ya se probó en Linux en `NFR-TST-001`).
+- El ruleset se aplica hoy. Si el repositorio pasa a privado con GitHub Free, GitHub deja de aplicarlo ([ADR-002](../adr/ADR-002-verificacion-automatica.md#consecuencias)).
+- La configuración del ruleset vive en GitHub y no la protege ninguna prueba: si alguien la cambia, los checks siguen corriendo, pero dejan de bloquear.
 - `actionlint` no se ejecutó.
 - La regla revisa la forma del flujo, no su ejecución: un error de sintaxis de GitHub Actions que SnakeYAML acepte solo se verá en GitHub.
+
+## Demostración en GitHub
+
+El 2026-12-07, con el ruleset de `main` activo (pull request obligatorio y checks obligatorios `backend` y `frontend`):
+
+1. **PR #2** (`fix/gradlew-exec`), con las dos correcciones de abajo: `backend` y `frontend` en verde; se integró en `main` (`2ebff15`).
+2. **PR #1** ("test: intentionally break a test to verify CI", rama `test/broken_pr_ckeck`), rebasado sobre ese `main`. Cambia `BackendStartupTests` para esperar Java 24:
+   - El job `backend` falló en el paso "Run ./gradlew build" a los 1 min 20 s por esa prueba: `BackendStartupTests > NFR-BE-001: the project runs on the Java 25 toolchain FAILED` (`AssertionFailedError`: se esperaba 24 y fue 25, `BackendStartupTests.java:51`).
+   - El job `frontend` pasó.
+   - El botón **Merge pull request** quedó deshabilitado: GitHub no deja integrar el cambio.
+
+Antes hubo dos intentos que no valían como demostración, porque el check `backend` falló por otra causa y habría fallado igual en un pull request sano: primero `Permission denied` al ejecutar `./gradlew`, y después 31 errores de compilación por fuentes de `port/out` que git ignoraba. Las dos causas se corrigieron y ahora las protege una prueba (ver las secciones de corrección de este plan).
 
 ## Corrección: `gradlew` sin permiso de ejecución
 
@@ -153,8 +164,8 @@ Ningún `port/out` llegó a git desde que existen los ejemplos de `NFR-MNT-001` 
 
 ## Commit sugerido
 
-El commit `ci(NFR-TST-003): verify build, tests and coverage on every change` ya está en `main` (`384d88e`), y `fix(NFR-TST-003): make the Gradle wrapper executable on Linux` en `fix/gradlew-exec` (`c1fbc6a`). Para esta corrección, en la misma rama:
+Los commits `ci(NFR-TST-003): verify build, tests and coverage on every change`, `fix(NFR-TST-003): make the Gradle wrapper executable on Linux` y `fix(NFR-TST-003): track ignored port/out sources and guard against it` ya están en `main`. Para registrar la demostración, en la rama `docs/nfr-tst-003-evidence`:
 
 ```
-git commit -m "fix(NFR-TST-003): track ignored port/out sources and guard against it"
+git commit -m "docs(NFR-TST-003): record CI rejection evidence"
 ```
