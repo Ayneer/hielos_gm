@@ -245,6 +245,22 @@ No hace falta pasarlas a mano: Gradle las aplica a toda tarea de pruebas. Si una
 
 Para revisar solo el estilo, sin ejecutar las pruebas: `./gradlew checkstyleMain checkstyleTest` (en Windows, `.\gradlew.bat checkstyleMain checkstyleTest`).
 
+## Dinero: `Money`
+
+Todo importe en pesos colombianos se maneja con [`co.hielosgm.shared.Money`](src/main/java/co/hielosgm/shared/Money.java) (`NFR-DATA-001`), nunca con `double` ni `float`. Es un objeto de valor inmutable sobre `BigDecimal` con escala fija 2 (centavos), y sigue la política del esquema `Money` del contrato [OpenAPI](../docs/openapi/hielos-gm.yaml):
+
+```java
+Money price = Money.parse("37000.00");           // formato de la API: exactamente 2 decimales
+Money third = price.dividedBy(new BigDecimal("3")); // 12333.33: al centavo con HALF_UP
+Money charged = Money.parse("12333.50").roundToPeso(); // 12334.00: mitades hacia arriba
+String json = charged.toApiString();             // "12334.00"; el cero siempre es "0.00"
+```
+
+- `plus` y `minus` son exactos; `times` y `dividedBy` redondean al centavo con `HALF_UP`.
+- `roundToPeso()` redondea al peso con `HALF_UP` (la mitad se aleja de cero). Cuándo se aplica al cobrar lo decide `FR-COST-006`.
+- `Money.parse` y `Money.of(BigDecimal)` rechazan más de 2 decimales en lugar de redondearlos. Las entradas inválidas, los nulos y la división por cero lanzan `IllegalArgumentException`.
+- Pruebas: `MoneyTests`, que también lee el contrato OpenAPI y comprueba que su patrón acepta las salidas de `Money`.
+
 ## Verificación automática
 
 En cada pull request y en cada push a `main`, el job `backend` de GitHub Actions ([flujo de trabajo](../.github/workflows/verify.yml), [ADR-002](../docs/adr/ADR-002-verificacion-automatica.md)) ejecuta en Ubuntu, con Temurin 25:

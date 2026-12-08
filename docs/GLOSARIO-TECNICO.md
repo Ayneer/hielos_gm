@@ -16,7 +16,8 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | AWS (Amazon Web Services) | Proveedor de servicios en la nube de Amazon. Los servicios concretos se deciden en el ADR de despliegue. | ADR pendiente |
 | Base de datos relacional | Base que guarda la información en tablas con filas y columnas relacionadas entre sí, y se consulta con SQL. PostgreSQL es una. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Base documental | Base que guarda documentos (por ejemplo, JSON) en lugar de tablas relacionadas, como DynamoDB o MongoDB. Se descartó en ADR-001. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
-| `BigDecimal` | Tipo de Java para números decimales exactos. Se usa para dinero y costos, en lugar de `double`. | `NFR-DATA-001` |
+| `BigDecimal` | Tipo de Java para números decimales exactos. Se usa para dinero y costos, en lugar de `double`; en el backend lo envuelve `Money`. | `NFR-DATA-001` |
+| `bigint` | Tipo de JavaScript para enteros de cualquier tamaño, sin pérdida de precisión. El `Money` del frontend guarda los importes como centavos en un `bigint`, nunca como `number`. | `NFR-DATA-001` |
 | BlockHound | Herramienta que detecta llamadas bloqueantes dentro de flujos reactivos y hace fallar la prueba. | `NFR-BE-001` |
 | Bloqueo de fila (`SELECT ... FOR UPDATE`) | Instrucción que reserva filas de la base mientras dura una transacción, para que otra operación simultánea espere y no se descuente dos veces el mismo inventario o dinero. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Bloqueo optimista | Técnica de concurrencia: cada registro lleva un número de versión y, si otro usuario lo cambió mientras tanto, el guardado se rechaza en lugar de sobrescribir. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
@@ -45,6 +46,8 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | Docker Compose | Herramienta de Docker que levanta varios contenedores descritos en un archivo `compose.yaml` con un solo comando (`docker compose up -d`). | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | DTO (objeto de transferencia de datos) | Clase que representa exactamente los datos que viajan en la API. Se convierte al modelo y desde él. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Endpoint | Dirección concreta de la API que atiende una operación, por ejemplo, `POST /api/v1/sales`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Error de redondeo binario | Diferencia que aparece al guardar decimales en punto flotante, porque muchos valores, como 0,1, no tienen representación binaria exacta: `0.1 + 0.2` da `0.30000000000000004`. Repetido en sumas de caja, descuadra los saldos. | `NFR-DATA-001` |
+| Escala (decimal) | Número de decimales que conserva un valor. El dinero usa escala fija 2 (centavos): `12500` se guarda como `12500.00`. | `NFR-DATA-001` |
 | ESLint | Herramienta que revisa el código TypeScript y las plantillas del frontend contra reglas de nombres y estilo (con `typescript-eslint` y `angular-eslint`), con una regla propia que verifica carpetas, archivos y sufijos por capa, y `eslint-plugin-boundaries`, que verifica las dependencias entre módulos y capas. Su configuración está en `frontend/eslint.config.js`. | `NFR-MNT-001`, `NFR-MNT-002` |
 | `eslint-plugin-boundaries` | Complemento de ESLint que clasifica cada archivo del frontend por capa y módulo y rechaza los imports que la tabla de dependencias de ADR-001 no permite, como usar archivos de otro módulo. Su configuración está en `frontend/eslint.config.js`. | `NFR-MNT-002` |
 | Esquema (de base de datos) | Agrupación de tablas dentro de una base PostgreSQL. ADR-001 usa un esquema por módulo. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
@@ -58,6 +61,7 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | Gradle | Herramienta que compila, prueba y empaqueta el backend. El wrapper (`gradlew`) descarga la versión fijada, sin instalarla a mano. | `NFR-BE-001` |
 | Guard | Función de Angular que decide si se puede entrar a una ruta, por ejemplo, si hay sesión iniciada. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | H2 | Base de datos que corre en memoria, usada a veces en pruebas. Se descartó porque se comporta distinto a PostgreSQL. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| `HALF_UP` (redondeo de mitades hacia arriba) | Modo de redondeo en el que una mitad exacta se aleja de cero y lo demás va al valor más cercano: 12333,50 → 12334; 12333,49 → 12333; -0,50 → -1. Es la política de dinero del proyecto, tanto al centavo como al peso. | `NFR-DATA-001`, `FR-COST-006` |
 | Helper | Función pura genérica reutilizable, como dar formato a pesos. Vive en `shared/helpers`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | HTTP | Protocolo con el que el navegador y el backend se comunican. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Import dinámico (`import()`) | Forma de cargar un archivo de TypeScript en el momento en que se necesita, en lugar de al inicio. Angular la usa en `loadChildren` para la carga diferida, y la regla de dependencias solo permite entrar a un módulo de esta forma. | `NFR-MNT-002` |
@@ -89,8 +93,8 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | Monolito modular | Una sola aplicación desplegada como una unidad, dividida por dentro en módulos con límites claros que una prueba verifica. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Node.js y npm | Node.js ejecuta las herramientas del frontend; npm instala sus dependencias. | `NFR-FE-001` |
 | `NUMERIC` | Tipo de PostgreSQL para números decimales exactos. Se usa para dinero y costos. | `NFR-DATA-001` |
-| Objeto de valor | Tipo del modelo que se identifica por su valor y no por un identificador, por ejemplo, `Money` (importe y moneda). | [ADR-001](adr/ADR-001-arquitectura-base.md) |
-| OpenAPI | Formato estándar para describir la API: rutas, datos de entrada, respuestas y errores. Se escribe antes de implementar cada endpoint. | [PROJECT_RULES](PROJECT_RULES.md) |
+| Objeto de valor | Tipo del modelo que se identifica por su valor y no por un identificador, por ejemplo, `Money` (un importe en pesos colombianos). | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| OpenAPI | Formato estándar para describir la API: rutas, datos de entrada, respuestas y errores. Se escribe antes de implementar cada endpoint. El contrato del proyecto está en `docs/openapi/hielos-gm.yaml`. | [PROJECT_RULES](PROJECT_RULES.md) |
 | Página | Componente asociado a una ruta que muestra una pantalla completa usando su presentador. Vive en `pages`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Perfil de Spring | Conjunto de configuración que se activa según el entorno. El perfil `local` apunta a la base de Docker y escribe los correos en el log. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Playwright | Herramienta que prueba flujos completos en un navegador real, abriendo la aplicación y actuando como un usuario. Su configuración está en `frontend/playwright.config.ts` y sus pruebas en `frontend/e2e/`. | `NFR-TST-002` |
@@ -106,7 +110,7 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | Puerto de entrada | Interfaz que declara un caso de uso; es lo único que los controladores y otros módulos pueden llamar. Vive en `port/in`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Puerto de salida | Interfaz que declara lo que un caso de uso necesita del exterior (guardar, consultar, enviar correo) sin decir cómo se hace. Vive en `port/out`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Pull request | Solicitud en GitHub para integrar los cambios de una rama en otra. Muestra el resultado de los checks y permite revisarlos antes de integrar. | [ADR-002](adr/ADR-002-verificacion-automatica.md) |
-| Punto flotante | Forma binaria aproximada de guardar decimales (`double`, `float`). Produce errores de redondeo y está prohibida para dinero. | `NFR-DATA-001` |
+| Punto flotante | Forma binaria aproximada de guardar decimales (`double`, `float` en Java; `number` en JavaScript). Produce errores de redondeo binario y está prohibida para dinero. | `NFR-DATA-001` |
 | R2DBC | Forma reactiva (no bloqueante) de conectar Java con una base relacional. No es una base de datos: es el conector entre el backend y PostgreSQL. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Restricción `CHECK` | Regla en la base que rechaza datos inválidos, por ejemplo, un inventario negativo. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Ruleset (protección de rama) | Conjunto de reglas de GitHub sobre una rama, por ejemplo, exigir pull request y checks obligatorios en verde antes de integrar en `main`. Se configura en GitHub, no en el repositorio. | [ADR-002](adr/ADR-002-verificacion-automatica.md) |
@@ -116,7 +120,7 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | Servicio (frontend) | Clase Angular que implementa un contrato de `interfaces` llamando a la API por HTTP y usa un mapper para convertir los datos. Vive en `services`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Shared | Carpeta del frontend con lo reutilizable entre módulos que no tiene reglas de negocio de un módulo. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Signal | Valor reactivo de Angular que avisa a la vista cuando cambia. Los presentadores guardan el estado de cada pantalla en signals. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
-| SnakeYAML | Biblioteca de Java para leer YAML. Viene con Spring Boot; la prueba de la verificación automática del backend la usa para leer el flujo de trabajo. | [ADR-002](adr/ADR-002-verificacion-automatica.md) |
+| SnakeYAML | Biblioteca de Java para leer YAML. Viene con Spring Boot; la prueba de la verificación automática del backend la usa para leer el flujo de trabajo, y `MoneyTests` para leer el contrato OpenAPI. | [ADR-002](adr/ADR-002-verificacion-automatica.md) |
 | SPA (aplicación de una sola página) | Aplicación web que se descarga una vez y cambia de pantalla sin recargar la página. El frontend Angular lo es. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Spring Boot | Framework de Java con el que se construye el backend. | [PROJECT_RULES](PROJECT_RULES.md) |
 | Spring Data R2DBC | Parte de Spring que simplifica las consultas a la base usando R2DBC. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
@@ -135,4 +139,4 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | Volumen (Docker) | Carpeta que guarda los datos de un contenedor para que no se pierdan al reiniciarlo. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | WebFlux | Parte de Spring Boot para construir aplicaciones web reactivas. | `NFR-BE-001` |
 | Wrapper de Gradle | Script versionado (`gradlew`, `gradlew.bat`) que descarga y verifica la versión exacta de Gradle del proyecto, para no tener que instalarlo. | `NFR-BE-001` |
-| YAML | Formato de texto para configuración basado en sangría. Los flujos de trabajo de GitHub Actions se escriben en YAML; las pruebas lo leen con SnakeYAML en el backend y con el paquete `yaml` en el frontend. | [ADR-002](adr/ADR-002-verificacion-automatica.md) |
+| YAML | Formato de texto para configuración basado en sangría. Los flujos de trabajo de GitHub Actions y el contrato OpenAPI se escriben en YAML; las pruebas lo leen con SnakeYAML en el backend y con el paquete `yaml` en el frontend. | [ADR-002](adr/ADR-002-verificacion-automatica.md) |

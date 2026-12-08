@@ -17,6 +17,9 @@ hielos-gm/
 │   ├── GLOSARIO-TECNICO.md
 │   ├── GUIA-SENIOR.md
 │   ├── requisitos/
+│   ├── openapi/
+│   │   └── hielos-gm.yaml
+│   ├── planes/
 │   └── adr/
 ├── frontend/
 │   ├── README.md

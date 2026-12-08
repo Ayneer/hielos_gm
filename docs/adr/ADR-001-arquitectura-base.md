@@ -2,7 +2,7 @@
 
 **Estado:** aceptado  
 **Fecha:** 2026-12-07  
-**Cambios:** 2026-12-07, se agrega la sección 2 (Clean Architecture dentro de cada módulo), con sus sufijos de nombres y la estructura completa del frontend. 2026-12-07, se precisan las dependencias del frontend que la tabla de la sección 2 no cubría y se registra la herramienta que las verifica (plan de [NFR-MNT-002, frontend](../planes/NFR-MNT-002-frontend.md)). 2026-12-07, la cobertura mínima pasa de 100 % de la lógica de negocio a 80 % de todo el código, con el 100 % como meta (plan de [NFR-TST-001, backend](../planes/NFR-TST-001-backend.md)).  
+**Cambios:** 2026-12-07, se agrega la sección 2 (Clean Architecture dentro de cada módulo), con sus sufijos de nombres y la estructura completa del frontend. 2026-12-07, se precisan las dependencias del frontend que la tabla de la sección 2 no cubría y se registra la herramienta que las verifica (plan de [NFR-MNT-002, frontend](../planes/NFR-MNT-002-frontend.md)). 2026-12-07, la cobertura mínima pasa de 100 % de la lógica de negocio a 80 % de todo el código, con el 100 % como meta (plan de [NFR-TST-001, backend](../planes/NFR-TST-001-backend.md)). 2026-12-07, la sección 3 enlaza el contrato OpenAPI `docs/openapi/hielos-gm.yaml`, creado con su esquema `Money` (plan de [NFR-DATA-001, backend](../planes/NFR-DATA-001-backend.md)).  
 **Requisitos relacionados:** [NFR-MNT-001](../requisitos/00-no-funcionales.md#nfr-mnt-001--idioma-técnico-y-de-documentación), [NFR-MNT-002](../requisitos/00-no-funcionales.md#nfr-mnt-002--módulos-con-límites-de-dominio-claros), [NFR-TST-001](../requisitos/00-no-funcionales.md#nfr-tst-001--pruebas-del-backend), [NFR-TST-002](../requisitos/00-no-funcionales.md#nfr-tst-002--pruebas-del-frontend), [NFR-DATA-001](../requisitos/00-no-funcionales.md#nfr-data-001--importes-en-cop-con-decimales), [NFR-DATA-002](../requisitos/00-no-funcionales.md#nfr-data-002--consistencia-transaccional), [NFR-DATA-003](../requisitos/00-no-funcionales.md#nfr-data-003--reintentos-sin-duplicados), [NFR-DATA-005](../requisitos/00-no-funcionales.md#nfr-data-005--fechas-de-negocio-en-americabogota), [NFR-OPS-003](../requisitos/00-no-funcionales.md#nfr-ops-003--concurrencia), [FR-ACC-009](../requisitos/01-acceso-sedes.md#fr-acc-009--administrador-inicial), [FR-ACC-002](../requisitos/01-acceso-sedes.md#fr-acc-002--crear-y-recuperar-contraseña-por-correo)
 
 Los términos técnicos de este documento se definen en el [glosario técnico](../GLOSARIO-TECNICO.md).
@@ -184,10 +184,10 @@ En el backend no se usa el sufijo `Service`. Los puertos de entrada y de salida 
 
 ### 3. Comunicación frontend–backend
 
-- API HTTP con JSON bajo el prefijo `/api/v1`, descrita en OpenAPI en `docs/openapi/` antes de implementar cada endpoint.
+- API HTTP con JSON bajo el prefijo `/api/v1`, descrita en OpenAPI en [`docs/openapi/hielos-gm.yaml`](../openapi/hielos-gm.yaml) antes de implementar cada endpoint.
 - Identificadores, rutas, campos y enums en inglés; errores con código estable que la interfaz traduce (`NFR-UX-001`).
 - Las operaciones que crean efectos (ventas, pagos, entregas, etc.) aceptan el encabezado `Idempotency-Key` (`NFR-DATA-003`).
-- Importes como cadenas decimales en JSON (por ejemplo, `"12500.00"`), nunca como número de punto flotante; la política de redondeo se documenta en OpenAPI (`NFR-DATA-001`).
+- Importes como cadenas decimales en JSON (por ejemplo, `"12500.00"`), nunca como número de punto flotante; la política de redondeo se documenta en el esquema `Money` de OpenAPI (`NFR-DATA-001`, [plan del backend](../planes/NFR-DATA-001-backend.md)).
 - Fechas con zona explícita (ISO 8601); las fechas de negocio se interpretan en `America/Bogota`.
 - La autenticación y la sesión se deciden en un ADR propio antes de `FR-ACC-001`.
 

@@ -6,7 +6,7 @@ Sistema para registrar pedidos, ventas, costos, inventario y dinero de Hielos G&
 
 | Carpeta | Contenido | Guía |
 |---|---|---|
-| `docs/` | Especificación, modelos, requisitos, OpenAPI y ADR | [Requisitos](docs/requisitos/README.md) y [ADR](docs/adr/README.md) |
+| `docs/` | Especificación, modelos, requisitos, OpenAPI y ADR | [Requisitos](docs/requisitos/README.md), [ADR](docs/adr/README.md) y [OpenAPI](docs/openapi/hielos-gm.yaml) |
 | `backend/` | Aplicación reactiva Spring Boot (WebFlux), Java 25 | [backend/README.md](backend/README.md) |
 | `frontend/` | Aplicación Angular 22, Node.js 26 | [frontend/README.md](frontend/README.md) |
 | `.github/workflows/` | Verificación automática con GitHub Actions | [Verificación automática](#verificación-automática) |
