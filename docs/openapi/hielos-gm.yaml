@@ -1,0 +1,27 @@
+openapi: 3.1.0
+info:
+  title: Hielos G&M API
+  version: 0.1.0
+  description: >-
+    Contrato HTTP entre el frontend y el backend de Hielos G&M (ADR-001, sección 3).
+    Cada endpoint se describe aquí antes de implementarse.
+servers:
+  - url: /api/v1
+paths: {}
+components:
+  schemas:
+    Money:
+      type: string
+      pattern: '^-?\d+\.\d{2}$'
+      examples:
+        - '12500.00'
+        - '12333.33'
+      description: >-
+        Importe en pesos colombianos (COP) con exactamente 2 decimales, enviado como cadena decimal y
+        nunca como número de punto flotante (NFR-DATA-001). Se permiten negativos; el cero se escribe
+        "0.00", nunca "-0.00". Una entrada con más de 2 decimales se rechaza, no se redondea.
+        Política de redondeo: las divisiones y productos se redondean al centavo con mitades hacia
+        arriba (HALF_UP, la mitad se aleja de cero; 37000.00 / 3 = 12333.33). Los valores que se
+        cobran se redondean al peso con mitades hacia arriba (HALF_UP: 12333.49 → 12333.00,
+        12333.50 → 12334.00, -0.50 → -1.00). El redondeo al peso lo aplica el flujo de cobro
+        (FR-COST-006); los costos conservan sus decimales.

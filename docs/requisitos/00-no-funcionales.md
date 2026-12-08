@@ -99,13 +99,15 @@ Orden: 8 · Depende de: NFR-MNT-002
 
 **Criterio de aceptación:** Sin errores de redondeo binario; la política de redondeo se documenta en OpenAPI.
 
-**Backend** · [ ] pendiente
+**Backend** · [x] hecho
 - Tipos decimales exactos para dinero y costos.
 - Pruebas: Sumas, divisiones y redondeo.
+- Nota: `co.hielosgm.shared.Money` y el esquema `Money` de [OpenAPI](../openapi/hielos-gm.yaml) ([plan](../planes/NFR-DATA-001-backend.md)). La columna `NUMERIC` con escala fija queda pendiente para la primera migración con importes ([FR-COST-001](03-compras-costos.md#fr-cost-001--tarifas-por-sede)); PostgreSQL/R2DBC/Flyway/Testcontainers llegan con [FR-ACC-009](01-acceso-sedes.md#fr-acc-009--administrador-inicial).
 
-**Frontend** · [ ] pendiente
+**Frontend** · [x] hecho
 - Formato en pesos sin recalcular en punto flotante.
 - Pruebas: Presentación y captura de importes.
+- Nota: `Money` (centavos en `bigint`), `formatCop` y `parseCop` en `src/app/shared` ([plan](../planes/NFR-DATA-001-frontend.md)).
 
 ## NFR-DATA-005 · Fechas de negocio en `America/Bogota`
 

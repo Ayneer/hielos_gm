@@ -23,7 +23,7 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
    - [PostgreSQL](#31-postgresql)
    - [R2DBC](#32-r2dbc)
    - [Flyway](#33-flyway)
-   - [Dinero con `BigDecimal` y `NUMERIC`](#34-dinero-con-bigdecimal-y-numeric)
+   - [Dinero exacto: `Money`](#34-dinero-exacto-money)
    - [Transacciones y concurrencia](#35-transacciones-y-concurrencia)
    - [Idempotencia](#36-idempotencia)
 4. [Frontend](#4-frontend)
@@ -238,17 +238,28 @@ La clave es la **inversión de dependencias**: el caso de uso no depende del ada
 
 **Conceptos clave:** migración versionada, *schema drift*, migraciones inmutables (no se edita una ya aplicada; se agrega otra).
 
-### 3.4 Dinero con `BigDecimal` y `NUMERIC`
+### 3.4 Dinero exacto: `Money`
 
-**Estado:** decidido en ADR-001 (`NFR-DATA-001`); aún sin código.
+**Estado:** implementado en backend y frontend (`NFR-DATA-001`), con el esquema `Money` del contrato [OpenAPI](openapi/hielos-gm.yaml). Backend: [`co.hielosgm.shared.Money`](../backend/src/main/java/co/hielosgm/shared/Money.java), probado en `MoneyTests`. Frontend: [`Money`](../frontend/src/app/shared/model/money.model.ts) (sus auxiliares son miembros `private static`), [`InvalidMoneyError`](../frontend/src/app/shared/model/invalid-money-error.model.ts), [`formatCop`](../frontend/src/app/shared/helpers/format-cop.helper.ts) y [`parseCop`](../frontend/src/app/shared/helpers/parse-cop.helper.ts), probados en sus `*.spec.ts` y en `src/money-contract.spec.ts`. La columna `NUMERIC` llega con la primera migración con importes (`FR-COST-001`).
 
-**Qué es.** El dinero nunca se guarda como `double` o `float`. En Java se usa `BigDecimal`, en PostgreSQL `NUMERIC` con escala fija y en JSON una cadena decimal (`"12500.00"`).
+**Qué es.** El dinero nunca se guarda como `double`, `float` ni `number` de JavaScript. Cada importe es un **objeto de valor** `Money`: en Java envuelve un `BigDecimal` con **escala** fija 2; en el frontend guarda los centavos en un `bigint`. En PostgreSQL se usará `NUMERIC` con escala fija, y en JSON viaja como cadena decimal (`"12500.00"`).
 
-**Por qué.** `double` es binario y no representa exactamente muchos decimales: `0.1 + 0.2` da `0.30000000000000004`. En un sistema de caja, esos centavos de error se acumulan y los saldos dejan de cuadrar. En JSON va como cadena porque JavaScript también usa punto flotante para los números.
+**Por qué.** El punto flotante es binario y no representa exactamente muchos decimales: `0.1 + 0.2` da `0.30000000000000004`. En un sistema de caja, esos **errores de redondeo binario** se acumulan y los saldos dejan de cuadrar. En JSON va como cadena porque JavaScript también usa punto flotante para los números.
 
-> **Dilo así:** "El dinero viaja como decimal exacto en todas las capas: `BigDecimal` en Java, `NUMERIC` en la base y cadena en JSON, porque el frontend en JavaScript también perdería precisión con números. La política de redondeo queda documentada en el contrato OpenAPI."
+**Cómo funciona aquí.**
+- Sumas y restas son exactas. Productos y divisiones se redondean al centavo con **`HALF_UP`**: `37000.00 / 3 = 12333.33`.
+- `roundToPeso()` redondea al peso con las mitades hacia arriba, como pide [SPEC](SPEC.md): `12333.50 → 12334.00`, `12333.49 → 12333.00`; en negativos la mitad se aleja de cero. El tipo solo ofrece la operación; el flujo de cobro decide cuándo aplicarla (`FR-COST-006`).
+- Leer un importe con más de 2 decimales se rechaza, no se redondea: un redondeo silencioso escondería el error de quien lo envió.
+- El cero siempre se escribe `"0.00"`, nunca `"-0.00"`.
+- Lo privado y cohesivo se queda dentro de la clase (`private static`); lo público y reutilizable va en su propio archivo, como `InvalidMoneyError`, que los formularios pueden atrapar sin importar `Money`.
+- En el frontend, `formatCop` muestra `$12.333,33` (o `$12.500` sin `,00`) y `parseCop` lee lo que digita el usuario (`12.333,5`, `$ 12.500`), sin pasar nunca por `number`.
+- Las mismas reglas están en las dos partes y en el contrato: una prueba de cada lado lee `docs/openapi/hielos-gm.yaml` y falla si el patrón o la política dejan de coincidir con el código.
 
-**Conceptos clave:** punto flotante IEEE 754, escala y precisión, objeto de valor `Money`, política de redondeo.
+**Por qué no un `double` con redondeo al final, ni centavos en `long` en el backend.** Redondear al final no corrige errores ya acumulados en sumas largas. Los centavos en `long` serían exactos, pero `BigDecimal` es el estándar de Java para dinero, se mapea directo a `NUMERIC` en R2DBC y no se desborda. En el frontend sí se usan centavos enteros, porque JavaScript no tiene un decimal exacto y `bigint` no pierde precisión.
+
+> **Dilo así:** "El dinero es un objeto de valor `Money`, exacto en todas las capas: `BigDecimal` en Java, centavos en `bigint` en el frontend, `NUMERIC` en la base y cadena en JSON. La política de redondeo, al centavo y al peso con `HALF_UP`, está en el contrato OpenAPI, y una prueba de cada lado verifica que el código la cumple."
+
+**Conceptos clave:** punto flotante IEEE 754, escala y precisión, objeto de valor, modos de redondeo (`HALF_UP` frente a `HALF_EVEN`), contrato como fuente de verdad.
 
 ### 3.5 Transacciones y concurrencia
 

@@ -20,7 +20,7 @@ Orden: 34 · Depende de: FR-ORG-003, FR-ACC-008, NFR-DATA-001
 
 Orden: 35 · Depende de: NFR-DATA-001
 
-**Criterio de aceptación:** Los costos conservan decimales; lo cobrado se redondea al peso ($12.333,33 → $12.333).
+**Criterio de aceptación:** Los costos conservan decimales; lo cobrado se redondea al peso ($12.333,33 → $12.333) y las mitades suben al peso siguiente ($12.333,50 → $12.334). El tipo `Money` de [NFR-DATA-001](00-no-funcionales.md#nfr-data-001--importes-en-cop-con-decimales) ofrece este redondeo (`roundToPeso()`); este requisito decide cuándo se aplica.
 
 **Backend** · [ ] pendiente
 - Redondeo único al cobrar.

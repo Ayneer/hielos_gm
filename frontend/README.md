@@ -270,3 +270,20 @@ Corregir el formato de Prettier automáticamente:
 ```bash
 npx prettier --write "src/**/*.{ts,html,scss}" "!src/index.html" eslint-rules eslint.config.js cspell.json jest.config.js playwright.config.ts e2e tests
 ```
+
+## Dinero: `Money`, `formatCop` y `parseCop`
+
+Ningún importe pasa por `number`, que es punto flotante (`NFR-DATA-001`): nada de `parseFloat`, `Number` ni `toFixed` con dinero.
+
+- [`Money`](src/app/shared/model/money.model.ts) guarda centavos en un `bigint` y sigue la política del esquema `Money` del contrato [OpenAPI](../docs/openapi/hielos-gm.yaml): `Money.parse("12500.00")` lee el formato de la API (exactamente 2 decimales), `toApi()` lo escribe (`"0.00"` para el cero), `plus` y `minus` son exactos, `times(cantidad)` recibe un entero, `dividedBy(divisor)` redondea al centavo con `HALF_UP` y `roundToPeso()` redondea al peso con las mitades hacia arriba. Cuándo se redondea al cobrar lo decide `FR-COST-006`. Sus auxiliares internos (`toInteger`, `divideHalfUp` y las constantes del formato) son miembros `private static` de la clase.
+- [`InvalidMoneyError`](src/app/shared/model/invalid-money-error.model.ts), en su propio archivo del modelo, es el error que lanzan `Money.parse` y `parseCop`; se puede atrapar sin importar `Money`.
+- [`formatCop(money)`](src/app/shared/helpers/format-cop.helper.ts) muestra el importe en formato colombiano: `$12.333,33`, `$12.500` (sin `,00`) y `-$1.500`.
+- [`parseCop(text)`](src/app/shared/helpers/parse-cop.helper.ts) lee lo que digita el usuario: `12.333,5`, `12333,50`, `$ 12.500`, `1.000.000`. Rechaza con `InvalidMoneyError` lo ambiguo o inválido, como `12,345`, `12.33` o más de 2 decimales.
+
+```ts
+const third = Money.parse('37000.00').dividedBy(3n); // 12333.33
+formatCop(third); // "$12.333,33"
+parseCop('$ 12.500').toApi(); // "12500.00"
+```
+
+`src/money-contract.spec.ts` lee el contrato OpenAPI y comprueba que `toApi()` cumple el patrón del esquema `Money`.
