@@ -115,13 +115,15 @@ Orden: 9 · Depende de: NFR-MNT-002
 
 **Criterio de aceptación:** Se conservan fecha efectiva y fecha de captura; los límites de día respetan la zona del negocio.
 
-**Backend** · [ ] pendiente
+**Backend** · [x] hecho
 - Reloj y zona horaria inyectables.
 - Pruebas: Casos cercanos a medianoche.
+- Nota: `co.hielosgm.shared.BusinessTime` y `EventTime`, con el `Clock` inyectable de `co.hielosgm.TimeConfiguration`, y los esquemas `BusinessDate` e `Instant` de [OpenAPI](../openapi/hielos-gm.yaml) ([plan](../planes/NFR-DATA-005-backend.md)). Las columnas `timestamptz` y `date` quedan para la primera migración. Pendientes: la hora de `effectiveAt` cuando solo se captura el día se decide en [FR-MIG](07-migracion.md), y el día en que empieza la semana de los informes en [FR-REP](08-informes.md).
 
-**Frontend** · [ ] pendiente
+**Frontend** · [x] hecho
 - Fechas mostradas y enviadas en la zona del negocio.
 - Pruebas: Dispositivo configurado en otra zona.
+- Nota: `business-date.helper.ts` en `src/app/shared/helpers` ([plan](../planes/NFR-DATA-005-frontend.md)).
 
 ## NFR-DATA-002 · Consistencia transaccional
 
