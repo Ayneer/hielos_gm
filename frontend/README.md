@@ -99,6 +99,7 @@ El 100 % es la meta. La regla está en [`jest.config.js`](jest.config.js), que `
 - `coverageThreshold`: 80 % de líneas y 80 % de ramas, sobre el total del proyecto.
 - `collectCoverageFrom`: todo `src/**/*.ts` salvo las pruebas, la regla propia de ESLint (`eslint-rules/`) y los archivos de configuración (`*.config.js` y `*.config.ts`). Un archivo que ninguna prueba carga cuenta como no cubierto, en lugar de desaparecer del reporte. No se excluye código para llegar al número.
 - `testPathIgnorePatterns`: el proyecto de ejemplo de `tests/` y las pruebas de `e2e/` no corren como pruebas unitarias.
+- `transform`: pasa `isolatedModules: false` a `jest-preset-angular` solo para quitar el aviso `ts-jest[config] (WARN) The "ts-jest" config option "isolatedModules" is deprecated`. Ese aviso sale porque `@angular-builders/jest` 22.0.1 envía la opción obsoleta, y el builder combina este archivo con sus valores por defecto, así que la opción no se puede quitar, solo cambiar. Las pruebas siguen compilándose archivo por archivo, sin verificación de tipos, igual que antes, porque ts-jest toma `isolatedModules: true` de `tsconfig.json` (lo hereda `tsconfig.spec.json`). Esta entrada se borra cuando el builder deje de enviar la opción.
 
 `src/coverage-gate.spec.ts` demuestra la regla: ejecuta Jest en otro proceso sobre el proyecto de ejemplo `tests/nfr-tst-002/coverage-fixture/`, con el mismo umbral, y comprueba que falla con 75 % de líneas y con 78 % de ramas, y que pasa con 80 % y con 100 %.
 

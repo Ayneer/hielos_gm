@@ -50,6 +50,12 @@ Fuera de alcance: el campo de importe en pantalla (`shared/components`) y el tot
    - Las funciones privadas del archivo (`toInteger` y `divideHalfUp`) y sus constantes (`API_FORMAT` y `CENTS_PER_PESO`) pasan a ser miembros `private static` de `Money`. La API pública no cambia; `ng test --test-name-pattern=NFR-DATA-001` siguió con 102 de 102 aprobadas.
    - `InvalidMoneyError` pasa a su propio archivo, `src/app/shared/model/invalid-money-error.model.ts`, para atraparlo sin importar `Money`. Se eligió ese nombre porque la regla de capas solo acepta `*.model.ts` en `model/` (`invalid-money.error.ts` habría exigido cambiar la tabla de nombres de ADR-001). Se agregó `invalid-money-error.model.spec.ts` y se actualizaron los imports de `money.model.ts`, `parse-cop.helper.ts` y sus pruebas.
    - `npm run verify` completo otra vez: código de salida 0, 14 suites y 304 pruebas (una nueva), cobertura de 100 % y Playwright con 4 aprobadas.
+7. Aviso de ts-jest al correr las pruebas: `The "ts-jest" config option "isolatedModules" is deprecated`.
+   - Origen: no estaba en la configuración del proyecto. Lo agrega `@angular-builders/jest` 22.0.1 en `node_modules/@angular-builders/jest/dist/default-config.resolver.js` (línea 91, `isolatedModules: true` en las opciones de `jest-preset-angular`), y ts-jest 29.4.15 avisa en `dist/legacy/config/config-set.js` (líneas 217 a 226). `tsconfig.json` ya tenía `"isolatedModules": true`, y `tsconfig.spec.json` lo hereda.
+   - El builder combina `jest.config.js` con sus valores por defecto mediante `lodash.mergeWith` (`jest-configuration-builder.js`, línea 37), así que la opción no se puede quitar, solo cambiar. Se agregó a `jest.config.js` un `transform` con la misma clave y `isolatedModules: false`, la vía de anulación que indica el propio comentario del builder.
+   - Comportamiento sin cambios: ts-jest calcula su modo con `parsedTsConfig.options.isolatedModules` (`config-set.js`, línea 228), que sigue en `true` por el `tsconfig`. Se comprobó con una prueba temporal con un error de tipos: pasó antes y después del cambio, y se borró al terminar. Las pruebas siguen sin verificación de tipos, como antes; `ng build` verifica los tipos del código de la aplicación.
+   - La última versión estable de `@angular-builders/jest` es la 22.0.1 (la instalada). Hay betas 22.0.2 sin revisar; la entrada se borra cuando el builder deje de enviar la opción.
+   - `npm run verify` completo: código de salida 0, sin ningún aviso de `isolatedModules` en la salida, 14 suites y 304 pruebas aprobadas, cobertura de 100 % y Playwright con 4 aprobadas.
 
 ## Archivos creados o modificados
 
@@ -61,7 +67,8 @@ Fuera de alcance: el campo de importe en pantalla (`shared/components`) y el tot
 | `src/app/shared/helpers/format-cop.helper.ts` y su `.spec.ts` | Nuevos |
 | `src/app/shared/helpers/parse-cop.helper.ts` y su `.spec.ts` | Nuevos |
 | `src/money-contract.spec.ts` | Nuevo: lee `docs/openapi/hielos-gm.yaml` |
-| `frontend/README.md` | Nueva sección "Dinero: `Money`, `formatCop` y `parseCop`" |
+| `frontend/README.md` | Nueva sección "Dinero: `Money`, `formatCop` y `parseCop`"; explicación de la entrada `transform` |
+| `frontend/jest.config.js` | `transform` con `isolatedModules: false` para quitar el aviso de ts-jest |
 | `docs/GLOSARIO-TECNICO.md`, `docs/GUIA-SENIOR.md`, `docs/requisitos/00-no-funcionales.md` | Compartidos con la parte backend ([plan](NFR-DATA-001-backend.md#archivos-creados-o-modificados)) |
 | `docs/planes/NFR-DATA-001-frontend.md` | Este plan |
 
