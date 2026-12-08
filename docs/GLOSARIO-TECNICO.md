@@ -136,7 +136,7 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | Token de inyección | Identificador con el que Angular entrega una dependencia; una clase abstracta o un `InjectionToken` cumplen este papel. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Transacción | Grupo de cambios en la base que se confirman todos juntos o no se registra ninguno. | `NFR-DATA-002` |
 | Trazabilidad | Relación verificable entre un criterio de aceptación y la prueba que lo demuestra. Aquí, el nombre visible de cada prueba empieza con el ID de su requisito. | `NFR-TST-001` |
-| `tsc` | Compilador de TypeScript. En el frontend, `npm run typecheck` lo ejecuta con `-p tsconfig.spec.json --noEmit` para revisar los tipos de las pruebas sin generar archivos. | `NFR-TST-002` |
+| `tsc` | Compilador de TypeScript. En el frontend, `npm run typecheck` lo ejecuta con `-p tsconfig.spec.json --noEmit` y con `-p tsconfig.e2e.json --noEmit` para revisar los tipos de las pruebas unitarias, de las de principio a fin y de `playwright.config.ts` sin generar archivos. | `NFR-TST-002` |
 | TypeScript estricto | Lenguaje del frontend con la revisión de tipos más exigente activada. | `NFR-FE-001` |
 | Umbral de cobertura | Porcentaje mínimo de cobertura por debajo del cual el build falla. Es 80 % de líneas y de ramas; el 100 % es la meta. En el frontend es `coverageThreshold` de Jest. | `NFR-TST-001`, `NFR-TST-002` |
 | Variable de entorno | Valor de configuración que se da al programa desde fuera del código, como la URL o la contraseña de la base. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
