@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PlaywrightTestConfig } from '@playwright/test';
 
-const projectRoot = join(__dirname, '..');
+const projectRoot = join(__dirname, '..', '..', '..');
 
 function readProjectFile(relativePath: string): string {
   return readFileSync(join(projectRoot, relativePath), 'utf8');

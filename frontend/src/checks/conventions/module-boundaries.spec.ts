@@ -7,7 +7,7 @@ import { ESLint, Linter } from 'eslint';
 // ESLint clones rule options with structuredClone, which the jsdom test environment lacks.
 globalThis.structuredClone ??= (value) => deserialize(serialize(value));
 
-const projectConfig = require('../eslint.config.js') as Linter.Config[];
+const projectConfig = require('../../../eslint.config.js') as Linter.Config[];
 
 // The sample project lives in a temporary folder, so the repository holds no file that breaks
 // the rules on purpose. Each sample file imports the files listed for it, so linting one file
@@ -426,6 +426,6 @@ describe('NFR-MNT-002 dependency rules between modules and layers (ADR-001)', ()
       (config) => config.settings?.['boundaries/root-path'],
     )?.settings;
 
-    expect(settings?.['boundaries/root-path']).toBe(join(__dirname, '..'));
+    expect(settings?.['boundaries/root-path']).toBe(join(__dirname, '..', '..', '..'));
   });
 });

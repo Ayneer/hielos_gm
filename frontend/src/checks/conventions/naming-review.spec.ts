@@ -6,8 +6,8 @@ import { ESLint, Linter } from 'eslint';
 // ESLint clones rule options with structuredClone, which the jsdom test environment lacks.
 globalThis.structuredClone ??= (value) => deserialize(serialize(value));
 
-const projectRoot = join(__dirname, '..');
-const projectConfig = require('../eslint.config.js') as Linter.Config[];
+const projectRoot = join(__dirname, '..', '..', '..');
+const projectConfig = require('../../../eslint.config.js') as Linter.Config[];
 const cspellBin = join(projectRoot, 'node_modules', 'cspell', 'bin.mjs');
 
 async function lintRules(code: string, relativePath: string): Promise<(string | null)[]> {

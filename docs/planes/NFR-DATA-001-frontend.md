@@ -3,7 +3,8 @@
 **Requisito:** [NFR-DATA-001](../requisitos/00-no-funcionales.md#nfr-data-001--importes-en-cop-con-decimales)  
 **Parte:** frontend  
 **Fecha:** 2026-12-07  
-**Estado:** terminado; todas las pruebas pasan.
+**Estado:** terminado; todas las pruebas pasan.  
+**Nota posterior:** `src/money-contract.spec.ts` ahora está en `src/checks/contracts/money-contract.spec.ts` ([reorganización de `src/`](REFACTOR-frontend-src-layout.md)). Las rutas de abajo son las de cuando se ejecutó este plan.
 
 ## Criterio de aceptación
 

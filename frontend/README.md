@@ -101,7 +101,7 @@ El 100 % es la meta. La regla está en [`jest.config.js`](jest.config.js), que `
 - `testPathIgnorePatterns`: el proyecto de ejemplo de `tests/` y las pruebas de `e2e/` no corren como pruebas unitarias.
 - `transform`: pasa `isolatedModules: false` a `jest-preset-angular` solo para quitar el aviso `ts-jest[config] (WARN) The "ts-jest" config option "isolatedModules" is deprecated`. Ese aviso sale porque `@angular-builders/jest` 22.0.1 envía la opción obsoleta, y el builder combina este archivo con sus valores por defecto, así que la opción no se puede quitar, solo cambiar. Las pruebas siguen compilándose archivo por archivo, sin verificación de tipos, igual que antes, porque ts-jest toma `isolatedModules: true` de `tsconfig.json` (lo hereda `tsconfig.spec.json`). Esta entrada se borra cuando el builder deje de enviar la opción.
 
-`src/coverage-gate.spec.ts` demuestra la regla: ejecuta Jest en otro proceso sobre el proyecto de ejemplo `tests/nfr-tst-002/coverage-fixture/`, con el mismo umbral, y comprueba que falla con 75 % de líneas y con 78 % de ramas, y que pasa con 80 % y con 100 %.
+`src/checks/quality/coverage-gate.spec.ts` demuestra la regla: ejecuta Jest en otro proceso sobre el proyecto de ejemplo `tests/nfr-tst-002/coverage-fixture/`, con el mismo umbral, y comprueba que falla con 75 % de líneas y con 78 % de ramas, y que pasa con 80 % y con 100 %.
 
 Dónde queda el reporte (desde `frontend/`):
 
@@ -208,7 +208,7 @@ npm run verify
 
 En PowerShell, para imitar también `CI`: `$env:CI = "true"; npm run verify` (y después `Remove-Item Env:CI`).
 
-- **La regla tiene su propia prueba** (`src/continuous-verification.spec.ts`): lee `.github/workflows/verify.yml` con el paquete `yaml` y falla si el flujo deja de correr en pull requests o en `main`, filtra por rutas, cambia el nombre del check `frontend`, deja de usar `.nvmrc`, de ejecutar `npm ci`, la instalación de Chromium o `npm run verify` en `frontend/`, quita `CI` o ignora un fallo con `continue-on-error` o `|| true`. También falla si git ignora algún archivo de `src`, `e2e`, `tests`, `eslint-rules` o `public`, porque GitHub solo compila lo que está en git.
+- **La regla tiene su propia prueba** (`src/checks/quality/continuous-verification.spec.ts`): lee `.github/workflows/verify.yml` con el paquete `yaml` y falla si el flujo deja de correr en pull requests o en `main`, filtra por rutas, cambia el nombre del check `frontend`, deja de usar `.nvmrc`, de ejecutar `npm ci`, la instalación de Chromium o `npm run verify` en `frontend/`, quita `CI` o ignora un fallo con `continue-on-error` o `|| true`. También falla si git ignora algún archivo de `src`, `e2e`, `tests`, `eslint-rules` o `public`, porque GitHub solo compila lo que está en git.
 - **Bloqueo de la integración:** lo aplica un ruleset de GitHub sobre `main` que exige el check `frontend`; los pasos están en el [README de la raíz](../README.md#activar-el-bloqueo-en-github).
 
 ## Versiones
@@ -256,6 +256,21 @@ Reglas para mantenerlos:
 - Cuando una versión nueva de Jest o de `@angular-devkit/build-angular` traiga ya la versión corregida, quitar el `override` correspondiente y comprobar que `npm audit` sigue en cero.
 - Después de cambiar un `override`, ejecutar `npm install`, `npm ci` y `npm run verify`, que ya incluye la cobertura (usa `test-exclude`, que depende de `glob` y `minimatch`).
 
+## Organización de `src/`
+
+En la raíz de `src/` solo están `main.ts`, `main.spec.ts` e `index.html` ([ADR-001, sección 2](../docs/adr/ADR-001-arquitectura-base.md#frontend)):
+
+| Carpeta | Contenido |
+|---|---|
+| `src/app/` | La aplicación, con la estructura por capas de ADR-001 |
+| `src/styles/` | Estilos globales (`styles.scss`, que importa Bootstrap; `angular.json` lo carga) |
+| `src/checks/conventions/` | Pruebas de nombres, idioma, capas, límites entre módulos y de esta misma organización (`source-layout.spec.ts`) |
+| `src/checks/quality/` | Pruebas del umbral de cobertura, de la configuración de Playwright y de la verificación automática |
+| `src/checks/setup/` | Pruebas de la configuración del proyecto (Angular, TypeScript estricto, versiones fijadas, Bootstrap) |
+| `src/checks/contracts/` | Pruebas del código frente al contrato OpenAPI |
+
+Un archivo nuevo va en una de esas carpetas; `source-layout.spec.ts` falla si aparece algo suelto en `src/` o un archivo que no sea prueba en `src/checks/`.
+
 ## Idioma, estilo, nombres por capa y límites entre módulos
 
 `npm run verify` empieza con `npm run lint`, que falla ante cualquier problema (`NFR-MNT-001` y `NFR-MNT-002`).
@@ -287,4 +302,4 @@ formatCop(third); // "$12.333,33"
 parseCop('$ 12.500').toApi(); // "12500.00"
 ```
 
-`src/money-contract.spec.ts` lee el contrato OpenAPI y comprueba que `toApi()` cumple el patrón del esquema `Money`.
+`src/checks/contracts/money-contract.spec.ts` lee el contrato OpenAPI y comprueba que `toApi()` cumple el patrón del esquema `Money`.
