@@ -41,7 +41,7 @@ Desde `frontend/`:
 | Probar con cobertura y umbral de 80 % | `npx ng test --coverage` |
 | Pruebas de principio a fin | `npm run e2e` |
 | Revisar idioma, estilo, capas y tipos de las pruebas | `npm run lint` |
-| Verificar solo los tipos de las pruebas | `npm run typecheck` |
+| Verificar solo los tipos de las pruebas y de la configuración de Playwright | `npm run typecheck` |
 | Construir para producción | `npm run build` |
 | Verificar todo (revisión, build, pruebas con cobertura y de principio a fin) | `npm run verify` |
 
@@ -280,7 +280,11 @@ Un archivo nuevo va en una de esas carpetas; `source-layout.spec.ts` falla si ap
 - **Regla de capas** ([`eslint-rules/layer-naming.js`](eslint-rules/layer-naming.js)): carpetas permitidas y nombres de archivo y de clase de [ADR-001, sección 2](../docs/adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture), por ejemplo `*.use-case.ts` con clase `*UseCase` o `<module>.config.ts` con `provide<Module>Feature()`. La tabla de carpetas y sufijos está en `eslint.config.js`; para cambiarla no hace falta tocar la regla.
 - **Límites entre módulos** (`eslint-plugin-boundaries`, en `eslint.config.js`): cada archivo de `src/app` se clasifica por carpeta y módulo, y solo se permiten los imports de la tabla de [ADR-001, sección 2](../docs/adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture). Un módulo de `features/` no importa archivos de otro; desde fuera solo se entra a un módulo con un `import()` dinámico de su `<module>.routes.ts` (carga diferida), y el `model` no usa paquetes como `@angular/*` o `rxjs`.
 - **cspell** ([configuración](cspell.json)): identificadores y comentarios con palabras en inglés; el texto visible entre etiquetas de las plantillas, en español. No revisa los textos entre comillas del código ni los atributos visibles como `placeholder`. Es una revisión aproximada y no reemplaza la revisión de código.
-- **Verificación de tipos de las pruebas** (`npm run typecheck`, es decir `tsc -p tsconfig.spec.json --noEmit`, `NFR-TST-002`): compila con TypeScript estricto todos los `*.spec.ts` de `src/` y los archivos que importan, sin generar nada. Hace falta porque Jest compila cada archivo sin revisar tipos y `ng build` deja fuera las pruebas: sin este paso, un error de tipos en una prueba no rompería nada. La protege `src/checks/quality/spec-typecheck.spec.ts`.
+- **Verificación de tipos de las pruebas** (`npm run typecheck`, `NFR-TST-002`): compila con TypeScript estricto, sin generar nada, en dos pasos:
+  - `tsc -p tsconfig.spec.json --noEmit`: todos los `*.spec.ts` de `src/` y los archivos que importan;
+  - `tsc -p tsconfig.e2e.json --noEmit`: las pruebas de principio a fin de `e2e/` y `playwright.config.ts`.
+
+  Hace falta porque Jest y Playwright compilan los archivos sin revisar tipos, y `ng build` deja fuera las pruebas: sin este paso, un error de tipos en una prueba no rompería nada. La protege `src/checks/quality/spec-typecheck.spec.ts`.
 - **Prettier**: formato uniforme del código (`src/`, salvo `index.html`; `e2e/`; `tests/`, y los archivos de configuración de la revisión, de Jest y de Playwright).
 
 Corregir el formato de Prettier automáticamente:

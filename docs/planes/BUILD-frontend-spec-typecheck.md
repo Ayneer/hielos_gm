@@ -69,7 +69,7 @@ El backend no cambia.
 
 ## Riesgos y pendientes
 
-- `e2e/*.e2e.ts` y `playwright.config.ts` no están en `tsconfig.spec.json`, así que este paso tampoco revisa sus tipos. Playwright los compila sin verificar tipos. Si se quiere cubrirlos, haría falta un `tsconfig.e2e.json` en otro cambio.
+- `e2e/*.e2e.ts` y `playwright.config.ts` no están en `tsconfig.spec.json`, así que este paso tampoco revisa sus tipos. Playwright los compila sin verificar tipos. Resuelto en [BUILD-frontend-e2e-typecheck](BUILD-frontend-e2e-typecheck.md) con `tsconfig.e2e.json`.
 - `npm run lint` tarda unos segundos más, porque compila las pruebas completas.
 
 ## Commit sugerido
