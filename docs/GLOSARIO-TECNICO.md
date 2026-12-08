@@ -71,6 +71,7 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | Interceptor | Pieza de Angular que revisa o modifica todas las solicitudes HTTP, por ejemplo, para agregar la clave de idempotencia o manejar errores. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Inversión de dependencias | Principio de diseño: el código de alto nivel (el caso de uso) depende de una interfaz que él define, no de la implementación concreta (el adaptador). Es la base de los puertos. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | ISO 8601 | Formato estándar de fechas y horas, por ejemplo, `2026-12-07T12:30:00-05:00`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| `isolatedModules` | Opción de TypeScript que exige que cada archivo se pueda compilar por separado. Jest la usa para compilar rápido, archivo por archivo y sin revisar tipos; por eso los tipos de las pruebas los revisa `tsc`. | `NFR-TST-002` |
 | JaCoCo | Herramienta que mide la cobertura de las pruebas en Java. Genera un reporte HTML y XML, y hace fallar el build si la cobertura baja del umbral. | `NFR-TST-001` |
 | JDBC | Forma clásica (bloqueante) de conectar Java con una base relacional. Solo se usa para que Flyway ejecute las migraciones. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Jest | Herramienta para ejecutar las pruebas unitarias y de componentes del frontend. Su configuración propia, con el umbral de cobertura, está en `frontend/jest.config.js`. | `NFR-FE-001`, `NFR-TST-002` |
@@ -135,6 +136,7 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | Token de inyección | Identificador con el que Angular entrega una dependencia; una clase abstracta o un `InjectionToken` cumplen este papel. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Transacción | Grupo de cambios en la base que se confirman todos juntos o no se registra ninguno. | `NFR-DATA-002` |
 | Trazabilidad | Relación verificable entre un criterio de aceptación y la prueba que lo demuestra. Aquí, el nombre visible de cada prueba empieza con el ID de su requisito. | `NFR-TST-001` |
+| `tsc` | Compilador de TypeScript. En el frontend, `npm run typecheck` lo ejecuta con `-p tsconfig.spec.json --noEmit` para revisar los tipos de las pruebas sin generar archivos. | `NFR-TST-002` |
 | TypeScript estricto | Lenguaje del frontend con la revisión de tipos más exigente activada. | `NFR-FE-001` |
 | Umbral de cobertura | Porcentaje mínimo de cobertura por debajo del cual el build falla. Es 80 % de líneas y de ramas; el 100 % es la meta. En el frontend es `coverageThreshold` de Jest. | `NFR-TST-001`, `NFR-TST-002` |
 | Variable de entorno | Valor de configuración que se da al programa desde fuera del código, como la URL o la contraseña de la base. | [ADR-001](adr/ADR-001-arquitectura-base.md) |

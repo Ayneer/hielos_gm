@@ -344,6 +344,8 @@ La clave es la **inversión de dependencias**: el caso de uso no depende del ada
 
 **Por qué.** Fue elección del negocio. El costo, dicho con honestidad: dependemos de paquetes de la comunidad que deben publicar versión compatible con cada Angular nuevo, y `@angular-builders/jest` arrastra `@angular-devkit/build-angular` (webpack), que trae avisos de `npm audit` en dependencias de desarrollo. No afectan lo que llega al navegador.
 
+**Detalle importante: Jest no verifica tipos.** Con `isolatedModules`, Jest compila cada archivo por separado y sin revisar tipos, porque así es mucho más rápido; y `ng build` deja fuera las pruebas. Por eso `npm run lint` ejecuta `npm run typecheck` (`tsc -p tsconfig.spec.json --noEmit`), que compila todas las pruebas con TypeScript estricto sin generar archivos, y `spec-typecheck.spec.ts` comprueba que el paso siga ahí y que ninguna prueba quede fuera (`NFR-TST-002`). Se reparte el trabajo: Jest ejecuta rápido y `tsc` revisa los tipos.
+
 > **Dilo así:** "Usamos Jest por decisión del equipo, sabiendo que Angular 22 empuja Vitest. El riesgo es depender de builders de la comunidad en cada actualización, y está registrado en el plan de `NFR-FE-001`."
 
 **Conceptos clave:** ejecutor de pruebas, jsdom, riesgo de dependencia de terceros, deuda técnica consciente.
