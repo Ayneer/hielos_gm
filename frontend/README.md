@@ -309,3 +309,17 @@ parseCop('$ 12.500').toApi(); // "12500.00"
 ```
 
 `src/checks/contracts/money-contract.spec.ts` lee el contrato OpenAPI y comprueba que `toApi()` cumple el patrón del esquema `Money`.
+
+## Fechas de negocio: `business-date.helper.ts`
+
+Las fechas se muestran y se envían en la zona del negocio, `America/Bogota`, sin importar la zona del dispositivo (`NFR-DATA-005`): nada de `getDate()`, `getHours()` ni `toLocaleString()` sin zona. [`business-date.helper.ts`](src/app/shared/helpers/business-date.helper.ts) usa `Intl.DateTimeFormat` con `timeZone: 'America/Bogota'`, y sus funciones reciben el instante en lugar de leer la hora actual:
+
+```ts
+const instant = new Date('2026-12-08T04:59:00Z');
+businessDateOf(instant); // "2026-12-07" (esquema BusinessDate)
+toApiInstant(instant); // "2026-12-07T23:59:00-05:00" (esquema Instant)
+formatBusinessDateTime(instant); // "07/12/2026 23:59"
+startOfBusinessDay('2026-12-07'); // 2026-12-07T05:00:00.000Z
+```
+
+Los instantes y las fechas inválidas lanzan `RangeError`. La prueba con el dispositivo en otra zona ejecuta el helper en otro proceso de Node con `TZ` en Tokio, Los Ángeles y UTC, porque Jest da a cada archivo una copia de `process.env` y cambiar `TZ` ahí no cambia la zona. `src/checks/contracts/business-date-contract.spec.ts` comprueba que las salidas cumplen los esquemas `BusinessDate` e `Instant` del contrato OpenAPI.

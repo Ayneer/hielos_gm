@@ -261,6 +261,22 @@ String json = charged.toApiString();             // "12334.00"; el cero siempre 
 - `Money.parse` y `Money.of(BigDecimal)` rechazan más de 2 decimales en lugar de redondearlos. Las entradas inválidas, los nulos y la división por cero lanzan `IllegalArgumentException`.
 - Pruebas: `MoneyTests`, que también lee el contrato OpenAPI y comprueba que su patrón acepta las salidas de `Money`.
 
+## Fechas: `BusinessTime`
+
+Las fechas de negocio se calculan en `America/Bogota` (`NFR-DATA-005`), nunca con la zona del servidor ni con `LocalDateTime.now()`. [`co.hielosgm.shared.BusinessTime`](src/main/java/co/hielosgm/shared/BusinessTime.java) recibe el `java.time.Clock` que registra [`TimeConfiguration`](src/main/java/co/hielosgm/TimeConfiguration.java) (el reloj del sistema en UTC); en las pruebas se usa `Clock.fixed`:
+
+```java
+BusinessTime time = new BusinessTime(Clock.fixed(Instant.parse("2026-12-08T04:59:59Z"), ZoneOffset.UTC));
+time.today();                                          // 2026-12-07: aún es 7 de diciembre en Bogotá
+BusinessTime.toApiString(time.now());                  // "2026-12-07T23:59:59-05:00"
+BusinessTime.endOfDay(LocalDate.parse("2026-12-07")); // 2026-12-08T05:00:00Z, exclusivo
+EventTime event = time.capture(effectiveAt);           // fecha efectiva y fecha de captura
+```
+
+- Los formatos siguen los esquemas `BusinessDate` e `Instant` del contrato [OpenAPI](../docs/openapi/hielos-gm.yaml): `parseInstant` exige desfase y `parseDate` exige `AAAA-MM-DD` con un día que exista. Las entradas inválidas y los nulos lanzan `IllegalArgumentException`.
+- [`EventTime`](src/main/java/co/hielosgm/shared/EventTime.java) guarda `effectiveAt` y `recordedAt` tal como llegan; las reglas sobre fechas futuras o retroactivas son de cada requisito.
+- Pruebas: `BusinessTimeTests` (medianoche, fin de mes y de año, JVM en otra zona y contrato OpenAPI), `EventTimeTests` y `TimeConfigurationTests`.
+
 ## Verificación automática
 
 En cada pull request y en cada push a `main`, el job `backend` de GitHub Actions ([flujo de trabajo](../.github/workflows/verify.yml), [ADR-002](../docs/adr/ADR-002-verificacion-automatica.md)) ejecuta en Ubuntu, con Temurin 25:

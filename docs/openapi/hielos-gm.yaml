@@ -10,6 +10,27 @@ servers:
 paths: {}
 components:
   schemas:
+    BusinessDate:
+      type: string
+      format: date
+      pattern: '^\d{4}-\d{2}-\d{2}$'
+      examples:
+        - '2026-12-07'
+      description: >-
+        Fecha de negocio sin hora, con el formato AAAA-MM-DD (NFR-DATA-005). Se interpreta en la zona
+        del negocio, America/Bogota: el día empieza a las 00:00 de Bogotá, sin importar la zona del
+        dispositivo ni la del servidor.
+    Instant:
+      type: string
+      format: date-time
+      pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$'
+      examples:
+        - '2026-12-07T23:59:59-05:00'
+      description: >-
+        Instante en ISO 8601 con segundos y desfase obligatorio, Z o ±hh:mm (NFR-DATA-005). Un
+        instante sin desfase se rechaza. Las respuestas lo escriben con el desfase de America/Bogota
+        (-05:00); la fecha de negocio de un instante es su fecha en Bogotá. Cada dato conserva la
+        fecha efectiva (effectiveAt) y la fecha de captura (recordedAt) como instantes.
     Money:
       type: string
       pattern: '^-?\d+\.\d{2}$'

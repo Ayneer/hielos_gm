@@ -26,6 +26,7 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
    - [Dinero exacto: `Money`](#34-dinero-exacto-money)
    - [Transacciones y concurrencia](#35-transacciones-y-concurrencia)
    - [Idempotencia](#36-idempotencia)
+   - [Fechas de negocio en `America/Bogota`](#37-fechas-de-negocio-en-americabogota)
 4. [Frontend](#4-frontend)
    - [Angular 22 y carga diferida](#41-angular-22-y-carga-diferida)
    - [Clean Architecture en el frontend](#42-clean-architecture-en-el-frontend)
@@ -291,6 +292,28 @@ La clave es la **inversión de dependencias**: el caso de uso no depende del ada
 > **Dilo así:** "Toda operación que crea efectos acepta `Idempotency-Key`. Un reintento por red lenta no duplica la venta: la base rechaza la segunda clave por restricción única y devolvemos el resultado original."
 
 **Conceptos clave:** idempotencia, *at-least-once delivery*, restricción única como mecanismo de deduplicación.
+
+### 3.7 Fechas de negocio en `America/Bogota`
+
+**Estado:** implementado en backend y frontend (`NFR-DATA-005`), con los esquemas `BusinessDate` e `Instant` del contrato [OpenAPI](openapi/hielos-gm.yaml). Backend: [`BusinessTime`](../backend/src/main/java/co/hielosgm/shared/BusinessTime.java), [`EventTime`](../backend/src/main/java/co/hielosgm/shared/EventTime.java) y [`TimeConfiguration`](../backend/src/main/java/co/hielosgm/TimeConfiguration.java). Frontend: [`business-date.helper.ts`](../frontend/src/app/shared/helpers/business-date.helper.ts) y `src/checks/contracts/business-date-contract.spec.ts`. Las columnas `timestamptz` y `date` llegan con la primera migración.
+
+**Qué es.** Un **instante** es un momento único en el tiempo, igual en todo el mundo; una **fecha de negocio** es el día del calendario en que ese instante cae en Bogotá. Cada dato guarda dos instantes: la **fecha efectiva** (`effectiveAt`, cuándo ocurrió) y la **fecha de captura** (`recordedAt`, cuándo se registró).
+
+**Por qué.** Una venta a las 11:30 p. m. en Bogotá ya es el día siguiente en UTC. Si el servidor o el teléfono usan otra zona, la venta caería en otro día, y los informes diarios, los cierres y el vencimiento de cotizaciones (`FR-COM-003`) saldrían mal. Y sin la fecha efectiva separada de la de captura, la migración no podría cargar movimientos de meses atrás sin falsear las métricas.
+
+**Cómo funciona aquí.**
+- La zona es fija, `America/Bogota`, en una sola constante de cada lado.
+- Backend: `BusinessTime` recibe un `java.time.Clock` inyectado; en producción es el reloj del sistema en UTC y en las pruebas `Clock.fixed`, así se prueba un segundo antes y después de medianoche. Ignora la zona del reloj y la zona por defecto de la JVM.
+- El día empieza a las 00:00 de Bogotá y su fin es exclusivo: `endOfDay` es el inicio del día siguiente, así ningún instante queda fuera de un rango.
+- La API usa ISO 8601 con desfase obligatorio (`2026-12-07T23:59:59-05:00`) y fechas `AAAA-MM-DD`; un instante sin desfase se rechaza porque no se sabe a qué momento se refiere.
+- Frontend: los helpers usan `Intl.DateTimeFormat` con `timeZone: 'America/Bogota'`, nunca los métodos locales de `Date`. La prueba de "dispositivo en otra zona" ejecuta el helper en otro proceso de Node con `TZ` en Tokio, Los Ángeles y UTC, comprueba que la zona sí cambió y que el resultado es el mismo. Se hace en otro proceso porque Jest da a cada archivo una copia de `process.env`, y cambiar `TZ` ahí no cambia la zona.
+- Ninguna regla sobre fechas futuras o retroactivas vive aquí: `EventTime` guarda las dos y cada requisito decide sus límites.
+
+**Por qué no la zona del servidor ni `LocalDateTime`.** La zona del servidor cambia según dónde se despliegue (en la nube suele ser UTC), y un `LocalDateTime` no dice a qué momento real se refiere. Guardar instantes y calcular la fecha en una zona explícita da el mismo resultado en cualquier máquina.
+
+> **Dilo así:** "Guardamos instantes y calculamos la fecha de negocio en `America/Bogota` con un reloj inyectable. Así las pruebas fijan la hora a las 23:59:59 y la fecha no depende ni del servidor ni del teléfono. Cada dato conserva cuándo ocurrió y cuándo se registró."
+
+**Conceptos clave:** instante frente a fecha local, UTC y desfase, reloj inyectable, rango semiabierto `[inicio, fin)`, ISO 8601.
 
 ---
 
