@@ -13,7 +13,8 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "e2e": "playwright test",
-    "lint": "eslint . && cspell lint --no-progress && prettier --check \"src/**/*.{ts,html,scss}\" \"!src/index.html\" eslint-rules eslint.config.js cspell.json jest.config.js playwright.config.ts e2e tests",
+    "lint": "eslint . && cspell lint --no-progress && prettier --check \"src/**/*.{ts,html,scss}\" \"!src/index.html\" eslint-rules eslint.config.js cspell.json jest.config.js playwright.config.ts e2e tests && npm run typecheck",
+    "typecheck": "tsc -p tsconfig.spec.json --noEmit",
     "verify": "npm run lint && ng build --configuration production && ng test --coverage && npm run e2e"
   },
   "dependencies": {
