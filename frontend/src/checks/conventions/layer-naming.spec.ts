@@ -6,9 +6,9 @@ import { parser } from 'typescript-eslint';
 // ESLint clones rule options with structuredClone, which the jsdom test environment lacks.
 globalThis.structuredClone ??= (value) => deserialize(serialize(value));
 
-const projectRoot = join(__dirname, '..');
-const layerNaming = require('../eslint-rules/layer-naming.js') as Rule.RuleModule;
-const projectConfig = require('../eslint.config.js') as Linter.Config[];
+const projectRoot = join(__dirname, '..', '..', '..');
+const layerNaming = require('../../../eslint-rules/layer-naming.js') as Rule.RuleModule;
+const projectConfig = require('../../../eslint.config.js') as Linter.Config[];
 
 const sampleTable = {
   layers: [

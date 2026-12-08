@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const projectRoot = join(__dirname, '..');
+const projectRoot = join(__dirname, '..', '..', '..');
 const fixtureConfig = join(
   projectRoot,
   'tests',

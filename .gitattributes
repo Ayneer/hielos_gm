@@ -1,0 +1,7 @@
+# Text files are stored and checked out with LF, the line ending that Prettier and the Linux
+# verification expect, whatever core.autocrlf says on each machine. Windows scripts keep CRLF.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.jar binary
+*.ico binary

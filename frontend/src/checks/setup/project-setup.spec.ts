@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as ts from 'typescript';
 
-const projectRoot = join(__dirname, '..');
+const projectRoot = join(__dirname, '..', '..', '..');
 
 function readProjectFile(relativePath: string): string {
   return readFileSync(join(projectRoot, relativePath), 'utf8');
@@ -101,6 +101,8 @@ describe('NFR-FE-001 project setup', () => {
 
   it('NFR-FE-001 loads Bootstrap for the responsive layout', () => {
     expect(packageJson.dependencies['bootstrap']).toBe('5.3.9');
-    expect(readProjectFile('src/styles.scss')).toMatch(/^@use 'bootstrap\/scss\/bootstrap';$/m);
+    expect(readProjectFile('src/styles/styles.scss')).toMatch(
+      /^@use 'bootstrap\/scss\/bootstrap';$/m,
+    );
   });
 });

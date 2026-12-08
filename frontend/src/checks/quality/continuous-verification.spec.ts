@@ -7,8 +7,8 @@ import { parse } from 'yaml';
 // below 80 %. The GitHub Actions workflow (ADR-002) runs the same command as a developer machine;
 // these rules read the real workflow and reject any change that would weaken it.
 
-const projectRoot = join(__dirname, '..');
-const workflowPath = join(__dirname, '..', '..', '.github', 'workflows', 'verify.yml');
+const projectRoot = join(__dirname, '..', '..', '..');
+const workflowPath = join(projectRoot, '..', '.github', 'workflows', 'verify.yml');
 
 type YamlMap = Record<string, unknown>;
 

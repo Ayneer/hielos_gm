@@ -23,14 +23,17 @@ hielos-gm/
 │   └── adr/
 ├── frontend/
 │   ├── README.md
-│   └── aplicación Angular 22
+│   └── aplicación Angular 22 (raíz de src/ en ADR-001, sección 2)
 ├── backend/
 │   ├── README.md
 │   └── aplicación reactiva Spring Boot (WebFlux)
 ├── compose.yaml
 ├── README.md
+├── .gitattributes
 └── .gitignore
 ```
+
+`.gitattributes` guarda y saca del repositorio los archivos de texto con fin de línea LF, que es lo que esperan Prettier y la verificación en Linux, aunque el equipo tenga `core.autocrlf=true`. Los scripts de Windows (`*.bat`, `*.cmd`) se mantienen con CRLF.
 
 Los documentos, diagramas, OpenAPI y decisiones de arquitectura viven en `docs/`. El código fuente vive solo en `frontend/` o `backend/`. La configuración compartida del proyecto puede estar en la raíz, como la verificación automática en `.github/workflows/` ([ADR-002](adr/ADR-002-verificacion-automatica.md)).
 

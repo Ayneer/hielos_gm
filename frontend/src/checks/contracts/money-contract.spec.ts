@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
-import { Money } from './app/shared/model/money.model';
+import { Money } from '../../app/shared/model/money.model';
 
 // NFR-DATA-001: the frontend sends amounts in the format of the Money schema of the OpenAPI
 // contract, and follows the rounding policy that the schema documents.
 
-const contractPath = join(__dirname, '..', '..', 'docs', 'openapi', 'hielos-gm.yaml');
+const contractPath = join(__dirname, '..', '..', '..', '..', 'docs', 'openapi', 'hielos-gm.yaml');
 
 interface MoneySchema {
   type: string;

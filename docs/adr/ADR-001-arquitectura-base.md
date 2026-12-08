@@ -2,7 +2,7 @@
 
 **Estado:** aceptado  
 **Fecha:** 2026-12-07  
-**Cambios:** 2026-12-07, se agrega la sección 2 (Clean Architecture dentro de cada módulo), con sus sufijos de nombres y la estructura completa del frontend. 2026-12-07, se precisan las dependencias del frontend que la tabla de la sección 2 no cubría y se registra la herramienta que las verifica (plan de [NFR-MNT-002, frontend](../planes/NFR-MNT-002-frontend.md)). 2026-12-07, la cobertura mínima pasa de 100 % de la lógica de negocio a 80 % de todo el código, con el 100 % como meta (plan de [NFR-TST-001, backend](../planes/NFR-TST-001-backend.md)). 2026-12-07, la sección 3 enlaza el contrato OpenAPI `docs/openapi/hielos-gm.yaml`, creado con su esquema `Money` (plan de [NFR-DATA-001, backend](../planes/NFR-DATA-001-backend.md)).  
+**Cambios:** 2026-12-07, se agrega la sección 2 (Clean Architecture dentro de cada módulo), con sus sufijos de nombres y la estructura completa del frontend. 2026-12-07, se precisan las dependencias del frontend que la tabla de la sección 2 no cubría y se registra la herramienta que las verifica (plan de [NFR-MNT-002, frontend](../planes/NFR-MNT-002-frontend.md)). 2026-12-07, la cobertura mínima pasa de 100 % de la lógica de negocio a 80 % de todo el código, con el 100 % como meta (plan de [NFR-TST-001, backend](../planes/NFR-TST-001-backend.md)). 2026-12-07, la sección 3 enlaza el contrato OpenAPI `docs/openapi/hielos-gm.yaml`, creado con su esquema `Money` (plan de [NFR-DATA-001, backend](../planes/NFR-DATA-001-backend.md)). 2026-12-07, la sección 2 fija la raíz de `frontend/src/`: solo `main.ts`, `main.spec.ts` e `index.html`, con las carpetas `app/`, `styles/` y `checks/<topic>/` ([plan de la reorganización](../planes/REFACTOR-frontend-src-layout.md)).  
 **Requisitos relacionados:** [NFR-MNT-001](../requisitos/00-no-funcionales.md#nfr-mnt-001--idioma-técnico-y-de-documentación), [NFR-MNT-002](../requisitos/00-no-funcionales.md#nfr-mnt-002--módulos-con-límites-de-dominio-claros), [NFR-TST-001](../requisitos/00-no-funcionales.md#nfr-tst-001--pruebas-del-backend), [NFR-TST-002](../requisitos/00-no-funcionales.md#nfr-tst-002--pruebas-del-frontend), [NFR-DATA-001](../requisitos/00-no-funcionales.md#nfr-data-001--importes-en-cop-con-decimales), [NFR-DATA-002](../requisitos/00-no-funcionales.md#nfr-data-002--consistencia-transaccional), [NFR-DATA-003](../requisitos/00-no-funcionales.md#nfr-data-003--reintentos-sin-duplicados), [NFR-DATA-005](../requisitos/00-no-funcionales.md#nfr-data-005--fechas-de-negocio-en-americabogota), [NFR-OPS-003](../requisitos/00-no-funcionales.md#nfr-ops-003--concurrencia), [FR-ACC-009](../requisitos/01-acceso-sedes.md#fr-acc-009--administrador-inicial), [FR-ACC-002](../requisitos/01-acceso-sedes.md#fr-acc-002--crear-y-recuperar-contraseña-por-correo)
 
 Los términos técnicos de este documento se definen en el [glosario técnico](../GLOSARIO-TECNICO.md).
@@ -89,6 +89,24 @@ Reglas adicionales:
 - `co.hielosgm.shared` solo contiene tipos del modelo comunes (por ejemplo, `Money`) y utilidades sin dependencias de infraestructura.
 
 #### Frontend
+
+Raíz de `frontend/src/` (precisión del 2026-12-07):
+
+```text
+src/
+├── main.ts           punto de entrada
+├── main.spec.ts
+├── index.html
+├── app/              la aplicación (estructura abajo)
+├── styles/           estilos globales (styles.scss)
+└── checks/<topic>/   pruebas que revisan el proyecto, no la aplicación
+    ├── conventions/  nombres, idioma, capas y límites entre módulos
+    ├── quality/      cobertura, Playwright y verificación automática
+    ├── setup/        configuración del proyecto
+    └── contracts/    código frente al contrato OpenAPI
+```
+
+En la raíz de `src/` no hay otros archivos ni carpetas, y en `checks/` solo hay pruebas. Una prueba lo verifica (`src/checks/conventions/source-layout.spec.ts`). Las reglas de dependencias de esta sección solo se aplican a `src/app/`.
 
 Estructura de `frontend/src/app/`:
 
