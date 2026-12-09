@@ -7,7 +7,7 @@ import reactor.core.publisher.Mono;
  */
 public class RegisterSaleUseCase {
 
-    public Mono<String> register(String code) {
+    public Mono<String> execute(String code) {
         return Mono.just(code);
     }
 }

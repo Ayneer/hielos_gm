@@ -18,6 +18,6 @@ public class SaleController {
 
     @PostMapping("/api/v1/sales")
     public int register() {
-        return registerSale.register();
+        return registerSale.execute();
     }
 }

@@ -1,6 +1,6 @@
 package modulesfixture.invalid.adaptertootherinport.sales.adapter.persistence;
 
-import modulesfixture.invalid.adaptertootherinport.inventory.port.in.ReserveStockPort;
+import modulesfixture.invalid.adaptertootherinport.inventory.port.in.ReserveStockInPort;
 import modulesfixture.invalid.adaptertootherinport.sales.port.out.SaleRepositoryPort;
 
 /**
@@ -8,14 +8,14 @@ import modulesfixture.invalid.adaptertootherinport.sales.port.out.SaleRepository
  */
 public class SaleR2dbcAdapter implements SaleRepositoryPort {
 
-    private final ReserveStockPort reserveStock;
+    private final ReserveStockInPort reserveStock;
 
-    public SaleR2dbcAdapter(ReserveStockPort reserveStock) {
+    public SaleR2dbcAdapter(ReserveStockInPort reserveStock) {
         this.reserveStock = reserveStock;
     }
 
     @Override
     public int count() {
-        return reserveStock.reserve();
+        return reserveStock.execute();
     }
 }

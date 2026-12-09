@@ -1,12 +1,12 @@
 package modulesfixture.invalid.crossmoduleoutport.sales.usecase;
 
 import modulesfixture.invalid.crossmoduleoutport.inventory.port.out.StockRepositoryPort;
-import modulesfixture.invalid.crossmoduleoutport.sales.port.in.RegisterSalePort;
+import modulesfixture.invalid.crossmoduleoutport.sales.port.in.RegisterSaleInPort;
 
 /**
  * Uses an output port of another module.
  */
-public class RegisterSaleUseCase implements RegisterSalePort {
+public class RegisterSaleUseCase implements RegisterSaleInPort {
 
     private final StockRepositoryPort stock;
 
@@ -15,7 +15,7 @@ public class RegisterSaleUseCase implements RegisterSalePort {
     }
 
     @Override
-    public int register() {
+    public int execute() {
         return stock.count();
     }
 }

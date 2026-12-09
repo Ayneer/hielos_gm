@@ -6,7 +6,7 @@ import reactor.core.publisher.Mono;
 import transactionfixture.finance.model.InsufficientBalanceException;
 import transactionfixture.finance.port.in.AccountResult;
 import transactionfixture.finance.port.in.WithdrawCommand;
-import transactionfixture.finance.port.in.WithdrawPort;
+import transactionfixture.finance.port.in.WithdrawInPort;
 import transactionfixture.finance.port.out.AccountRepositoryPort;
 import transactionfixture.finance.port.out.CashMovementRepositoryPort;
 import transactionfixture.finance.port.out.FinanceCheckpointPort;
@@ -17,7 +17,7 @@ import transactionfixture.finance.port.out.FinanceCheckpointPort;
  */
 @Component
 @Transactional
-public class WithdrawUseCase implements WithdrawPort {
+public class WithdrawUseCase implements WithdrawInPort {
 
     private final AccountRepositoryPort accounts;
     private final CashMovementRepositoryPort cashMovements;
@@ -31,7 +31,7 @@ public class WithdrawUseCase implements WithdrawPort {
     }
 
     @Override
-    public Mono<AccountResult> withdraw(WithdrawCommand command) {
+    public Mono<AccountResult> execute(WithdrawCommand command) {
         return accounts.findForUpdate(command.accountId())
                 .flatMap(account -> checkpoint.reach(FinanceCheckpointPort.AFTER_LOCK).thenReturn(account))
                 .flatMap(account -> {

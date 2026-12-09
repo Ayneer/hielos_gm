@@ -85,7 +85,7 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
 **Cómo funciona aquí.** Cada módulo tiene los mismos paquetes. Siguiendo una venta de punta a punta:
 
 1. `controller/SaleController` recibe el HTTP con un `RegisterSaleRequest`, lo convierte en un `RegisterSaleCommand` y llama al puerto de entrada.
-2. `port/in/RegisterSalePort` es una interfaz: "registrar una venta". Es lo único que el controlador (y otros módulos) conocen.
+2. `port/in/RegisterSaleInPort` es una interfaz con un solo método, `execute`: "registrar una venta". Es lo único que el controlador (y otros módulos) conocen.
 3. `usecase/RegisterSaleUseCase` implementa ese puerto. Coordina el modelo, define la transacción y usa puertos de salida para lo externo.
 4. `port/out/SaleRepositoryPort` es otra interfaz: "guardar una venta". El caso de uso la usa sin saber cómo se guarda.
 5. `adapter/persistence/SaleR2dbcAdapter` implementa ese puerto con R2DBC. Convierte la entidad `Sale` del modelo en una fila `SaleRow` de la base.
@@ -105,11 +105,17 @@ La clave es la **inversión de dependencias**: el caso de uso no depende del ada
 
 **Estado:** implementado y verificado en el build (backend con ArchUnit, frontend con ESLint).
 
-**Qué es.** Cada clase lleva un sufijo que dice en qué capa está: `RegisterSalePort`, `RegisterSaleUseCase`, `SaleR2dbcAdapter`, `SaleController`, `RegisterSaleRequest`, `SaleRow`. La tabla completa está en [ADR-001, Nombres](adr/ADR-001-arquitectura-base.md#nombres).
+**Qué es.** Cada clase lleva un sufijo que dice en qué capa está: `RegisterSaleInPort`, `RegisterSaleUseCase`, `SaleR2dbcAdapter`, `SaleController`, `RegisterSaleRequest`, `SaleRow`. La tabla completa está en [ADR-001, Nombres](adr/ADR-001-arquitectura-base.md#nombres).
 
 **Para qué se usa.** Para que al leer un nombre sepas su rol sin abrir el archivo, y para que una herramienta pueda comprobar automáticamente que cada cosa está donde debe.
 
-**Por qué no el sufijo `Service`.** "Servicio" no dice nada: en muchos proyectos una clase `SaleService` termina siendo caso de uso, repositorio y utilidades a la vez. Prohibirlo obliga a decidir si algo es un caso de uso (`UseCase`) o un adaptador (`Adapter`). Los puertos de entrada y salida comparten el sufijo `Port` y se distinguen por su paquete (`port.in` o `port.out`).
+**Por qué no el sufijo `Service`.** "Servicio" no dice nada: en muchos proyectos una clase `SaleService` termina siendo caso de uso, repositorio y utilidades a la vez. Prohibirlo obliga a decidir si algo es un caso de uso (`UseCase`) o un adaptador (`Adapter`). Los puertos de entrada terminan en `InPort` y los de salida en `Port`.
+
+**Puertos de entrada: `InPort` y un solo `execute`.** Un puerto de entrada es una sola acción del negocio y su nombre ya la dice, así que su único método se llama `execute`: `registerSale.execute(command)` y no `registerSale.register(command)`, que repite el nombre. El sufijo `InPort` los distingue de los de salida dentro del caso de uso, que usa los dos. Un puerto de salida, en cambio, puede tener varios métodos (`save`, `findById`) y conserva `Port`, porque su nombre ya dice qué representa (`SaleRepositoryPort`, `MailSenderPort`).
+
+**Por qué existe el puerto de entrada si solo tiene una implementación.** No es para cambiar de implementación, sino para marcar la frontera del módulo. Cuando ventas necesita reservar inventario, importa `inventory.port.in.ReserveStockInPort` y nunca `inventory.usecase.ReserveStockUseCase`. Así ventas solo conoce el contrato ("reserva esto y te devuelvo esto") y no el constructor, los puertos de salida ni la transacción de la clase concreta. Inventario puede reorganizarse por dentro sin romper a ventas, la prueba de ventas usa un doble del puerto, y la regla de límites queda simple: desde otro módulo solo se importa `port.in`. Para los casos de uso que solo llama el controlador, la ganancia es menor y se mantiene por consistencia.
+
+**`Command`, `Query` y `Result`.** Son los datos del puerto de entrada, nombrados por su papel y no por cómo están hechos (todos son `record`). Un `Command` es una orden que cambia datos ("registra esta venta"); un `Query` es una pregunta que solo lee ("¿qué ventas hubo esta semana?"), y un `Result` es lo que se devuelve. La idea viene de CQRS. Con solo leer la firma se sabe si una operación escribe o solo consulta. No se llaman `Request` ni `Response`, porque esos nombres son de los DTO HTTP del `controller`, que siguen el contrato OpenAPI.
 
 > **Dilo así:** "Los sufijos son parte del contrato de la arquitectura, no una preferencia de estilo: dicen la capa de cada clase y una prueba los verifica. Evitamos `Service` a propósito, porque es el nombre donde suele terminar todo lo que no se decidió dónde va."
 
@@ -424,10 +430,10 @@ La clave es la **inversión de dependencias**: el caso de uso no depende del ada
 
 **Las dos herramientas.**
 - **Checkstyle** ([configuración](../backend/config/checkstyle/checkstyle.xml)) lee el código fuente como texto y revisa estilo e idioma: sin tildes ni `ñ` en los nombres, sin palabras comunes en español como `venta` o `cliente`, sangría de 4 espacios, sin `import *` y líneas de hasta 120 caracteres. Los textos entre comillas no se revisan, porque ahí van los mensajes en español para el usuario.
-- **ArchUnit** analiza las clases ya compiladas y revisa la arquitectura: en qué paquete está cada clase y cómo se llama. Por ejemplo, que todo lo de `port.in` termine en `Port`, o que una clase con `@RestController` esté en `controller` y termine en `Controller`. Checkstyle no puede hacer esto porque no entiende paquetes ni anotaciones.
+- **ArchUnit** analiza las clases ya compiladas y revisa la arquitectura: en qué paquete está cada clase y cómo se llama. Por ejemplo, que todo lo de `port.in` termine en `InPort` y tenga un solo método `execute`, o que una clase con `@RestController` esté en `controller` y termine en `Controller`. Checkstyle no puede hacer esto porque no entiende paquetes ni anotaciones.
 
 **¿Por qué hay tantos archivos en `test/`?** Porque **una regla también hay que probarla**. Si solo corres la regla sobre el código actual y no encuentra nada, no sabes si el código está bien o si la regla no funciona. Hoy casi no hay código, así que pasaría siempre. Por eso se usan **fixtures**, código de ejemplo creado solo para las pruebas:
-- `conventionsfixture/` es un mini módulo de ventas inventado, con clases **correctas** (`RegisterSalePort`, `RegisterSaleUseCase`, `SaleR2dbcAdapter`) y clases **incorrectas a propósito** (un `RegisterSaleService`, un paquete `service`).
+- `conventionsfixture/` es un mini módulo de ventas inventado, con clases **correctas** (`RegisterSaleInPort`, `RegisterSaleUseCase`, `SaleR2dbcAdapter`) y clases **incorrectas a propósito** (un `RegisterSaleService`, un paquete `service`).
 - `resources/nfr-mnt-001/checkstyle/` tiene archivos con un error cada uno (un identificador en español, una `ñ`, un comentario con tilde).
 
 Cada prueba hace esto: "le paso este ejemplo malo a la regla y espero que falle", y "le paso el bueno y espero que pase". Si alguien rompe la regla, por ejemplo al borrar una línea del XML de Checkstyle, la prueba se pone en rojo.

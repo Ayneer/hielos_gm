@@ -4,10 +4,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Mono;
 import transactionfixture.finance.port.in.SettleSaleCommand;
-import transactionfixture.finance.port.in.SettleSalePort;
+import transactionfixture.finance.port.in.SettleSaleInPort;
 import transactionfixture.sales.model.Sale;
 import transactionfixture.sales.port.in.RegisterSaleCommand;
-import transactionfixture.sales.port.in.RegisterSalePort;
+import transactionfixture.sales.port.in.RegisterSaleInPort;
 import transactionfixture.sales.port.in.SaleResult;
 import transactionfixture.sales.port.out.AuditLogPort;
 import transactionfixture.sales.port.out.SaleCheckpointPort;
@@ -20,16 +20,16 @@ import transactionfixture.sales.port.out.StockRepositoryPort;
  */
 @Component
 @Transactional
-public class RegisterSaleUseCase implements RegisterSalePort {
+public class RegisterSaleUseCase implements RegisterSaleInPort {
 
     private final SaleRepositoryPort sales;
     private final StockRepositoryPort stock;
     private final AuditLogPort audit;
-    private final SettleSalePort settleSale;
+    private final SettleSaleInPort settleSale;
     private final SaleCheckpointPort checkpoint;
 
     public RegisterSaleUseCase(SaleRepositoryPort sales, StockRepositoryPort stock, AuditLogPort audit,
-            SettleSalePort settleSale, SaleCheckpointPort checkpoint) {
+            SettleSaleInPort settleSale, SaleCheckpointPort checkpoint) {
         this.sales = sales;
         this.stock = stock;
         this.audit = audit;
@@ -38,10 +38,10 @@ public class RegisterSaleUseCase implements RegisterSalePort {
     }
 
     @Override
-    public Mono<SaleResult> register(RegisterSaleCommand command) {
+    public Mono<SaleResult> execute(RegisterSaleCommand command) {
         return sales.create(Sale.pending())
                 .flatMap(sale -> stock.take(command.productId(), command.quantity())
-                        .then(settleSale.settle(new SettleSaleCommand(command.accountId(), command.amount())))
+                        .then(settleSale.execute(new SettleSaleCommand(command.accountId(), command.amount())))
                         .flatMap(account -> checkpoint.reach(SaleCheckpointPort.AFTER_CASH_AND_INVENTORY)
                                 .then(Mono.defer(() -> sales.save(sale.complete())))
                                 .flatMap(completed -> audit.record(completed.id(), command.auditNote())

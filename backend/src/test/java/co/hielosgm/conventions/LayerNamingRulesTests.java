@@ -15,6 +15,9 @@ import org.junit.jupiter.params.provider.CsvSource;
 /**
  * NFR-MNT-001: class names follow the layer suffixes of ADR-001, section 2.
  *
+ * <p>Input ports end with {@code InPort} and declare a single method named {@code execute}; output
+ * ports end with {@code Port}.
+ *
  * <p>The sample module {@code sales} under {@code conventionsfixture} is evaluated with the
  * same rules as the production code, and the test asserts exactly which rules report each sample.
  * The samples live outside {@code co.hielosgm} so that Spring component scanning never loads them.
@@ -33,8 +36,14 @@ class LayerNamingRulesTests {
     @CsvSource(delimiter = '|', value = {
         "unknownlayer               | layerPackages",
         "unknownportdirection       | layerPackages suffixPlacement",
-        "inportwithoutsuffix        | portInterfaceSuffix",
-        "outportwithoutsuffix       | portInterfaceSuffix",
+        "inportwithoutsuffix        | inPortSuffix",
+        "inportwithportsuffix       | inPortSuffix",
+        "outportwithoutsuffix       | outPortSuffix",
+        "outportwithinportsuffix    | outPortSuffix suffixPlacement",
+        "inportwithoutexecute       | inPortSingleExecute",
+        "inportwithtwomethods       | inPortSingleExecute",
+        "inportwithoutmethod        | inPortSingleExecute",
+        "inportwithdefaultmethod    | inPortSingleExecute",
         "portdatawithoutsuffix      | portDataSuffix",
         "usecasewithoutsuffix       | useCaseNaming",
         "usecasewithoutport         | useCaseNaming",
