@@ -1,11 +1,11 @@
 package modulesfixture.invalid.controllertousecase.sales.usecase;
 
-import modulesfixture.invalid.controllertousecase.sales.port.in.RegisterSalePort;
+import modulesfixture.invalid.controllertousecase.sales.port.in.RegisterSaleInPort;
 
-public class RegisterSaleUseCase implements RegisterSalePort {
+public class RegisterSaleUseCase implements RegisterSaleInPort {
 
     @Override
-    public int register() {
+    public int execute() {
         return 1;
     }
 }

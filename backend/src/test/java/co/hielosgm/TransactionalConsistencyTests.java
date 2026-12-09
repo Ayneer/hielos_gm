@@ -28,12 +28,12 @@ import transactionfixture.TransactionFixtureConfiguration;
 import transactionfixture.finance.model.InsufficientBalanceException;
 import transactionfixture.finance.port.in.AccountResult;
 import transactionfixture.finance.port.in.CorrectBalanceCommand;
-import transactionfixture.finance.port.in.CorrectBalancePort;
+import transactionfixture.finance.port.in.CorrectBalanceInPort;
 import transactionfixture.finance.port.in.WithdrawCommand;
-import transactionfixture.finance.port.in.WithdrawPort;
+import transactionfixture.finance.port.in.WithdrawInPort;
 import transactionfixture.finance.port.out.FinanceCheckpointPort;
 import transactionfixture.sales.port.in.RegisterSaleCommand;
-import transactionfixture.sales.port.in.RegisterSalePort;
+import transactionfixture.sales.port.in.RegisterSaleInPort;
 import transactionfixture.sales.port.out.SaleCheckpointPort;
 
 /**
@@ -57,13 +57,13 @@ class TransactionalConsistencyTests {
     private static final BigDecimal INITIAL_BALANCE = new BigDecimal("100.00");
 
     @Autowired
-    private RegisterSalePort registerSale;
+    private RegisterSaleInPort registerSale;
 
     @Autowired
-    private WithdrawPort withdraw;
+    private WithdrawInPort withdraw;
 
     @Autowired
-    private CorrectBalancePort correctBalance;
+    private CorrectBalanceInPort correctBalance;
 
     @Autowired
     private FaultPlan faultPlan;
@@ -94,7 +94,7 @@ class TransactionalConsistencyTests {
     @Test
     @DisplayName("NFR-DATA-002: a sale saves cash, inventory, balance, state and audit together")
     void successSavesEverything() {
-        StepVerifier.create(registerSale.register(sale("sale 1")))
+        StepVerifier.create(registerSale.execute(sale("sale 1")))
                 .assertNext(result -> {
                     assertThat(result.status()).isEqualTo("COMPLETED");
                     assertThat(result.accountBalance()).isEqualByComparingTo("130.00");
@@ -114,7 +114,7 @@ class TransactionalConsistencyTests {
     void failureAfterCashAndInventoryLeavesNothing() {
         faultPlan.failAt(SaleCheckpointPort.AFTER_CASH_AND_INVENTORY);
 
-        StepVerifier.create(registerSale.register(sale("sale 1")))
+        StepVerifier.create(registerSale.execute(sale("sale 1")))
                 .expectErrorSatisfies(error -> assertThat(error).isInstanceOf(IllegalStateException.class)
                         .hasMessageContaining(SaleCheckpointPort.AFTER_CASH_AND_INVENTORY))
                 .verify(TIMEOUT);
@@ -125,7 +125,7 @@ class TransactionalConsistencyTests {
     @Test
     @DisplayName("NFR-DATA-002: a failure in the audit, the last step, leaves nothing saved")
     void failureInAuditLeavesNothing() {
-        StepVerifier.create(registerSale.register(sale(null)))
+        StepVerifier.create(registerSale.execute(sale(null)))
                 .expectError(DataIntegrityViolationException.class)
                 .verify(TIMEOUT);
 
@@ -137,7 +137,7 @@ class TransactionalConsistencyTests {
     void failureInsideOtherModuleUndoesBoth() {
         faultPlan.failAt(FinanceCheckpointPort.AFTER_CASH);
 
-        StepVerifier.create(registerSale.register(sale("sale 1")))
+        StepVerifier.create(registerSale.execute(sale("sale 1")))
                 .expectErrorSatisfies(error -> assertThat(error).hasMessageContaining(FinanceCheckpointPort.AFTER_CASH))
                 .verify(TIMEOUT);
 
@@ -149,7 +149,7 @@ class TransactionalConsistencyTests {
     void cancellationLeavesNothing() {
         faultPlan.hangAt(SaleCheckpointPort.AFTER_CASH_AND_INVENTORY);
 
-        Disposable flow = registerSale.register(sale("sale 1")).subscribe();
+        Disposable flow = registerSale.execute(sale("sale 1")).subscribe();
         faultPlan.whenReached(SaleCheckpointPort.AFTER_CASH_AND_INVENTORY).block(TIMEOUT);
         // The flow is waiting with its writes inside an open transaction.
         assertThat(openTransactions()).isEqualTo(1);
@@ -161,12 +161,12 @@ class TransactionalConsistencyTests {
     @Test
     @DisplayName("NFR-DATA-002: an update with an old version is rejected and the whole transaction is undone")
     void staleVersionIsRejected() {
-        StepVerifier.create(correctBalance.correct(new CorrectBalanceCommand(ACCOUNT, new BigDecimal("80.00"), 0)))
+        StepVerifier.create(correctBalance.execute(new CorrectBalanceCommand(ACCOUNT, new BigDecimal("80.00"), 0)))
                 .assertNext(result -> assertThat(result.version()).isEqualTo(1))
                 .expectComplete()
                 .verify(TIMEOUT);
 
-        StepVerifier.create(correctBalance.correct(new CorrectBalanceCommand(ACCOUNT, new BigDecimal("50.00"), 0)))
+        StepVerifier.create(correctBalance.execute(new CorrectBalanceCommand(ACCOUNT, new BigDecimal("50.00"), 0)))
                 .expectError(OptimisticLockingFailureException.class)
                 .verify(TIMEOUT);
 
@@ -205,7 +205,7 @@ class TransactionalConsistencyTests {
     }
 
     private Mono<String> attempt(WithdrawCommand command) {
-        return withdraw.withdraw(command)
+        return withdraw.execute(command)
                 .subscribeOn(Schedulers.parallel())
                 .map(AccountResult::balance)
                 .map(BigDecimal::toPlainString)

@@ -4,6 +4,8 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaMethod;
+import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
@@ -18,7 +20,8 @@ import java.util.function.Predicate;
  *
  * <p>Every module lives in {@code <root>.<module>} and has the layers {@code model}, {@code port.in},
  * {@code port.out}, {@code usecase}, {@code adapter} and {@code controller}. The module {@code shared}
- * has no layers. Dependency rules between modules and layers belong to NFR-MNT-002 and live in
+ * has no layers. Input ports end with {@code InPort} and declare a single method {@code execute}; output
+ * ports end with {@code Port}. Dependency rules between modules and layers belong to NFR-MNT-002 and live in
  * {@link ModuleBoundaryRules}.
  */
 final class LayerNamingRules {
@@ -26,6 +29,9 @@ final class LayerNamingRules {
     private static final Set<String> LAYERS = Set.of("model", "port", "usecase", "adapter", "controller");
     private static final Set<String> PORT_DIRECTIONS = Set.of("in", "out");
     private static final String SHARED_MODULE = "shared";
+    private static final String IN_PORT = "InPort";
+    private static final String PORT = "Port";
+    private static final String EXECUTE = "execute";
     private static final String REST_CONTROLLER = "org.springframework.web.bind.annotation.RestController";
 
     private LayerNamingRules() {
@@ -38,9 +44,15 @@ final class LayerNamingRules {
         return List.of(
                 rule("layerPackages", root, "live in a known layer package",
                         type -> true, (location, type) -> location.hasKnownLayer()),
-                rule("portInterfaceSuffix", root, "name port interfaces with the suffix Port",
+                rule("inPortSuffix", root, "name input port interfaces with the suffix InPort",
                         type -> type.isInterface(),
-                        (location, type) -> !location.isPort() || type.getSimpleName().endsWith("Port")),
+                        (location, type) -> !location.isInputPort() || type.getSimpleName().endsWith(IN_PORT)),
+                rule("outPortSuffix", root, "name output port interfaces with the suffix Port, never InPort",
+                        type -> type.isInterface(),
+                        (location, type) -> !location.isPortDirection("out") || isOutputPortName(type)),
+                rule("inPortSingleExecute", root, "declare a single abstract method named execute in input ports",
+                        type -> type.isInterface(),
+                        (location, type) -> !location.isInputPort() || hasSingleExecuteMethod(type)),
                 rule("portDataSuffix", root, "name input port data with Command, Query or Result",
                         type -> !type.isInterface(),
                         (location, type) -> !location.isInputPort()
@@ -103,8 +115,23 @@ final class LayerNamingRules {
     private static boolean implementsPort(JavaClass type, String root, String direction) {
         return type.getRawInterfaces().stream().anyMatch(candidate -> {
             LayerLocation location = LayerLocation.of(candidate, root);
-            return location.isPortDirection(direction) && candidate.getSimpleName().endsWith("Port");
+            return location.isPortDirection(direction) && candidate.getSimpleName().endsWith(PORT);
         });
+    }
+
+    private static boolean isOutputPortName(JavaClass type) {
+        String name = type.getSimpleName();
+        return name.endsWith(PORT) && !name.endsWith(IN_PORT);
+    }
+
+    /**
+     * An input port is one action: exactly one declared method, abstract and named execute.
+     */
+    private static boolean hasSingleExecuteMethod(JavaClass type) {
+        Set<JavaMethod> methods = type.getMethods();
+        return methods.size() == 1 && methods.stream()
+                .allMatch(method -> method.getName().equals(EXECUTE)
+                        && method.getModifiers().contains(JavaModifier.ABSTRACT));
     }
 
     private static boolean suffixMatchesLayer(LayerLocation location, JavaClass type) {
@@ -118,7 +145,10 @@ final class LayerNamingRules {
         if (name.endsWith("Adapter")) {
             return location.isLayer("adapter");
         }
-        if (name.endsWith("Port")) {
+        if (name.endsWith(IN_PORT)) {
+            return location.isInputPort();
+        }
+        if (name.endsWith(PORT)) {
             return location.isPort();
         }
         if (endsWithAny(type, "Command", "Query", "Result")) {

@@ -10,6 +10,6 @@ public class SaleR2dbcAdapter implements SaleRepositoryPort {
 
     @Override
     public int count() {
-        return new RegisterSaleUseCase().register();
+        return new RegisterSaleUseCase().execute();
     }
 }

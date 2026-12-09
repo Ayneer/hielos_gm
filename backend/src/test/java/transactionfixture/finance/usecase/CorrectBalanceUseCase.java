@@ -6,7 +6,7 @@ import reactor.core.publisher.Mono;
 import transactionfixture.finance.model.Account;
 import transactionfixture.finance.port.in.AccountResult;
 import transactionfixture.finance.port.in.CorrectBalanceCommand;
-import transactionfixture.finance.port.in.CorrectBalancePort;
+import transactionfixture.finance.port.in.CorrectBalanceInPort;
 import transactionfixture.finance.port.out.AccountRepositoryPort;
 import transactionfixture.finance.port.out.CashMovementRepositoryPort;
 
@@ -16,7 +16,7 @@ import transactionfixture.finance.port.out.CashMovementRepositoryPort;
  */
 @Component
 @Transactional
-public class CorrectBalanceUseCase implements CorrectBalancePort {
+public class CorrectBalanceUseCase implements CorrectBalanceInPort {
 
     private final AccountRepositoryPort accounts;
     private final CashMovementRepositoryPort cashMovements;
@@ -27,7 +27,7 @@ public class CorrectBalanceUseCase implements CorrectBalancePort {
     }
 
     @Override
-    public Mono<AccountResult> correct(CorrectBalanceCommand command) {
+    public Mono<AccountResult> execute(CorrectBalanceCommand command) {
         return accounts.find(command.accountId())
                 .flatMap(stored -> cashMovements.record(stored.id(), command.balance().subtract(stored.balance())))
                 .then(Mono.defer(() -> accounts.save(

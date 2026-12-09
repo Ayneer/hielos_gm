@@ -3,14 +3,14 @@ package transactionrulesfixture.valid.sales.usecase;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Mono;
 import transactionrulesfixture.valid.sales.model.Sale;
-import transactionrulesfixture.valid.sales.port.in.RegisterSalePort;
+import transactionrulesfixture.valid.sales.port.in.RegisterSaleInPort;
 import transactionrulesfixture.valid.sales.port.out.SaleRepositoryPort;
 
 /**
  * Defines the transaction and returns the flow without subscribing to it.
  */
 @Transactional
-public class RegisterSaleUseCase implements RegisterSalePort {
+public class RegisterSaleUseCase implements RegisterSaleInPort {
 
     private final SaleRepositoryPort repository;
 
@@ -19,7 +19,7 @@ public class RegisterSaleUseCase implements RegisterSalePort {
     }
 
     @Override
-    public Mono<String> register(String code) {
+    public Mono<String> execute(String code) {
         return repository.save(new Sale(code).block()).map(Sale::code);
     }
 }

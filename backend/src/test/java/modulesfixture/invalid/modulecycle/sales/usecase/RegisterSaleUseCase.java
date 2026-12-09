@@ -1,18 +1,18 @@
 package modulesfixture.invalid.modulecycle.sales.usecase;
 
-import modulesfixture.invalid.modulecycle.inventory.port.in.ReserveStockPort;
-import modulesfixture.invalid.modulecycle.sales.port.in.RegisterSalePort;
+import modulesfixture.invalid.modulecycle.inventory.port.in.ReserveStockInPort;
+import modulesfixture.invalid.modulecycle.sales.port.in.RegisterSaleInPort;
 
-public class RegisterSaleUseCase implements RegisterSalePort {
+public class RegisterSaleUseCase implements RegisterSaleInPort {
 
-    private final ReserveStockPort reserveStock;
+    private final ReserveStockInPort reserveStock;
 
-    public RegisterSaleUseCase(ReserveStockPort reserveStock) {
+    public RegisterSaleUseCase(ReserveStockInPort reserveStock) {
         this.reserveStock = reserveStock;
     }
 
     @Override
-    public int register() {
-        return reserveStock.reserve();
+    public int execute() {
+        return reserveStock.execute();
     }
 }
