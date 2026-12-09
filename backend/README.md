@@ -326,7 +326,7 @@ cd backend
 
 Quien prefiera un PostgreSQL instalado en Windows puede usarlo cambiando solo las variables. `DatabaseConfigurationTests` comprueba que el perfil `local` coincide con `compose.yaml` y que las variables tienen prioridad.
 
-**Migraciones.** Las migraciones de la aplicación irán en `src/main/resources/db/migration` (`V1__descripcion.sql`, ...), y Flyway las aplica al arrancar. Hoy no hay ninguna: cada tabla llega con el requisito que la necesita.
+**Migraciones.** Las migraciones de la aplicación están en `src/main/resources/db/migration` (`V1__descripcion.sql`, ...), y Flyway las aplica al arrancar. Cada tabla llega con el requisito que la necesita. La primera es `V1__create_idempotency_records.sql` (`NFR-DATA-003`), con el esquema `idempotency`.
 
 ## Transacciones
 
@@ -344,6 +344,28 @@ Caja, inventario, saldos, estado y auditoría se confirman juntos o no se regist
 - `TransactionalConsistencyTests` prueba el criterio contra PostgreSQL real con dos módulos de ejemplo, `sales` y `finance`, en `src/test/java/transactionfixture/`. Sus tablas solo existen en la migración de prueba `src/test/resources/db/transactionfixture/` y en sus propios esquemas (`sales_fixture`, `finance_fixture`). Comprueba éxito, fallo después de escribir caja e inventario, fallo en la auditoría, cancelación a mitad del flujo, fallo dentro del `port.in` del otro módulo, versión vieja y dos retiros simultáneos.
 
 **Convención para cada requisito que escriba datos:** su plan incluye una prueba de éxito y una de **fallo intermedio** con sus tablas reales: el flujo falla después de escribir parte de los datos y la prueba comprueba que no quedó nada. La revisión del plan lo verifica.
+
+## Idempotencia: `Idempotency-Key`
+
+Una solicitud repetida con la misma clave de idempotencia produce un solo efecto y devuelve el resultado original (`NFR-DATA-003`, [ADR-001, secciones 1, 3 y 4](../docs/adr/ADR-001-arquitectura-base.md#3-comunicación-frontendbackend)).
+
+- **Módulo `idempotency`.** Es dueño de la tabla `idempotency.idempotency_record`, con clave primaria `(organization_id, idempotency_key)`. Su API pública es `ApplyIdempotencyInPort`.
+- **Cómo se usa.** El caso de uso que crea efectos (por ejemplo, registrar una venta) envuelve su operación, dentro de su propia transacción:
+
+  ```java
+  return applyIdempotency.execute(
+          new ApplyIdempotencyCommand(command.organizationId(), command.key(), "sales.register-sale", requestData),
+          SaleResult.class,
+          () -> registerSale(command));
+  ```
+
+  `requestData` son los datos de la solicitud sin la clave; su huella SHA-256 distingue un reintento de otra solicitud. El nombre de la operación es `<módulo>.<acción>`.
+- **Qué pasa por dentro.** `ApplyIdempotencyUseCase` se une a la transacción del caso de uso y reclama la clave con `INSERT ... ON CONFLICT DO NOTHING`. Si la obtiene, ejecuta la operación y guarda el resultado como `jsonb`, en la misma transacción. Si la clave ya estaba confirmada con la misma huella, devuelve el resultado guardado sin ejecutar nada. Si estaba con otra huella u otra operación, lanza `IdempotencyKeyReusedException` (su código de error es de `NFR-UX-001`). Si otra transacción tiene la misma clave abierta, PostgreSQL hace esperar a la segunda hasta que la primera termine.
+- **Si la operación falla,** se deshace todo, también la clave, y el reintento se ejecuta de nuevo.
+- **En el controlador,** el encabezado es obligatorio y es un UUID: `@RequestHeader(IdempotencyKey.HEADER) UUID key`. Si falta o no es un UUID, WebFlux responde 400. El contrato está en el parámetro `IdempotencyKey` de [OpenAPI](../docs/openapi/hielos-gm.yaml).
+- **Las claves no vencen** en el MVP. `created_at` permite limpiarlas después si hace falta.
+
+**Cómo se verifica:** `ApplyIdempotencyUseCaseTests` (con dobles, sin base), `IdempotencyRecordTests`, `JsonRequestFingerprintAdapterTests`, `IdempotencyContractTests` (OpenAPI) e `IdempotencyTests`. Esta última corre contra PostgreSQL real con un módulo de ejemplo, `sales`, en `src/test/java/idempotencyfixture/`, y su tabla de la migración de prueba `src/test/resources/db/idempotencyfixture/`, en el esquema `sales_idempotency_fixture` con su propio historial de Flyway. Comprueba dos envíos simultáneos de la misma venta, el reintento, la misma clave con otra venta, el fallo a mitad de la venta, claves distintas, otra organización y el encabezado ausente o inválido.
 
 ## Verificación automática
 
