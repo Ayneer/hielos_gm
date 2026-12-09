@@ -11,11 +11,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 
 /**
  * NFR-DATA-005: Spring provides the system clock and the business time to inject.
  */
 @SpringBootTest
+@Import(PostgresTestConfiguration.class)
 class TimeConfigurationTests {
 
     @Autowired

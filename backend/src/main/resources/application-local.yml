@@ -1,0 +1,11 @@
+# NFR-DATA-002: local profile (ADR-001, section 5). The defaults match compose.yaml at the root of
+# the repository; the variables DB_URL, DB_USER and DB_PASSWORD still take precedence.
+spring:
+  r2dbc:
+    url: r2dbc:postgresql:${DB_URL://localhost:5432/hielos_gm}
+    username: ${DB_USER:hielos_gm}
+    password: ${DB_PASSWORD:hielos_gm_local}
+  flyway:
+    url: jdbc:postgresql:${DB_URL://localhost:5432/hielos_gm}
+    user: ${DB_USER:hielos_gm}
+    password: ${DB_PASSWORD:hielos_gm_local}
