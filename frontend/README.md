@@ -323,3 +323,37 @@ startOfBusinessDay('2026-12-07'); // 2026-12-07T05:00:00.000Z
 ```
 
 Los instantes y las fechas inválidas lanzan `RangeError`. La prueba con el dispositivo en otra zona ejecuta el helper en otro proceso de Node con `TZ` en Tokio, Los Ángeles y UTC, porque Jest da a cada archivo una copia de `process.env` y cambiar `TZ` ahí no cambia la zona. `src/checks/contracts/business-date-contract.spec.ts` comprueba que las salidas cumplen los esquemas `BusinessDate` e `Instant` del contrato OpenAPI.
+
+## Reintentos sin duplicados: `SaveAttempt` e `idempotencyInterceptor`
+
+Toda operación que crea efectos (ventas, pagos, entregas) envía el encabezado `Idempotency-Key` con un UUID (`NFR-DATA-003`, parámetro `IdempotencyKey` del contrato [OpenAPI](../docs/openapi/hielos-gm.yaml)). El caso de uso que guarda obtiene la clave de [`SaveAttempt`](src/app/shared/model/save-attempt.model.ts), y el servicio HTTP la pasa a [`idempotencyInterceptor`](src/app/core/interceptors/idempotency.interceptor.ts), registrado en `app.config.ts`, que pone el encabezado:
+
+```ts
+// use-cases/register-sale.use-case.ts
+private readonly attempt = new SaveAttempt<SaleInput>();
+
+execute(sale: SaleInput): Observable<Sale> {
+  const key = this.attempt.start(sale); // null mientras hay un guardado en curso
+  if (key === null) {
+    return EMPTY; // doble toque: no se envía nada
+  }
+  return this.sales.register(sale, key).pipe(
+    tap({
+      next: () => this.attempt.succeeded(), // la próxima venta lleva otra clave
+      error: () => this.attempt.failed(), // el reintento con los mismos datos repite la clave
+      unsubscribe: () => this.attempt.failed(), // cancelada al salir de la pantalla
+    }),
+  );
+}
+
+// services/sales-http.service.ts
+register(sale: SaleInput, key: IdempotencyKey): Observable<SaleResponseDto> {
+  return this.http.post<SaleResponseDto>(url, body, { context: withIdempotencyKey(key) });
+}
+```
+
+- La misma clave se repite al reintentar los mismos datos; si los datos cambian ([`sameData`](src/app/shared/model/same-data.model.ts) los compara en profundidad, también `Money`), la clave es nueva. Los datos no se modifican después de `start`.
+- No hay reintento automático: tras una falla de red la pantalla muestra el error y el usuario decide guardar de nuevo. El botón "Guardar" se deshabilita con `saving`.
+- [`IdempotencyKey`](src/app/shared/model/idempotency-key.model.ts) arma un UUID v4 con `crypto.getRandomValues`, que, a diferencia de `crypto.randomUUID`, también funciona al probar desde un celular en la red local (sin HTTPS).
+
+`src/app/core/interceptors/idempotency.interceptor.spec.ts` prueba el doble toque y el reintento por red con un caso de uso de ejemplo, y `src/checks/contracts/idempotency-contract.spec.ts` comprueba el nombre del encabezado y el formato de la clave frente al contrato OpenAPI.

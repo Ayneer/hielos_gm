@@ -302,7 +302,7 @@ La clave es la **inversión de dependencias**: el caso de uso no depende del ada
 
 ### 3.6 Idempotencia
 
-**Estado:** implementado en el backend (`NFR-DATA-003`): módulo `co.hielosgm.idempotency`, con `ApplyIdempotencyInPort`, `ApplyIdempotencyUseCase`, `IdempotencyRecordR2dbcAdapter`, `JsonRequestFingerprintAdapter` y la migración `V1__create_idempotency_records.sql`. Lo prueban `IdempotencyTests`, `ApplyIdempotencyUseCaseTests`, `IdempotencyRecordTests`, `JsonRequestFingerprintAdapterTests` e `IdempotencyContractTests` ([plan](planes/NFR-DATA-003-backend.md)). El frontend está pendiente.
+**Estado:** implementado en el backend (`NFR-DATA-003`): módulo `co.hielosgm.idempotency`, con `ApplyIdempotencyInPort`, `ApplyIdempotencyUseCase`, `IdempotencyRecordR2dbcAdapter`, `JsonRequestFingerprintAdapter` y la migración `V1__create_idempotency_records.sql`. Lo prueban `IdempotencyTests`, `ApplyIdempotencyUseCaseTests`, `IdempotencyRecordTests`, `JsonRequestFingerprintAdapterTests` e `IdempotencyContractTests` ([plan](planes/NFR-DATA-003-backend.md)). Implementado en el frontend: [`IdempotencyKey`](../frontend/src/app/shared/model/idempotency-key.model.ts), [`SaveAttempt`](../frontend/src/app/shared/model/save-attempt.model.ts), [`sameData`](../frontend/src/app/shared/model/same-data.model.ts) e [`idempotencyInterceptor`](../frontend/src/app/core/interceptors/idempotency.interceptor.ts), registrado en `app.config.ts`. Lo prueban `idempotency-key.model.spec.ts`, `save-attempt.model.spec.ts`, `same-data.model.spec.ts`, `idempotency.interceptor.spec.ts` (con un caso de uso de ejemplo: doble toque y reintento por red), `app.config.spec.ts` e `idempotency-contract.spec.ts` ([plan](planes/NFR-DATA-003-frontend.md)).
 
 **Qué es.** Una operación es idempotente si repetirla da el mismo resultado que hacerla una vez. El frontend envía un encabezado `Idempotency-Key` único con cada intento de guardado; si la misma solicitud llega dos veces, el backend la aplica una sola vez y devuelve el resultado original.
 
@@ -317,13 +317,24 @@ La clave es la **inversión de dependencias**: el caso de uso no depende del ada
 
 Con dos envíos simultáneos, PostgreSQL pone a **esperar** el `INSERT` del segundo mientras la transacción del primero sigue abierta. Cuando el primero confirma, el `INSERT` del segundo no inserta nada, y este lee la fila ya confirmada: una sola venta y dos respuestas iguales. Si el primero se deshace, el segundo sí inserta y registra la venta.
 
+**Cómo funciona en el frontend.** Ejemplo: un vendedor guarda una venta de 10 bolsas con mala señal.
+
+1. Toca "Guardar". El caso de uso llama a `SaveAttempt.start(venta)`, que crea la clave `K1` (un UUID v4) y marca el guardado como en curso.
+2. El dedo rebota y toca otra vez. `start` devuelve `null` porque hay un guardado en curso, y el caso de uso no envía nada: eso bloquea el **doble toque**. La pantalla usa `saving` para deshabilitar el botón.
+3. La red falla. El caso de uso llama a `failed()`: se quita la marca, pero `K1` y la venta se conservan. La pantalla muestra el error; **no hay reintento automático**, para que el usuario sepa lo que pasa.
+4. Vuelve a tocar "Guardar" con los mismos datos. `sameData` los compara en profundidad (con `Money` y sin depender del orden de los campos) y devuelve `K1` otra vez. Si la primera solicitud sí había llegado, el backend devuelve la venta original.
+5. Si antes cambió 10 por 12 bolsas, los datos difieren y se crea `K2`: con `K1` el backend la rechazaría por clave reutilizada.
+6. Tras el éxito, `succeeded()` olvida `K1`; la siguiente venta lleva otra clave. Si el usuario sale de la pantalla y la solicitud se cancela, cuenta como `failed()`.
+
+El servicio HTTP pasa la clave en el `HttpContext` con `withIdempotencyKey(key)`, y `idempotencyInterceptor` pone el encabezado `Idempotency-Key`. `SaveAttempt` vive en `shared/model`, en TypeScript puro, porque es lo único compartido que un caso de uso puede importar (ADR-001). La clave se arma con `crypto.getRandomValues` y no con `crypto.randomUUID`, que solo existe en HTTPS o `localhost`.
+
 **Por qué en el caso de uso y no en un filtro HTTP.** Un `WebFilter` guardaría la respuesta después de que el caso de uso confirmara su transacción. Si el servidor cae entre los dos pasos, la venta queda sin clave y el reintento la duplica. Dentro de la transacción, la venta y la clave son una sola cosa.
 
 **Por qué un módulo propio.** La necesitan ventas, pagos, entregas y compras. Con un módulo `idempotency`, la lógica se escribe una vez y hay una sola tabla, y cada módulo entra por su `port.in`, como pide ADR-001.
 
-> **Dilo así:** "Toda operación que crea efectos acepta `Idempotency-Key`. Un reintento por red lenta no duplica la venta: la base rechaza la segunda clave por restricción única y devolvemos el resultado original."
+> **Dilo así:** "Toda operación que crea efectos acepta `Idempotency-Key`. Un reintento por red lenta no duplica la venta: la base rechaza la segunda clave por restricción única y devolvemos el resultado original. En el frontend, cada intento de guardado tiene su clave: se repite al reintentar los mismos datos, cambia si cambian los datos, y un doble toque no envía nada mientras la primera solicitud sigue en curso."
 
-**Conceptos clave:** idempotencia, *at-least-once delivery*, restricción única como mecanismo de deduplicación, `INSERT ... ON CONFLICT`, huella de la solicitud, espera por bloqueo de fila en `READ COMMITTED`.
+**Conceptos clave:** idempotencia, *at-least-once delivery*, intento de guardado, doble toque, UUID v4, `HttpContext` e interceptores, restricción única como mecanismo de deduplicación, `INSERT ... ON CONFLICT`, huella de la solicitud, espera por bloqueo de fila en `READ COMMITTED`.
 
 ### 3.7 Fechas de negocio en `America/Bogota`
 
