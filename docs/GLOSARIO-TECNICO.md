@@ -20,7 +20,7 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | Base documental | Base que guarda documentos (por ejemplo, JSON) en lugar de tablas relacionadas, como DynamoDB o MongoDB. Se descartó en ADR-001. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | `BigDecimal` | Tipo de Java para números decimales exactos. Se usa para dinero y costos, en lugar de `double`; en el backend lo envuelve `Money`. | `NFR-DATA-001` |
 | `bigint` | Tipo de JavaScript para enteros de cualquier tamaño, sin pérdida de precisión. El `Money` del frontend guarda los importes como centavos en un `bigint`, nunca como `number`. | `NFR-DATA-001` |
-| BlockHound | Herramienta que detecta llamadas bloqueantes dentro de flujos reactivos y hace fallar la prueba. | `NFR-BE-001` |
+| BlockHound | Herramienta que detecta llamadas bloqueantes dentro de flujos reactivos y hace fallar la prueba. Su única excepción en el proyecto es el nonce de SCRAM al iniciar sesión en PostgreSQL (`ScramBlockHoundIntegration`). | `NFR-BE-001`, `NFR-DATA-002` |
 | Bloqueo de fila (`SELECT ... FOR UPDATE`) | Instrucción que reserva filas de la base mientras dura una transacción, para que otra operación simultánea espere y no se descuente dos veces el mismo inventario o dinero. Cuando la primera confirma, la segunda lee el valor nuevo. Se usa al descontar inventario o caja, junto con una restricción `CHECK`. | [ADR-001](adr/ADR-001-arquitectura-base.md), `NFR-DATA-002` |
 | Bloqueo optimista | Técnica de concurrencia: cada registro lleva un número de versión (columna `version`, anotada con `@Version`) y, si otro usuario lo cambió mientras tanto, el guardado se rechaza con `OptimisticLockingFailureException` en lugar de sobrescribir. No bloquea a nadie mientras se edita. | [ADR-001](adr/ADR-001-arquitectura-base.md), `NFR-DATA-002` |
 | Bootstrap | Biblioteca de estilos CSS que da la rejilla adaptable para celular, tablet y escritorio. | `NFR-FE-001` |
@@ -48,6 +48,7 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | cspell | Revisor ortográfico de código. En el frontend comprueba que identificadores y comentarios usen palabras en inglés y que el texto visible de las plantillas esté en español. Su configuración está en `frontend/cspell.json`. | `NFR-MNT-001` |
 | `DatabaseClient` | Clase de Spring para ejecutar SQL con R2DBC, por ejemplo un `SELECT ... FOR UPDATE`. Usa la transacción abierta del flujo. | `NFR-DATA-002` |
 | Desfase (offset) | Diferencia de una hora local con UTC, escrita `±hh:mm`; Bogotá usa `-05:00`. Todo instante de la API lo lleva, por ejemplo `2026-12-07T23:59:59-05:00`. | `NFR-DATA-005` |
+| `/dev/urandom` | Archivo especial de Linux que entrega bytes aleatorios sin esperar nunca. Java lo lee con `FileInputStream` para `SecureRandom`, y por eso BlockHound lo marca aunque no bloquea. | `NFR-DATA-002` |
 | Display name (`@DisplayName`) | Nombre visible de una prueba de JUnit en los reportes. En este proyecto empieza con el ID del requisito que la prueba demuestra. | `NFR-TST-001` |
 | Doble de prueba | Implementación falsa de un puerto (por ejemplo, un repositorio en memoria) que se usa en las pruebas para no depender de la base de datos ni de la red. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Docker | Herramienta para crear y ejecutar contenedores. Se usa para PostgreSQL local y para las pruebas de integración. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
@@ -106,6 +107,7 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | `Mono` y `Flux` | Tipos de Reactor que representan resultados futuros: `Mono` entrega cero o un valor y `Flux` cero o varios. Se usan en puertos, casos de uso y adaptadores del backend, pero no en `model`. | `NFR-BE-001`, [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Monolito modular | Una sola aplicación desplegada como una unidad, dividida por dentro en módulos con límites claros que una prueba verifica. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Node.js y npm | Node.js ejecuta las herramientas del frontend; npm instala sus dependencias. | `NFR-FE-001` |
+| Nonce | Valor aleatorio que se usa una sola vez, por ejemplo en un inicio de sesión, para que una respuesta grabada no sirva para entrar otra vez. | `NFR-DATA-002` |
 | `NUMERIC` | Tipo de PostgreSQL para números decimales exactos. Se usa para dinero y costos. | `NFR-DATA-001` |
 | Objeto de valor | Tipo del modelo que se identifica por su valor y no por un identificador, por ejemplo, `Money` (un importe en pesos colombianos). | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | OpenAPI | Formato estándar para describir la API: rutas, datos de entrada, respuestas y errores. Se escribe antes de implementar cada endpoint. El contrato del proyecto está en `docs/openapi/hielos-gm.yaml`. | [PROJECT_RULES](PROJECT_RULES.md) |
@@ -134,9 +136,12 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | Rollback | Deshacer una transacción: ninguno de sus cambios queda guardado. Ocurre ante un error o una cancelación. | `NFR-DATA-002` |
 | Ruleset (protección de rama) | Conjunto de reglas de GitHub sobre una rama, por ejemplo, exigir pull request y checks obligatorios en verde antes de integrar en `main`. Se configura en GitHub, no en el repositorio. | [ADR-002](adr/ADR-002-verificacion-automatica.md) |
 | Saga | Serie de pasos en varios servicios con acciones de compensación si uno falla. Es necesaria con microservicios y se evita con un monolito. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| SCRAM-SHA-256 | Forma de iniciar sesión en PostgreSQL en la que la contraseña nunca viaja por la red: cliente y servidor intercambian nonces y pruebas calculadas con SHA-256. Es la forma por defecto de PostgreSQL. | `NFR-DATA-002` |
 | Script de Gradle (`apply(from = ...)`) | Archivo `.gradle.kts` con configuración reutilizable que otro build aplica. La regla de cobertura vive en `backend/gradle/coverage.gradle.kts`. | `NFR-TST-001` |
 | SDD (desarrollo guiado por especificación) | Flujo del proyecto: primero se escriben especificación, modelos, requisitos, contratos y ADR; después se implementa. | [PROJECT_RULES](PROJECT_RULES.md) |
+| `SecureRandom` | Generador de números aleatorios de Java apto para seguridad (contraseñas, nonces). En Linux obtiene los bytes de `/dev/urandom`. | `NFR-DATA-002` |
 | `@ServiceConnection` | Anotación de Spring Boot que toma la dirección, el usuario y la contraseña de un contenedor de Testcontainers y se los da a R2DBC y a Flyway, sin escribir propiedades a mano. | `NFR-DATA-002` |
+| `ServiceLoader` (`META-INF/services`) | Mecanismo de Java para encontrar implementaciones de una interfaz listadas en un archivo `META-INF/services/<interfaz>`. BlockHound lo usa para cargar sus excepciones (`BlockHoundIntegration`). | `NFR-DATA-002` |
 | Servicio (frontend) | Clase Angular que implementa un contrato de `interfaces` llamando a la API por HTTP y usa un mapper para convertir los datos. Vive en `services`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Shared | Carpeta del frontend con lo reutilizable entre módulos que no tiene reglas de negocio de un módulo. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Signal | Valor reactivo de Angular que avisa a la vista cuando cambia. Los presentadores guardan el estado de cada pantalla en signals. | [ADR-001](adr/ADR-001-arquitectura-base.md) |

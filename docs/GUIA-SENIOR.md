@@ -154,7 +154,7 @@ La clave es la **inversión de dependencias**: el caso de uso no depende del ada
 
 ### 2.2 BlockHound
 
-**Estado:** implementado (`NFR-BE-001`); probado en `BlockingCallDetectionTests`.
+**Estado:** implementado (`NFR-BE-001`); probado en `BlockingCallDetectionTests`. Desde `NFR-DATA-002`, una excepción para el inicio de sesión de PostgreSQL, probada en `BlockHoundAllowancesTests`.
 
 **Qué es.** Una herramienta que instrumenta la JVM durante las pruebas y lanza un error si un hilo no bloqueante ejecuta una llamada bloqueante (`Thread.sleep`, leer un archivo, JDBC, etc.).
 
@@ -164,12 +164,15 @@ La clave es la **inversión de dependencias**: el caso de uso no depende del ada
 - Se instala automáticamente en **todas** las pruebas con `blockhound-junit-platform`, así que cualquier prueba futura también lo vigila.
 - `build.gradle.kts` agrega `-XX:+AllowRedefinitionToAddDeleteMethods`, que BlockHound necesita desde Java 13.
 - `BlockingCallDetectionTests` prueba la propia herramienta, como se hace con las reglas de convenciones: un bloqueo en un hilo reactivo **debe** fallar, un flujo sin bloqueos **debe** pasar, y un bloqueo movido a `boundedElastic` (el pool pensado para eso) **debe** permitirse.
+- **Una sola excepción, desde `NFR-DATA-002`:** [`ScramBlockHoundIntegration`](../backend/src/test/java/co/hielosgm/ScramBlockHoundIntegration.java), registrada en `src/test/resources/META-INF/services/`, permite bloquear solo dentro de `ScramFunctions.nonce`. Al abrir una conexión nueva, `r2dbc-postgresql` inicia sesión con **SCRAM-SHA-256** en un hilo de Netty, y el nonce sale de `SecureRandom`. En Linux, `SecureRandom` lee unos bytes de `/dev/urandom` con `FileInputStream.readBytes`, y BlockHound lo marca. Leer `/dev/urandom` nunca espera, así que no es un bloqueo real, y pasa una vez por conexión nueva. En Windows no se lee un archivo; por eso las pruebas pasaban en el equipo y fallaban en GitHub Actions. `BlockHoundAllowancesTests` prueba que la excepción está registrada, que dentro del nonce se permite y que la misma llamada fuera de él se sigue rechazando.
 
-**Riesgo conocido.** La versión 1.0.19 funciona en Java 25 con avisos de opciones obsoletas y podría romperse en un JDK futuro.
+**Por qué una excepción tan estrecha.** Permitir `SecureRandom` o `FileInputStream` en general escondería bloqueos reales de nuestro código; permitir solo el método de la biblioteca que lo necesita mantiene la red de seguridad. Desactivar BlockHound no es una opción.
+
+**Riesgo conocido.** La versión 1.0.19 funciona en Java 25 con avisos de opciones obsoletas y podría romperse en un JDK futuro. Si `r2dbc-postgresql` cambia de biblioteca SCRAM o de método, la excepción deja de aplicar y las pruebas en Linux vuelven a fallar con el nombre de la llamada nueva.
 
 > **Dilo así:** "En un backend reactivo, un bloqueo no falla: degrada el rendimiento en silencio. Por eso BlockHound corre en todas las pruebas y convierte cualquier llamada bloqueante en un fallo, y tenemos pruebas que demuestran que lo detecta."
 
-**Conceptos clave:** instrumentación de bytecode, hilo no bloqueante, `boundedElastic`, *fail fast*.
+**Conceptos clave:** instrumentación de bytecode, hilo no bloqueante, `boundedElastic`, *fail fast*, lista de permitidos mínima, diferencias entre sistemas operativos (por eso la verificación automática corre en Linux).
 
 ### 2.3 Gradle y el wrapper
 

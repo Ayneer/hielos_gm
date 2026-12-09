@@ -67,6 +67,10 @@ Fuera de alcance: claves de idempotencia (`NFR-DATA-003`), tablas de auditoría 
 6. `TransactionalConsistencyTests` se ejecutó 5 veces seguidas con `--rerun`: 9 de 9 en cada una, sin fallos intermitentes.
 7. Se actualizaron los documentos. La nota de `NFR-DATA-005` en la ficha no mencionaba `FR-ACC-009` y quedó igual; la de `NFR-DATA-001` sí, y se corrigió. Los planes ya ejecutados de `NFR-DATA-001` y `NFR-DATA-005` no se cambian, porque registran lo que se sabía entonces.
 8. `.\gradlew.bat clean build` final, con `TEMP` y `TMP` en `C:\tmp`.
+9. **Corrección después del primer pull request (2026-12-09).** En GitHub Actions (`ubuntu-latest`) falló `TransactionalConsistencyTests` con `Failed to obtain R2DBC Connection`. La causa era un `BlockingOperationError` de BlockHound. Al abrir una conexión, `r2dbc-postgresql` inicia sesión con SCRAM-SHA-256 en un hilo de Netty, y `com.ongres.scram.common.ScramFunctions.nonce` pide números a `SecureRandom`. En Linux, `NativePRNG` lee `/dev/urandom` con `FileInputStream.readBytes`; en Windows no se lee ningún archivo, por eso pasaba en el equipo.
+   - Se escribió primero `BlockHoundAllowancesTests` (3 pruebas; 2 fallaron sin la corrección) y después `ScramBlockHoundIntegration`, registrada en `src/test/resources/META-INF/services/`. Solo permite bloquear dentro de `ScramFunctions.nonce` (`scram-common` 3.2). No se permitió `SecureRandom` ni `FileInputStream` en general, ni se desactivó BlockHound.
+   - Para reproducir el fallo, se corrieron las pruebas en un contenedor Linux `eclipse-temurin:25` con el Docker del equipo. Sin la corrección, las 2 pruebas nuevas fallan; con ella, pasan.
+   - Pero `TransactionalConsistencyTests` pasó en Linux incluso sin la corrección, en la clase sola y en la suite completa: **el fallo de GitHub no se pudo reproducir en el equipo**. Depende del momento: Java guarda en un búfer los bytes leídos de `/dev/urandom`, y si el inicio de sesión de Flyway (JDBC, en el hilo de la prueba) ya lo llenó, el de R2DBC no lee el archivo. La traza de GitHub confirma la causa, y las pruebas nuevas cubren el caso sin depender del momento.
 
 ## Decisiones tomadas durante la ejecución
 
@@ -102,10 +106,12 @@ Ninguna cambia una regla del negocio. Quedan para la revisión del responsable:
 | `backend/src/test/resources/db/transactionfixture/V1__create_transaction_fixture_tables.sql` | Nuevo: tablas de ejemplo con `version` y `CHECK` |
 | `docs/requisitos/00-no-funcionales.md` | `NFR-DATA-002` backend `[x] hecho` con su nota; nota de `NFR-DATA-001` corregida |
 | `docs/adr/ADR-001-arquitectura-base.md` | Línea en **Cambios** y precisiones en las secciones 2, 4 y 5; **Seguimiento** actualizado |
-| `backend/README.md` | Docker en requisitos, comandos con el perfil `local`, versiones, secciones "Base de datos: PostgreSQL" y "Transacciones", pruebas con base de datos |
+| `backend/README.md` | Docker en requisitos, comandos con el perfil `local`, versiones, secciones "Base de datos: PostgreSQL" y "Transacciones", pruebas con base de datos; excepción de BlockHound y cómo reproducir Linux con Docker |
 | `README.md` | `compose.yaml` en la estructura, comandos con el perfil `local` y Docker para las pruebas |
-| `docs/GLOSARIO-TECNICO.md` | Nuevos: atomicidad, autocommit, cancelación, commit, contexto de Reactor, `DatabaseClient`, `OptimisticLockingFailureException`, publicador frío y caliente, `R2dbcEntityTemplate`, `ReactiveTransactionManager`, rollback, `@ServiceConnection`, suscripción, `@Transactional`, `TransactionalOperator`; actualizados: bloqueo de fila, bloqueo optimista, fixture, perfil de Spring, restricción `CHECK`, Testcontainers, transacción |
-| `docs/GUIA-SENIOR.md` | Temas 3.1, 3.2, 3.3, 3.5, 5.5, 6.1 y 6.2 pasan a implementados; 5.1 menciona `TransactionRulesTests` |
+| `docs/GLOSARIO-TECNICO.md` | Nuevos: atomicidad, autocommit, cancelación, commit, contexto de Reactor, `DatabaseClient`, `OptimisticLockingFailureException`, publicador frío y caliente, `R2dbcEntityTemplate`, `ReactiveTransactionManager`, rollback, `@ServiceConnection`, suscripción, `@Transactional`, `TransactionalOperator`; actualizados: bloqueo de fila, bloqueo optimista, fixture, perfil de Spring, restricción `CHECK`, Testcontainers, transacción. En la corrección: nuevos `/dev/urandom`, nonce, SCRAM-SHA-256, `SecureRandom` y `ServiceLoader`; actualizado BlockHound |
+| `docs/GUIA-SENIOR.md` | Temas 3.1, 3.2, 3.3, 3.5, 5.5, 6.1 y 6.2 pasan a implementados; 5.1 menciona `TransactionRulesTests`; 2.2 explica la excepción de BlockHound |
+| `backend/src/test/java/co/hielosgm/ScramBlockHoundIntegration.java`, `src/test/resources/META-INF/services/reactor.blockhound.integration.BlockHoundIntegration` | Nuevos (corrección): única excepción de BlockHound, para `ScramFunctions.nonce` |
+| `backend/src/test/java/co/hielosgm/BlockHoundAllowancesTests.java` | Nuevo (corrección): la excepción está registrada, se permite dentro del nonce y se rechaza fuera de él |
 | `docs/planes/NFR-DATA-002-backend.md` | Este plan |
 
 ## Criterio de aceptación y pruebas
@@ -129,13 +135,14 @@ En el equipo del desarrollador (Windows, Docker Desktop, `TEMP` y `TMP` en `C:\t
 - Rojo: 35 pruebas, 22 fallos (código de salida 1).
 - `.\gradlew.bat test --rerun --tests co.hielosgm.TransactionalConsistencyTests`, 5 veces: 9 de 9 en cada una.
 - `.\gradlew.bat clean build` con PostgreSQL 19: BUILD SUCCESSFUL, código de salida 0; Checkstyle sin violaciones; 227 pruebas, 227 aprobadas, 0 fallos, 0 omitidas (197 anteriores y 30 nuevas: 18 de `TransactionRulesTests`, 9 de `TransactionalConsistencyTests` y 3 de `DatabaseConfigurationTests`); `Coverage: lines 100.0 %, branches 100.0 %` (84 líneas y 26 ramas). Este requisito no agrega código Java de producción: lo nuevo de `src/main` es configuración.
-- BlockHound no detectó llamadas bloqueantes con R2DBC ni con Testcontainers; no hizo falta ninguna excepción.
+- BlockHound no detectó llamadas bloqueantes en Windows. En Linux (GitHub Actions) sí: ver el paso 9 y la corrección.
 - Cambio a PostgreSQL 18 (2026-12-09, decisión del responsable): `.\gradlew.bat clean build` final, BUILD SUCCESSFUL, código de salida 0; 227 pruebas, 227 aprobadas; `Coverage: lines 100.0 %, branches 100.0 %`. Los registros de las pruebas muestran `PostgreSQL 18.7` y ningún aviso de Flyway sobre la versión.
+- Corrección de BlockHound (2026-12-09): `BlockHoundAllowancesTests` en rojo, 3 pruebas y 2 fallos; después, 7 de 7 junto con `BlockingCallDetectionTests`. `.\gradlew.bat clean build`: BUILD SUCCESSFUL, código de salida 0; 230 pruebas, 230 aprobadas; `Coverage: lines 100.0 %, branches 100.0 %`. En el contenedor Linux, `TransactionalConsistencyTests` y `BlockHoundAllowancesTests`: 12 de 12 con la corrección y 10 de 12 sin ella (las 2 que fallan son las nuevas).
 
 ## Riesgos y pendientes
 
 - **Versión de PostgreSQL:** se usa la 18. Con la 19, Flyway 12.11.0 avisaba `Using PostgreSQL 19.0 which is newer than the version Flyway has been verified with`; con la 18 ese aviso ya no aparece. Antes de pasar a la 19, hay que comprobar que la versión de Flyway que trae Spring Boot la verifique. La versión de producción se fija con el proveedor en el ADR de despliegue.
-- **Verificación automática no comprobada:** el job `backend` corre en `ubuntu-latest`, que trae Docker, pero no se ejecutó en GitHub porque no se subió nada. La primera ejecución descarga la imagen de PostgreSQL; un límite de descargas de Docker Hub podría hacerla fallar.
+- **Verificación automática:** el primer pull request falló en GitHub por BlockHound (paso 9). La corrección se probó en Windows y en un contenedor Linux, pero **el fallo original no se pudo reproducir en el equipo**, porque depende del momento. Hay que confirmar con la siguiente ejecución en GitHub. Si `r2dbc-postgresql` cambia de biblioteca SCRAM o de método, la excepción deja de aplicar y el fallo vuelve con el nombre de la llamada nueva. La primera ejecución descarga la imagen de PostgreSQL, y un límite de descargas de Docker Hub podría hacerla fallar.
 - **Docker obligatorio:** sin Docker en ejecución, `test`, `check` y `build` fallan en las pruebas de Spring. Está en los requisitos del README del backend.
 - **El arranque local con el perfil `local` no se probó a mano** con `docker compose up -d` y `bootRun`. Lo cubren `DatabaseConfigurationTests` (valores) y `ApplicationMainTests` (arranque con variables).
 - La prueba de concurrencia demuestra el bloqueo de fila con dos retiros; la carga con 30 usuarios es de `NFR-OPS-003`.

@@ -236,6 +236,10 @@ Las pruebas usan JUnit; `StepVerifier` para los flujos reactivos y `WebTestClien
 
 Las pruebas instalan BlockHound en todas las ejecuciones: cualquier llamada bloqueante dentro de un flujo reactivo hace fallar la prueba (`NFR-BE-001`).
 
+**Única excepción** (`NFR-DATA-002`): [`ScramBlockHoundIntegration`](src/test/java/co/hielosgm/ScramBlockHoundIntegration.java), registrada en `src/test/resources/META-INF/services/reactor.blockhound.integration.BlockHoundIntegration`, permite bloquear solo dentro de `com.ongres.scram.common.ScramFunctions.nonce`. Cuando `r2dbc-postgresql` abre una conexión nueva, inicia sesión con SCRAM-SHA-256 en un hilo de Netty y genera el nonce con `SecureRandom`. En Linux, eso lee unos bytes de `/dev/urandom` con `FileInputStream.readBytes`, que BlockHound marca aunque nunca espera. En Windows no se lee ningún archivo, así que el fallo solo aparecía en GitHub Actions. `BlockHoundAllowancesTests` comprueba que la excepción está registrada y que la misma llamada fuera del nonce se sigue rechazando. No se permite `SecureRandom` ni `FileInputStream` en general, y no se desactiva BlockHound.
+
+Para reproducir en Windows la verificación de Linux, con Docker Desktop en marcha, se pueden correr las pruebas dentro de un contenedor `eclipse-temurin:25` que use el Docker del equipo: montar `//var/run/docker.sock` y pasar `TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal`.
+
 BlockHound 1.0.19, la última versión publicada, usa en Java 25 mecanismos que la JVM avisa como obsoletos: carga dinámica de agentes, acceso nativo, `sun.misc.Unsafe` y la opción `AllowRedefinitionToAddDeleteMethods`. Esos avisos no son errores. La tarea de pruebas de `build.gradle.kts` pasa estas opciones a la JVM:
 
 | Opción | Motivo |
