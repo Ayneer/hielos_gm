@@ -31,7 +31,7 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | Caso de uso | Acción completa del negocio que un usuario puede pedir, como registrar una venta. Coordina el modelo y los puertos. Vive en `usecase` (backend) y `use-cases` (frontend). | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Check obligatorio (required status check) | Resultado de un job que GitHub exige en verde antes de integrar un pull request. En `main` son `backend` y `frontend`. | [ADR-002](adr/ADR-002-verificacion-automatica.md) |
 | Checkstyle | Herramienta que revisa el código Java contra reglas de nombres, idioma y estilo, y hace fallar el build si alguna no se cumple. Su configuración está en `backend/config/checkstyle/checkstyle.xml`. | `NFR-MNT-001` |
-| Clave de idempotencia (`Idempotency-Key`) | Identificador único que el frontend envía con cada intento de guardado. Si la misma solicitud llega dos veces, el backend la aplica una sola vez y devuelve el resultado original. | `NFR-DATA-003` |
+| Clave de idempotencia (`Idempotency-Key`) | Identificador único (un UUID) que el frontend envía en un encabezado con cada intento de guardado; los reintentos del mismo intento envían la misma clave. Si la misma solicitud llega dos veces, el backend la aplica una sola vez y devuelve el resultado original. Es única por organización y la guarda el módulo `idempotency`. | `NFR-DATA-003`, [plan](planes/NFR-DATA-003-backend.md) |
 | Clean Architecture | Forma de organizar el código en capas donde las reglas del negocio no dependen de frameworks, bases de datos ni pantallas; las dependencias apuntan siempre hacia el modelo. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | `Clock` (reloj inyectable) | Clase de Java (`java.time.Clock`) que da la hora actual. Se inyecta en lugar de leer la hora del sistema directamente, así las pruebas pueden fijarla, por ejemplo, un segundo antes de medianoche. | `NFR-DATA-005` |
 | Cobertura | Porcentaje de líneas y ramas del código que las pruebas ejecutan. El proyecto exige al menos 80 % en todo el código y busca el 100 %. | `NFR-TST-001`, `NFR-TST-002` |
@@ -80,13 +80,17 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | `HALF_UP` (redondeo de mitades hacia arriba) | Modo de redondeo en el que una mitad exacta se aleja de cero y lo demás va al valor más cercano: 12333,50 → 12334; 12333,49 → 12333; -0,50 → -1. Es la política de dinero del proyecto, tanto al centavo como al peso. | `NFR-DATA-001`, `FR-COST-006` |
 | Helper | Función pura genérica reutilizable, como dar formato a pesos. Vive en `shared/helpers`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | HTTP | Protocolo con el que el navegador y el backend se comunican. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Huella (de una solicitud) | Resumen corto y fijo de los datos de una solicitud: el SHA-256 de su JSON con los campos ordenados. Datos iguales dan la misma huella; con ella se distingue un reintento de otra solicitud que reutiliza la clave. | `NFR-DATA-003`, [plan](planes/NFR-DATA-003-backend.md) |
+| Idempotencia | Propiedad de una operación que, repetida, deja el mismo resultado que hecha una vez. Aquí se logra con la clave de idempotencia. | `NFR-DATA-003` |
 | Import dinámico (`import()`) | Forma de cargar un archivo de TypeScript en el momento en que se necesita, en lugar de al inicio. Angular la usa en `loadChildren` para la carga diferida, y la regla de dependencias solo permite entrar a un módulo de esta forma. | `NFR-MNT-002` |
+| `INSERT ... ON CONFLICT DO NOTHING` | Instrucción de PostgreSQL que inserta una fila salvo que choque con una restricción única; en ese caso no hace nada y no da error. Si otra transacción abierta insertó la misma clave, espera a que termine. Así se reclama una clave de idempotencia. | `NFR-DATA-003`, [plan](planes/NFR-DATA-003-backend.md) |
 | Integración continua (CI) | Práctica de verificar automáticamente cada cambio (compilar, probar, medir cobertura) antes de integrarlo a la rama principal, para que nunca se rompa. Aquí la hace GitHub Actions. | `NFR-TST-003`, [ADR-002](adr/ADR-002-verificacion-automatica.md) |
 | Interceptor | Pieza de Angular que revisa o modifica todas las solicitudes HTTP, por ejemplo, para agregar la clave de idempotencia o manejar errores. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | `Intl.DateTimeFormat` | API estándar de JavaScript para mostrar fechas en una zona e idioma dados. El frontend la usa con `timeZone: 'America/Bogota'` para no depender de la zona del dispositivo. | `NFR-DATA-005` |
 | Inversión de dependencias | Principio de diseño: el código de alto nivel (el caso de uso) depende de una interfaz que él define, no de la implementación concreta (el adaptador). Es la base de los puertos. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | ISO 8601 | Formato estándar de fechas y horas, por ejemplo, `2026-12-07T12:30:00-05:00`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | `isolatedModules` | Opción de TypeScript que exige que cada archivo se pueda compilar por separado. Jest la usa para compilar rápido, archivo por archivo y sin revisar tipos; por eso los tipos de las pruebas los revisa `tsc`. | `NFR-TST-002` |
+| Jackson (`JsonMapper`) | Biblioteca que convierte objetos de Java en JSON y de vuelta. Spring Boot 4 trae Jackson 3 (`tools.jackson`). El módulo `idempotency` la usa para guardar resultados y calcular huellas. | `NFR-DATA-003` |
 | JaCoCo | Herramienta que mide la cobertura de las pruebas en Java. Genera un reporte HTML y XML, y hace fallar el build si la cobertura baja del umbral. | `NFR-TST-001` |
 | JDBC | Forma clásica (bloqueante) de conectar Java con una base relacional. Solo se usa para que Flyway ejecute las migraciones. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Jest | Herramienta para ejecutar las pruebas unitarias y de componentes del frontend. Su configuración propia, con el umbral de cobertura, está en `frontend/jest.config.js`. | `NFR-FE-001`, `NFR-TST-002` |
@@ -94,6 +98,7 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | JPA | Estándar de Java que traduce tablas a objetos automáticamente. Es bloqueante y por eso no se usa. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | jsdom | Imitación del navegador escrita en JavaScript que Jest usa para renderizar componentes sin abrir un navegador real. No sirve para cargar Playwright, que necesita Node.js completo. | `NFR-TST-002` |
 | JSON | Formato de texto con el que viajan los datos entre frontend y backend. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| `jsonb` | Tipo de PostgreSQL que guarda JSON ya interpretado, con números exactos. Guarda el resultado original de cada clave de idempotencia. | `NFR-DATA-003`, [plan](planes/NFR-DATA-003-backend.md) |
 | Lambda | Servicio de AWS que ejecuta una función sin administrar un servidor. Recomendado para limpiar cotizaciones vencidas. | [SPEC](SPEC.md) |
 | Layout | Marco común de varias pantallas (menú, encabezado, sede activa) dentro del cual se muestran las páginas. Vive en `layouts`. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Liquibase | Herramienta equivalente a Flyway. Se descartó por ser más compleja. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
@@ -109,6 +114,7 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | Módulo de dominio | Parte del sistema que agrupa una capacidad del negocio (ventas, inventario, finanzas...) con su código y sus tablas. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | `Mono` y `Flux` | Tipos de Reactor que representan resultados futuros: `Mono` entrega cero o un valor y `Flux` cero o varios. Se usan en puertos, casos de uso y adaptadores del backend, pero no en `model`. | `NFR-BE-001`, [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Monolito modular | Una sola aplicación desplegada como una unidad, dividida por dentro en módulos con límites claros que una prueba verifica. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
+| Nivel de aislamiento (`READ COMMITTED`) | Cuánto ve una transacción de los cambios de otras. Con `READ COMMITTED`, el de PostgreSQL por defecto, cada instrucción ve lo ya confirmado al empezar; por eso, tras esperar a otra transacción, una nueva consulta ve la fila que esta confirmó. | `NFR-DATA-002`, `NFR-DATA-003` |
 | Node.js y npm | Node.js ejecuta las herramientas del frontend; npm instala sus dependencias. | `NFR-FE-001` |
 | Nonce | Valor aleatorio que se usa una sola vez, por ejemplo en un inicio de sesión, para que una respuesta grabada no sirva para entrar otra vez. | `NFR-DATA-002` |
 | `NUMERIC` | Tipo de PostgreSQL para números decimales exactos. Se usa para dinero y costos. | `NFR-DATA-001` |
@@ -141,6 +147,7 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | Ruleset (protección de rama) | Conjunto de reglas de GitHub sobre una rama, por ejemplo, exigir pull request y checks obligatorios en verde antes de integrar en `main`. Se configura en GitHub, no en el repositorio. | [ADR-002](adr/ADR-002-verificacion-automatica.md) |
 | Saga | Serie de pasos en varios servicios con acciones de compensación si uno falla. Es necesaria con microservicios y se evita con un monolito. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | SCRAM-SHA-256 | Forma de iniciar sesión en PostgreSQL en la que la contraseña nunca viaja por la red: cliente y servidor intercambian nonces y pruebas calculadas con SHA-256. Es la forma por defecto de PostgreSQL. | `NFR-DATA-002` |
+| SHA-256 | Función que convierte cualquier dato en 64 caracteres hexadecimales: siempre los mismos para el mismo dato y casi imposible que coincidan para datos distintos. Calcula la huella de una solicitud. | `NFR-DATA-003` |
 | Script de Gradle (`apply(from = ...)`) | Archivo `.gradle.kts` con configuración reutilizable que otro build aplica. La regla de cobertura vive en `backend/gradle/coverage.gradle.kts`. | `NFR-TST-001` |
 | SDD (desarrollo guiado por especificación) | Flujo del proyecto: primero se escriben especificación, modelos, requisitos, contratos y ADR; después se implementa. | [PROJECT_RULES](PROJECT_RULES.md) |
 | `SecureRandom` | Generador de números aleatorios de Java apto para seguridad (contraseñas, nonces). En Linux obtiene los bytes de `/dev/urandom`. | `NFR-DATA-002` |
@@ -168,6 +175,7 @@ Cuando un documento use un término técnico nuevo, se agrega aquí con su defin
 | `tsc` | Compilador de TypeScript. En el frontend, `npm run typecheck` lo ejecuta con `-p tsconfig.spec.json --noEmit` y con `-p tsconfig.e2e.json --noEmit` para revisar los tipos de las pruebas unitarias, de las de principio a fin y de `playwright.config.ts` sin generar archivos. | `NFR-TST-002` |
 | TypeScript estricto | Lenguaje del frontend con la revisión de tipos más exigente activada. | `NFR-FE-001` |
 | Umbral de cobertura | Porcentaje mínimo de cobertura por debajo del cual el build falla. Es 80 % de líneas y de ramas; el 100 % es la meta. En el frontend es `coverageThreshold` de Jest. | `NFR-TST-001`, `NFR-TST-002` |
+| UUID | Identificador de 128 bits escrito como `7f3c2a9e-1b4d-4c8e-9a6f-2d5e8b1c0a73`. Se puede generar en el navegador sin coordinarse con el servidor, con una probabilidad de repetirse despreciable. Es el formato de la clave de idempotencia. | `NFR-DATA-003` |
 | Variable de entorno | Valor de configuración que se da al programa desde fuera del código, como la URL o la contraseña de la base. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | Volumen (Docker) | Carpeta que guarda los datos de un contenedor para que no se pierdan al reiniciarlo. | [ADR-001](adr/ADR-001-arquitectura-base.md) |
 | WebFlux | Parte de Spring Boot para construir aplicaciones web reactivas. | `NFR-BE-001` |

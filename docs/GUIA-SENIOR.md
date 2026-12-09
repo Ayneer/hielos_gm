@@ -302,17 +302,28 @@ La clave es la **inversión de dependencias**: el caso de uso no depende del ada
 
 ### 3.6 Idempotencia
 
-**Estado:** decidido en ADR-001 (`NFR-DATA-003`); aún sin código.
+**Estado:** implementado en el backend (`NFR-DATA-003`): módulo `co.hielosgm.idempotency`, con `ApplyIdempotencyInPort`, `ApplyIdempotencyUseCase`, `IdempotencyRecordR2dbcAdapter`, `JsonRequestFingerprintAdapter` y la migración `V1__create_idempotency_records.sql`. Lo prueban `IdempotencyTests`, `ApplyIdempotencyUseCaseTests`, `IdempotencyRecordTests`, `JsonRequestFingerprintAdapterTests` e `IdempotencyContractTests` ([plan](planes/NFR-DATA-003-backend.md)). El frontend está pendiente.
 
 **Qué es.** Una operación es idempotente si repetirla da el mismo resultado que hacerla una vez. El frontend envía un encabezado `Idempotency-Key` único con cada intento de guardado; si la misma solicitud llega dos veces, el backend la aplica una sola vez y devuelve el resultado original.
 
 **Para qué se usa.** El usuario pulsa "Guardar" con mala señal, la respuesta no llega y vuelve a pulsar. Sin idempotencia, se registrarían dos ventas y dos movimientos de caja.
 
-**Cómo funciona aquí.** El caso de uso del frontend genera la clave; el backend la guarda en una tabla con restricción única por organización y clave, dentro de la misma transacción de la operación.
+**Cómo funciona aquí.** El caso de uso del frontend genera la clave. En el backend, el caso de uso que crea efectos envuelve su operación con `ApplyIdempotencyInPort`, que se une a su transacción:
+
+1. Calcula la **huella** de los datos de la solicitud: el SHA-256 de su JSON con los campos ordenados.
+2. **Reclama la clave** con `INSERT ... ON CONFLICT DO NOTHING` sobre la clave primaria `(organization_id, idempotency_key)`.
+3. Si la obtuvo, **ejecuta la operación** y guarda su resultado en `jsonb`, en la misma transacción. Si algo falla, se deshace todo, también la clave, y el reintento vuelve a ejecutarse.
+4. Si no la obtuvo, la clave ya estaba confirmada. Con la misma operación y la misma huella, **devuelve el resultado guardado** sin ejecutar nada. Con otra, lanza `IdempotencyKeyReusedException`.
+
+Con dos envíos simultáneos, PostgreSQL pone a **esperar** el `INSERT` del segundo mientras la transacción del primero sigue abierta. Cuando el primero confirma, el `INSERT` del segundo no inserta nada, y este lee la fila ya confirmada: una sola venta y dos respuestas iguales. Si el primero se deshace, el segundo sí inserta y registra la venta.
+
+**Por qué en el caso de uso y no en un filtro HTTP.** Un `WebFilter` guardaría la respuesta después de que el caso de uso confirmara su transacción. Si el servidor cae entre los dos pasos, la venta queda sin clave y el reintento la duplica. Dentro de la transacción, la venta y la clave son una sola cosa.
+
+**Por qué un módulo propio.** La necesitan ventas, pagos, entregas y compras. Con un módulo `idempotency`, la lógica se escribe una vez y hay una sola tabla, y cada módulo entra por su `port.in`, como pide ADR-001.
 
 > **Dilo así:** "Toda operación que crea efectos acepta `Idempotency-Key`. Un reintento por red lenta no duplica la venta: la base rechaza la segunda clave por restricción única y devolvemos el resultado original."
 
-**Conceptos clave:** idempotencia, *at-least-once delivery*, restricción única como mecanismo de deduplicación.
+**Conceptos clave:** idempotencia, *at-least-once delivery*, restricción única como mecanismo de deduplicación, `INSERT ... ON CONFLICT`, huella de la solicitud, espera por bloqueo de fila en `READ COMMITTED`.
 
 ### 3.7 Fechas de negocio en `America/Bogota`
 

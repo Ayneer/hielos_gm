@@ -144,9 +144,10 @@ Orden: 11 · Depende de: NFR-DATA-002
 
 **Criterio de aceptación:** Una solicitud repetida con la misma clave de idempotencia produce un solo efecto y devuelve el resultado original.
 
-**Backend** · [ ] pendiente
+**Backend** · [x] hecho
 - Registro de claves de idempotencia.
 - Pruebas: Dos envíos simultáneos de la misma venta.
+- Nota: módulo `co.hielosgm.idempotency` con `ApplyIdempotencyInPort`, que el caso de uso que crea efectos llama dentro de su transacción, y la tabla `idempotency.idempotency_record` (clave primaria por organización y clave, huella SHA-256 de la solicitud y resultado en `jsonb`). El encabezado `Idempotency-Key` es obligatorio y es un UUID (parámetro `IdempotencyKey` de [OpenAPI](../openapi/hielos-gm.yaml)); si falta o no es UUID, 400. La misma clave con otra solicitud lanza `IdempotencyKeyReusedException`, cuyo código de error es de [NFR-UX-001](#nfr-ux-001--interfaz-en-español-y-conceptos-separados). Las claves no vencen en el MVP. `IdempotencyTests` lo prueba con un módulo de ejemplo que solo existe en las pruebas ([plan](../planes/NFR-DATA-003-backend.md)). Cada requisito que cree efectos usa `ApplyIdempotencyInPort` y su controlador exige el encabezado; la organización sale de la sesión cuando exista.
 
 **Frontend** · [ ] pendiente
 - Clave única por intento de guardado y bloqueo del doble toque.

@@ -9,6 +9,26 @@ servers:
   - url: /api/v1
 paths: {}
 components:
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        format: uuid
+      examples:
+        sale:
+          value: 7f3c2a9e-1b4d-4c8e-9a6f-2d5e8b1c0a73
+      description: >-
+        Clave única de un intento de guardado (NFR-DATA-003), generada por el frontend como UUID. Todas
+        las operaciones que crean efectos (ventas, pagos, entregas, etc.) la exigen. Cada reintento del
+        mismo intento envía la misma clave. Si la solicitud ya se confirmó con esa clave en la misma
+        organización, el backend no la aplica de nuevo y responde el resultado original. Si llega otra
+        solicitud con esa clave mientras la primera sigue en curso, espera a que termine. Si la clave ya
+        se usó con datos distintos, la solicitud se rechaza sin cambios; su código de error es de
+        NFR-UX-001. Si la clave falta o no es un UUID, la respuesta es 400. Si la operación falla, la
+        clave no queda registrada y el reintento se ejecuta de nuevo.
   schemas:
     BusinessDate:
       type: string

@@ -26,7 +26,7 @@ final class ModuleBoundaryRules {
     /** Module packages of ADR-001, section 1. A new module needs an ADR change first. */
     private static final Set<String> MODULES = Set.of("access", "organization", "catalog", "customer",
             "purchasing", "costing", "inventory", "production", "sales", "finance", "migration", "reporting",
-            "audit", "shared");
+            "audit", "idempotency", "shared");
     private static final String SHARED_MODULE = "shared";
     private static final String INPUT_PORT = "port.in";
 
