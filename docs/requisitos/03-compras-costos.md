@@ -100,7 +100,7 @@ Orden: 56 · Depende de: FR-COST-003, FR-PUR-003, FR-CAT-001
 
 ## FR-COST-005 · Descuento especial
 
-Orden: 66 · Depende de: FR-COM-009, FR-COST-004
+Orden: 67 · Depende de: FR-COM-009, FR-COST-004
 
 **Criterio de aceptación:** Con permiso, se costea con el costo inicial de cada lote, respetando FIFO (inicial $2.500 y venta a $2.500: utilidad $0; por debajo advierte). Aplica solo a las unidades con menor costo de producción: si son 10 de 15, a esas 10.
 
@@ -114,7 +114,7 @@ Orden: 66 · Depende de: FR-COM-009, FR-COST-004
 
 ## FR-PUR-004 · Saldos por pagar a proveedores
 
-Orden: 100 · Depende de: FR-MIG-002
+Orden: 101 · Depende de: FR-MIG-002
 
 **Criterio de aceptación:** Proveedor, referencia, saldo y vencimiento opcional, sin exigir la compra anterior ni duplicar pagos.
 

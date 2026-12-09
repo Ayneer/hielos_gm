@@ -116,7 +116,7 @@ Orden: 62 · Depende de: FR-FIN-003, FR-CRM-001, FR-FIN-009
 
 ## FR-FIN-016 · Sobrante de anticipo
 
-Orden: 67 · Depende de: FR-FIN-003, FR-FIN-012, FR-CRM-001
+Orden: 68 · Depende de: FR-FIN-003, FR-FIN-012, FR-CRM-001
 
 **Criterio de aceptación:** Por cancelación o baja de precio: devolución o saldo a favor.
 
@@ -130,7 +130,7 @@ Orden: 67 · Depende de: FR-FIN-003, FR-FIN-012, FR-CRM-001
 
 ## FR-FIN-010 · Gastos
 
-Orden: 79 · Depende de: FR-FIN-012, FR-COST-001
+Orden: 80 · Depende de: FR-FIN-012, FR-COST-001
 
 **Criterio de aceptación:** Costo del producto o gasto operativo; la caja baja una vez y no se cuenta dos veces. El operativo reduce utilidad.
 
@@ -144,7 +144,7 @@ Orden: 79 · Depende de: FR-FIN-012, FR-COST-001
 
 ## FR-FIN-013 · Efecto en caja y en utilidad
 
-Orden: 80 · Depende de: FR-FIN-010, FR-PUR-002
+Orden: 81 · Depende de: FR-FIN-010, FR-PUR-002
 
 **Criterio de aceptación:** Pagar insumos baja caja sin reducir utilidad; un gasto operativo reduce ambas.
 
@@ -158,7 +158,7 @@ Orden: 80 · Depende de: FR-FIN-010, FR-PUR-002
 
 ## FR-FIN-002 · Clasificación del recaudo
 
-Orden: 82 · Depende de: FR-FIN-003, FR-FIN-005, FR-FIN-009, FR-COM-011
+Orden: 83 · Depende de: FR-FIN-003, FR-FIN-005, FR-FIN-009, FR-COM-011
 
 **Criterio de aceptación:** Partes: pago de operación, cartera de apertura, `INTERSITE_BALANCE`, `CUSTOMER_CREDIT` u `OTHER_INCOME`; suman el total. El saldo a otra sede se vincula a la operación acreedora, crea obligación y no es venta, crédito ni gratificación.
 
@@ -172,7 +172,7 @@ Orden: 82 · Depende de: FR-FIN-003, FR-FIN-005, FR-FIN-009, FR-COM-011
 
 ## FR-FIN-007 · Liquidación entre sedes
 
-Orden: 83 · Depende de: FR-FIN-002, FR-FIN-012
+Orden: 84 · Depende de: FR-FIN-002, FR-FIN-012
 
 **Criterio de aceptación:** Una sede envía (en tránsito) y la otra confirma lo recibido, en uno o varios abonos, sin otro cobro al cliente; la operación queda parcial hasta cubrir el total ($40.000: $30.000 y luego $10.000). Si llega menos, la diferencia sigue en tránsito; solo el Administrador decide pérdida (la asume la sede 1 y la operación queda pagada) o reposición.
 
@@ -186,7 +186,7 @@ Orden: 83 · Depende de: FR-FIN-002, FR-FIN-012
 
 ## FR-FIN-011 · Historial de movimientos
 
-Orden: 84 · Depende de: FR-FIN-007, FR-FIN-010, FR-PUR-002
+Orden: 85 · Depende de: FR-FIN-007, FR-FIN-010, FR-PUR-002
 
 **Criterio de aceptación:** Fecha, tipo, importe, cuenta, referencia, responsable y estado de liquidaciones, sin contar dos veces.
 
@@ -200,7 +200,7 @@ Orden: 84 · Depende de: FR-FIN-007, FR-FIN-010, FR-PUR-002
 
 ## FR-FIN-017 · Editar pagos, gastos y compras
 
-Orden: 86 · Depende de: FR-FIN-003, FR-FIN-010, FR-PUR-002, FR-INV-003, FR-ACC-008
+Orden: 87 · Depende de: FR-FIN-003, FR-FIN-010, FR-PUR-002, FR-INV-003, FR-ACC-008
 
 **Criterio de aceptación:** Con permiso y auditoría; se rechaza si deja caja o inventario negativo; con migración cerrada no recalcula ventas ni lotes ya producidos.
 

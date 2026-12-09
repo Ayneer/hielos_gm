@@ -5,6 +5,7 @@ Aplicación reactiva Spring Boot (WebFlux) del sistema de Hielos G&M. La arquite
 ## Requisitos
 
 - **JDK 25** instalado. Gradle usa la *toolchain* de Java 25 declarada en `build.gradle.kts`.
+- **Docker** (Docker Desktop en Windows y macOS) en ejecución: las pruebas levantan PostgreSQL con Testcontainers, y en local la base se levanta con Docker Compose ([ADR-001, sección 5](../docs/adr/ADR-001-arquitectura-base.md#5-base-de-datos-en-desarrollo-local)). Sin Docker, `test`, `check` y `build` fallan al iniciar el contenedor.
 - **No hace falta instalar Gradle.** El wrapper versionado (`gradlew`, `gradlew.bat`) descarga Gradle 9.9.3 y verifica su suma SHA-256. La primera ejecución necesita conexión a internet.
 - **En Windows**, la carpeta temporal (`TEMP` y `TMP`) no puede tener espacios ni un nombre corto con `~`. Si los tiene, lee primero el [problema conocido en Windows](#problema-conocido-en-windows).
 
@@ -36,7 +37,8 @@ Desde `backend/`:
 
 | Acción | Linux y macOS | Windows |
 |---|---|---|
-| Ejecutar en local | `./gradlew bootRun` | `.\gradlew.bat bootRun` |
+| Levantar PostgreSQL local (desde la raíz del repositorio) | `docker compose up -d` | `docker compose up -d` |
+| Ejecutar en local | `./gradlew bootRun --args='--spring.profiles.active=local'` | `.\gradlew.bat bootRun --args='--spring.profiles.active=local'` |
 | Probar | `./gradlew test` | `.\gradlew.bat test` |
 | Probar otra vez aunque nada haya cambiado | `./gradlew test --rerun` | `.\gradlew.bat test --rerun` |
 | Probar con cobertura y umbral de 80 % | `./gradlew check` | `.\gradlew.bat check` |
@@ -47,17 +49,19 @@ Desde `backend/`:
 
 ### Ejecutar
 
+Primero hay que levantar PostgreSQL (ver [Base de datos](#base-de-datos-postgresql)). Después, desde `backend/`, con el perfil `local`:
+
 ```bash
-./gradlew bootRun
+./gradlew bootRun --args='--spring.profiles.active=local'
 ```
 
 ```powershell
-.\gradlew.bat bootRun
+.\gradlew.bat bootRun --args='--spring.profiles.active=local'
 ```
 
 La aplicación queda en http://localhost:8080 (puerto por defecto de Spring Boot; `application.yml` no lo cambia). Se detiene con `Ctrl+C`.
 
-En local, el backend también usará un PostgreSQL real levantado con Docker Compose y el perfil `local`; los pasos se agregan aquí cuando se implementen ([ADR-001, sección 4](../docs/adr/ADR-001-arquitectura-base.md#4-datos-postgresql-con-r2dbc)).
+Sin el perfil `local`, la aplicación exige las variables `DB_URL`, `DB_USER` y `DB_PASSWORD` y no arranca si falta alguna.
 
 ### Probar
 
@@ -189,10 +193,12 @@ Resultado en `build/libs/`:
 Ejecutar el JAR construido:
 
 ```bash
-java -jar build/libs/hielos-gm-backend-0.0.1-SNAPSHOT.jar
+DB_URL=//localhost:5432/hielos_gm DB_USER=hielos_gm DB_PASSWORD=hielos_gm_local \
+    java -jar build/libs/hielos-gm-backend-0.0.1-SNAPSHOT.jar
 ```
 
 ```powershell
+$env:DB_URL = "//localhost:5432/hielos_gm"; $env:DB_USER = "hielos_gm"; $env:DB_PASSWORD = "hielos_gm_local"
 java -jar build\libs\hielos-gm-backend-0.0.1-SNAPSHOT.jar
 ```
 
@@ -209,6 +215,13 @@ java -jar build\libs\hielos-gm-backend-0.0.1-SNAPSHOT.jar
 | Checkstyle | 14.5.0 |
 | ArchUnit (solo pruebas) | 1.5.1 |
 | JaCoCo (cobertura) | 0.8.16 |
+| PostgreSQL (imagen de Docker) | 18 (`postgres:18-alpine`) |
+| Controlador R2DBC (`r2dbc-postgresql`) | 1.1.3.RELEASE |
+| Flyway | 12.11.0 |
+| Controlador JDBC de PostgreSQL (solo Flyway) | 42.7.14 |
+| Testcontainers (solo pruebas) | 2.0.5 |
+
+R2DBC, Flyway, los controladores y Testcontainers no tienen versión en `build.gradle.kts`: la fija Spring Boot 4.2.0.
 
 ## Pruebas y cobertura
 
@@ -217,7 +230,7 @@ Las pruebas usan JUnit; `StepVerifier` para los flujos reactivos y `WebTestClien
 - **Cobertura** ([regla](gradle/coverage.gradle.kts)): JaCoCo mide todo el código de `src/main/java`, sin exclusiones. El build falla si las líneas o las ramas quedan por debajo de 80 %, y advierte si quedan por debajo de 100 %, que es la meta.
 - **La regla tiene su propia prueba:** `CoverageGateTests` construye un proyecto de ejemplo con el wrapper de Gradle y la misma regla, y comprueba que falla por debajo de 80 % y pasa desde 80 %. Por eso el build tarda alrededor de un minuto más y la primera vez necesita conexión para descargar JUnit.
 - **Trazabilidad** (`TestTraceabilityRulesTests`): el nombre visible de cada prueba (`@DisplayName`, o `name` en una prueba parametrizada) empieza con el ID de un requisito que exista en `docs/requisitos/`, por ejemplo `@DisplayName("NFR-TST-001: ...")`. Una prueba sin ID, o con un ID que no existe, hace fallar el build.
-- **Pruebas con base de datos:** se agregan con el primer requisito que use persistencia, contra PostgreSQL real con Testcontainers ([ADR-001, sección 4](../docs/adr/ADR-001-arquitectura-base.md#4-datos-postgresql-con-r2dbc)).
+- **Pruebas con base de datos** (`NFR-DATA-002`): todas las pruebas de Spring (`@SpringBootTest`) usan un PostgreSQL real en un contenedor de Testcontainers, el mismo para toda la ejecución. Se conectan con `@Import(PostgresTestConfiguration.class)`, que da la dirección a R2DBC y a Flyway con `@ServiceConnection`. Docker debe estar en ejecución. `src/test/resources/config/application.yml` da a `DB_URL`, `DB_USER` y `DB_PASSWORD` una dirección que no existe, solo para que la configuración cargue: si una prueba la usara, fallaría.
 
 ### BlockHound y opciones de la JVM
 
@@ -276,6 +289,57 @@ EventTime event = time.capture(effectiveAt);           // fecha efectiva y fecha
 - Los formatos siguen los esquemas `BusinessDate` e `Instant` del contrato [OpenAPI](../docs/openapi/hielos-gm.yaml): `parseInstant` exige desfase y `parseDate` exige `AAAA-MM-DD` con un día que exista. Las entradas inválidas y los nulos lanzan `IllegalArgumentException`.
 - [`EventTime`](src/main/java/co/hielosgm/shared/EventTime.java) guarda `effectiveAt` y `recordedAt` tal como llegan; las reglas sobre fechas futuras o retroactivas son de cada requisito.
 - Pruebas: `BusinessTimeTests` (medianoche, fin de mes y de año, JVM en otra zona y contrato OpenAPI), `EventTimeTests` y `TimeConfigurationTests`.
+
+## Base de datos: PostgreSQL
+
+El backend usa PostgreSQL con Spring Data R2DBC (acceso reactivo) y Flyway (migraciones) ([ADR-001, secciones 4 y 5](../docs/adr/ADR-001-arquitectura-base.md#4-datos-postgresql-con-r2dbc), `NFR-DATA-002`). Flyway usa el controlador JDBC solo para aplicar las migraciones al arrancar; la aplicación nunca lo usa para leer ni escribir.
+
+**Variables de conexión.** [`application.yml`](src/main/resources/application.yml) lee tres variables y no tiene valores por defecto:
+
+| Variable | Qué es | Ejemplo |
+|---|---|---|
+| `DB_URL` | Dirección de la base **sin el esquema** | `//localhost:5432/hielos_gm` |
+| `DB_USER` | Usuario | `hielos_gm` |
+| `DB_PASSWORD` | Contraseña | — |
+
+`DB_URL` va sin esquema porque R2DBC lo usa como `r2dbc:postgresql:${DB_URL}` y Flyway como `jdbc:postgresql:${DB_URL}`. Ninguna contraseña real se guarda en el repositorio.
+
+**PostgreSQL local con Docker Compose.** [`compose.yaml`](../compose.yaml), en la raíz del repositorio, levanta PostgreSQL 18 en el puerto 5432 con la base `hielos_gm`, el usuario `hielos_gm` y la contraseña `hielos_gm_local`, que solo sirve en el equipo local. Los datos quedan en el volumen `postgres-data` y sobreviven al reinicio del contenedor. Desde la raíz del repositorio (`hielos-gm/`):
+
+```powershell
+docker compose up -d      # levanta PostgreSQL en segundo plano
+docker compose ps         # el servicio postgres debe aparecer como running
+docker compose stop       # lo detiene y conserva los datos
+docker compose down -v    # lo borra junto con sus datos (volumen incluido)
+```
+
+**Perfil `local`.** [`application-local.yml`](src/main/resources/application-local.yml) da a las tres variables los valores de `compose.yaml`; si una variable existe en el entorno, gana la variable. Así, con Docker Compose arriba, basta con:
+
+```powershell
+cd backend
+.\gradlew.bat bootRun --args='--spring.profiles.active=local'
+```
+
+Quien prefiera un PostgreSQL instalado en Windows puede usarlo cambiando solo las variables. `DatabaseConfigurationTests` comprueba que el perfil `local` coincide con `compose.yaml` y que las variables tienen prioridad.
+
+**Migraciones.** Las migraciones de la aplicación irán en `src/main/resources/db/migration` (`V1__descripcion.sql`, ...), y Flyway las aplica al arrancar. Hoy no hay ninguna: cada tabla llega con el requisito que la necesita.
+
+## Transacciones
+
+Caja, inventario, saldos, estado y auditoría se confirman juntos o no se registra nada (`NFR-DATA-002`). Las reglas, de [ADR-001, secciones 2 y 4](../docs/adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture):
+
+- **El caso de uso define la transacción.** Cada clase `*UseCase` lleva `@Transactional` (de `org.springframework.transaction.annotation`) en la clase. `adapter` y `controller` nunca lo usan. Spring Boot configura solo el `R2dbcTransactionManager` y el `TransactionalOperator`.
+- **Entre módulos, una sola transacción.** Cuando un caso de uso llama al `port.in` de otro módulo, la transacción abierta viaja en el contexto de Reactor y el otro módulo se une a ella. Si algo falla en cualquiera de los dos, se deshace todo.
+- **Nadie se suscribe por su cuenta.** En `src/main` no se llama a `subscribe`, `block`, `blockOptional`, `blockFirst`, `blockLast`, `toFuture`, `toStream` ni `toIterable` de `Mono` o `Flux`: un flujo suscrito aparte corre fuera de la transacción. Los casos de uso devuelven el `Mono` o el `Flux` y WebFlux se suscribe.
+- **Ediciones simultáneas:** bloqueo optimista con una columna `version` (`@Version` en la fila). Si otro usuario cambió el registro, el guardado falla con `OptimisticLockingFailureException` y se deshace toda la transacción. El código de error estable para la interfaz es de `NFR-UX-001`.
+- **Descuentos de inventario o caja:** se lee la fila con `SELECT ... FOR UPDATE`, que la bloquea hasta el fin de la transacción, y una restricción `CHECK` en la tabla impide el saldo negativo como última defensa.
+
+**Cómo se verifica:**
+
+- `TransactionRulesTests` (ArchUnit, regla [`TransactionRules`](src/test/java/co/hielosgm/conventions/TransactionRules.java)) hace cumplir las tres primeras reglas sobre `co.hielosgm`, con ejemplos válidos e inválidos en `src/test/java/transactionrulesfixture/`.
+- `TransactionalConsistencyTests` prueba el criterio contra PostgreSQL real con dos módulos de ejemplo, `sales` y `finance`, en `src/test/java/transactionfixture/`. Sus tablas solo existen en la migración de prueba `src/test/resources/db/transactionfixture/` y en sus propios esquemas (`sales_fixture`, `finance_fixture`). Comprueba éxito, fallo después de escribir caja e inventario, fallo en la auditoría, cancelación a mitad del flujo, fallo dentro del `port.in` del otro módulo, versión vieja y dos retiros simultáneos.
+
+**Convención para cada requisito que escriba datos:** su plan incluye una prueba de éxito y una de **fallo intermedio** con sus tablas reales: el flujo falla después de escribir parte de los datos y la prueba comprueba que no quedó nada. La revisión del plan lo verifica.
 
 ## Verificación automática
 
