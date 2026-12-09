@@ -149,9 +149,10 @@ Orden: 11 · Depende de: NFR-DATA-002
 - Pruebas: Dos envíos simultáneos de la misma venta.
 - Nota: módulo `co.hielosgm.idempotency` con `ApplyIdempotencyInPort`, que el caso de uso que crea efectos llama dentro de su transacción, y la tabla `idempotency.idempotency_record` (clave primaria por organización y clave, huella SHA-256 de la solicitud y resultado en `jsonb`). El encabezado `Idempotency-Key` es obligatorio y es un UUID (parámetro `IdempotencyKey` de [OpenAPI](../openapi/hielos-gm.yaml)); si falta o no es UUID, 400. La misma clave con otra solicitud lanza `IdempotencyKeyReusedException`, cuyo código de error es de [NFR-UX-001](#nfr-ux-001--interfaz-en-español-y-conceptos-separados). Las claves no vencen en el MVP. `IdempotencyTests` lo prueba con un módulo de ejemplo que solo existe en las pruebas ([plan](../planes/NFR-DATA-003-backend.md)). Cada requisito que cree efectos usa `ApplyIdempotencyInPort` y su controlador exige el encabezado; la organización sale de la sesión cuando exista.
 
-**Frontend** · [ ] pendiente
+**Frontend** · [x] hecho
 - Clave única por intento de guardado y bloqueo del doble toque.
 - Pruebas: Doble toque y reintento por red.
+- Nota: `IdempotencyKey` (UUID v4 con `crypto.getRandomValues`) y `SaveAttempt` en `src/app/shared/model`, que el caso de uso que guarda usa para obtener la clave: `null` mientras hay un guardado en curso, la misma clave al reintentar los mismos datos y una nueva si cambiaron o tras un éxito. El servicio HTTP pasa la clave con `withIdempotencyKey` y `idempotencyInterceptor` (`src/app/core/interceptors`) pone el encabezado. No hay reintento automático: tras una falla de red la pantalla muestra el error y el usuario decide guardar de nuevo ([plan](../planes/NFR-DATA-003-frontend.md)). Cada pantalla que guarde deshabilita su botón con `saving` y trae su prueba de principio a fin; el texto del error es de [NFR-UX-001](#nfr-ux-001--interfaz-en-español-y-conceptos-separados).
 
 ## NFR-SEC-001 · Almacenamiento seguro de contraseñas
 
