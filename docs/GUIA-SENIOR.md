@@ -154,7 +154,7 @@ La clave es la **inversión de dependencias**: el caso de uso no depende del ada
 
 ### 2.2 BlockHound
 
-**Estado:** implementado (`NFR-BE-001`); probado en `BlockingCallDetectionTests`.
+**Estado:** implementado (`NFR-BE-001`); probado en `BlockingCallDetectionTests`. Desde `NFR-DATA-002`, una excepción para el inicio de sesión de PostgreSQL, probada en `BlockHoundAllowancesTests`.
 
 **Qué es.** Una herramienta que instrumenta la JVM durante las pruebas y lanza un error si un hilo no bloqueante ejecuta una llamada bloqueante (`Thread.sleep`, leer un archivo, JDBC, etc.).
 
@@ -164,12 +164,15 @@ La clave es la **inversión de dependencias**: el caso de uso no depende del ada
 - Se instala automáticamente en **todas** las pruebas con `blockhound-junit-platform`, así que cualquier prueba futura también lo vigila.
 - `build.gradle.kts` agrega `-XX:+AllowRedefinitionToAddDeleteMethods`, que BlockHound necesita desde Java 13.
 - `BlockingCallDetectionTests` prueba la propia herramienta, como se hace con las reglas de convenciones: un bloqueo en un hilo reactivo **debe** fallar, un flujo sin bloqueos **debe** pasar, y un bloqueo movido a `boundedElastic` (el pool pensado para eso) **debe** permitirse.
+- **Una sola excepción, desde `NFR-DATA-002`:** [`ScramBlockHoundIntegration`](../backend/src/test/java/co/hielosgm/ScramBlockHoundIntegration.java), registrada en `src/test/resources/META-INF/services/`, permite bloquear solo dentro de `ScramFunctions.nonce`. Al abrir una conexión nueva, `r2dbc-postgresql` inicia sesión con **SCRAM-SHA-256** en un hilo de Netty, y el nonce sale de `SecureRandom`. En Linux, `SecureRandom` lee unos bytes de `/dev/urandom` con `FileInputStream.readBytes`, y BlockHound lo marca. Leer `/dev/urandom` nunca espera, así que no es un bloqueo real, y pasa una vez por conexión nueva. En Windows no se lee un archivo; por eso las pruebas pasaban en el equipo y fallaban en GitHub Actions. `BlockHoundAllowancesTests` prueba que la excepción está registrada, que dentro del nonce se permite y que la misma llamada fuera de él se sigue rechazando.
 
-**Riesgo conocido.** La versión 1.0.19 funciona en Java 25 con avisos de opciones obsoletas y podría romperse en un JDK futuro.
+**Por qué una excepción tan estrecha.** Permitir `SecureRandom` o `FileInputStream` en general escondería bloqueos reales de nuestro código; permitir solo el método de la biblioteca que lo necesita mantiene la red de seguridad. Desactivar BlockHound no es una opción.
+
+**Riesgo conocido.** La versión 1.0.19 funciona en Java 25 con avisos de opciones obsoletas y podría romperse en un JDK futuro. Si `r2dbc-postgresql` cambia de biblioteca SCRAM o de método, la excepción deja de aplicar y las pruebas en Linux vuelven a fallar con el nombre de la llamada nueva.
 
 > **Dilo así:** "En un backend reactivo, un bloqueo no falla: degrada el rendimiento en silencio. Por eso BlockHound corre en todas las pruebas y convierte cualquier llamada bloqueante en un fallo, y tenemos pruebas que demuestran que lo detecta."
 
-**Conceptos clave:** instrumentación de bytecode, hilo no bloqueante, `boundedElastic`, *fail fast*.
+**Conceptos clave:** instrumentación de bytecode, hilo no bloqueante, `boundedElastic`, *fail fast*, lista de permitidos mínima, diferencias entre sistemas operativos (por eso la verificación automática corre en Linux).
 
 ### 2.3 Gradle y el wrapper
 
@@ -195,7 +198,7 @@ La clave es la **inversión de dependencias**: el caso de uso no depende del ada
 
 ### 3.1 PostgreSQL
 
-**Estado:** decidido en [ADR-001, sección 4](adr/ADR-001-arquitectura-base.md#4-datos-postgresql-con-r2dbc); aún sin código.
+**Estado:** implementado desde `NFR-DATA-002` ([ADR-001, sección 4](adr/ADR-001-arquitectura-base.md#4-datos-postgresql-con-r2dbc)): la aplicación se conecta a PostgreSQL con [`application.yml`](../backend/src/main/resources/application.yml), en local con [`compose.yaml`](../compose.yaml) y en las pruebas con Testcontainers (`PostgresTestConfiguration`, imagen `postgres:18-alpine`). Aún no hay tablas reales: cada una llega con el requisito que la necesita.
 
 **Qué es.** Una base de datos relacional de código abierto.
 
@@ -203,7 +206,7 @@ La clave es la **inversión de dependencias**: el caso de uso no depende del ada
 - **Frente a una base documental (MongoDB, DynamoDB):** FIFO de inventario, saldos, informes consolidados y transacciones que tocan varias entidades son problemas relacionales. Con una base documental perderíamos consultas ad hoc y transacciones amplias.
 - **Frente a MySQL o MariaDB:** son válidas, pero PostgreSQL tiene mejor soporte de `NUMERIC`, `timestamptz`, esquemas y restricciones `CHECK`, y un controlador R2DBC más maduro.
 
-**Cómo se usará.** Una sola base para todo el sistema, con un **esquema por módulo** (`sales`, `inventory`...). Así se ve qué tablas son de quién y una separación futura es posible.
+**Cómo funciona aquí.** Una sola base para todo el sistema, con un **esquema por módulo** (`sales`, `inventory`...). Así se ve qué tablas son de quién y una separación futura es posible. Las pruebas de transacciones ya lo aplican: sus tablas de ejemplo viven en los esquemas `sales_fixture` y `finance_fixture`.
 
 > **Dilo así:** "Nuestro dominio es relacional: saldos, FIFO, informes consolidados y transacciones entre varias entidades. PostgreSQL nos da eso más tipos exactos para dinero y fechas con zona, y usamos un esquema por módulo para que la propiedad de los datos sea explícita."
 
@@ -211,27 +214,32 @@ La clave es la **inversión de dependencias**: el caso de uso no depende del ada
 
 ### 3.2 R2DBC
 
-**Estado:** decidido en ADR-001; aún sin código.
+**Estado:** implementado desde `NFR-DATA-002`: `spring-boot-starter-data-r2dbc` y el controlador `r2dbc-postgresql` en [`build.gradle.kts`](../backend/build.gradle.kts). Los adaptadores de ejemplo de `src/test/java/transactionfixture/` muestran el uso de `R2dbcEntityTemplate` y `DatabaseClient`.
 
-**Qué es.** La especificación de acceso **reactivo** a bases relacionales; es el equivalente no bloqueante de JDBC. Usaremos Spring Data R2DBC con el controlador `r2dbc-postgresql`.
+**Qué es.** La especificación de acceso **reactivo** a bases relacionales; es el equivalente no bloqueante de JDBC. Usamos Spring Data R2DBC con el controlador `r2dbc-postgresql`.
 
-**Por qué no JDBC o JPA.** JDBC bloquea el hilo mientras espera la base. En WebFlux eso obligaría a envolver cada consulta en `boundedElastic`, perdiendo la ventaja del modelo reactivo, y BlockHound lo marcaría.
+**Cómo funciona aquí.**
+- Las filas son clases `*Row` del `adapter.persistence`, separadas del `model`; el adaptador convierte entre ambas.
+- `R2dbcEntityTemplate` inserta y actualiza filas; con `@Version` aplica el bloqueo optimista. `DatabaseClient` ejecuta SQL escrito a mano, como un `SELECT ... FOR UPDATE`.
+- Los dos usan la transacción abierta del flujo, que llega por el contexto de Reactor (ver [3.5](#35-transacciones-y-concurrencia)).
+
+**Por qué no JDBC o JPA.** JDBC bloquea el hilo mientras espera la base. En WebFlux eso obligaría a envolver cada consulta en `boundedElastic`, perdiendo la ventaja del modelo reactivo, y BlockHound lo marcaría. Las pruebas con PostgreSQL real corren con BlockHound activo y no detectan llamadas bloqueantes.
 
 **El costo.** R2DBC no tiene relaciones automáticas como JPA (no hay `@OneToMany` con carga perezosa): las consultas con varias tablas se escriben a mano. Eso, en un sistema con informes y FIFO, también es una ventaja, porque las consultas quedan explícitas.
 
 > **Dilo así:** "Usamos R2DBC porque el backend es reactivo de punta a punta y JDBC bloquearía. Perdemos el mapeo automático de relaciones de JPA, pero ganamos consultas explícitas y un stack sin bloqueos."
 
-**Conceptos clave:** controlador reactivo, ORM frente a mapeo explícito, problema N+1.
+**Conceptos clave:** controlador reactivo, ORM frente a mapeo explícito, problema N+1, *connection pool*.
 
 ### 3.3 Flyway
 
-**Estado:** decidido en ADR-001; aún sin código.
+**Estado:** implementado desde `NFR-DATA-002`: `spring-boot-starter-flyway`, `flyway-database-postgresql` y el controlador JDBC de PostgreSQL (solo en ejecución) en [`build.gradle.kts`](../backend/build.gradle.kts), con su conexión en [`application.yml`](../backend/src/main/resources/application.yml). Las migraciones de la aplicación irán en `src/main/resources/db/migration` y aún no hay ninguna. La única migración existente es de prueba: `src/test/resources/db/transactionfixture/V1__create_transaction_fixture_tables.sql`.
 
 **Qué es.** Una herramienta de **migraciones versionadas**: cada cambio del esquema es un archivo SQL numerado (`V1__create_sales.sql`, `V2__...`) que se aplica una sola vez y en orden. Flyway registra en una tabla qué migraciones ya aplicó.
 
 **Para qué se usa.** Para que el esquema de la base viaje con el código. Al arrancar la aplicación, Flyway aplica las migraciones pendientes, así cualquier base (local, pruebas, producción) queda con el esquema que el código espera.
 
-**Detalle importante.** Flyway usa JDBC. El controlador JDBC se incluye **solo** para ejecutar las migraciones al arrancar, no para el acceso a datos de la aplicación, que sigue siendo R2DBC.
+**Detalle importante.** Flyway usa JDBC. El controlador JDBC se incluye **solo** para ejecutar las migraciones al arrancar, no para el acceso a datos de la aplicación, que sigue siendo R2DBC. Por eso la configuración tiene dos direcciones con la misma variable: `r2dbc:postgresql:${DB_URL}` y `jdbc:postgresql:${DB_URL}`.
 
 **Por qué no Liquibase.** Son equivalentes; Flyway es más simple con SQL plano.
 
@@ -264,20 +272,27 @@ La clave es la **inversión de dependencias**: el caso de uso no depende del ada
 
 ### 3.5 Transacciones y concurrencia
 
-**Estado:** decidido en ADR-001 (`NFR-DATA-002`, `NFR-OPS-003`); aún sin código.
+**Estado:** implementado (`NFR-DATA-002`, [plan](planes/NFR-DATA-002-backend.md)). La regla [`TransactionRules`](../backend/src/test/java/co/hielosgm/conventions/TransactionRules.java) se prueba en `TransactionRulesTests`, y el criterio en [`TransactionalConsistencyTests`](../backend/src/test/java/co/hielosgm/TransactionalConsistencyTests.java), contra PostgreSQL real con los módulos de ejemplo `sales` y `finance` de `src/test/java/transactionfixture/`. La carga con 30 usuarios es de `NFR-OPS-003`.
 
-**Qué es.** Una transacción agrupa varios cambios para que se confirmen todos o ninguno. La concurrencia trata qué pasa cuando dos usuarios cambian lo mismo a la vez.
+**Qué es.** Una transacción agrupa varios cambios para que se confirmen todos (commit) o ninguno (rollback): es la **atomicidad**. La concurrencia trata qué pasa cuando dos usuarios cambian lo mismo a la vez.
 
 **Cómo funciona aquí.**
-- El caso de uso define la transacción (`@Transactional` reactivo o `TransactionalOperator`). Una venta, su movimiento de inventario, su caja y su auditoría se confirman juntos.
-- **Bloqueo optimista** (columna `version`): si otro usuario cambió el registro mientras tanto, el guardado se rechaza en lugar de sobrescribir en silencio.
-- **Bloqueo de fila** (`SELECT ... FOR UPDATE`) donde se descuenta inventario o caja, para que dos ventas simultáneas no vendan el mismo hielo dos veces.
-- **Restricciones `CHECK`** en la base para impedir saldos negativos, como última línea de defensa.
-- **Auditoría** en tablas de solo inserción, escrita en la misma transacción que la acción (`NFR-SEC-004`).
+- **El caso de uso define la transacción:** cada clase `*UseCase` lleva `@Transactional` en la clase; `adapter` y `controller` nunca. Una venta, su movimiento de inventario, su caja y su auditoría se confirman juntos. Spring Boot configura el `R2dbcTransactionManager` y el `TransactionalOperator`.
+- **Entre módulos, una sola transacción:** la transacción reactiva no vive en el hilo, sino en el **contexto de Reactor** del flujo. Cuando `RegisterSaleUseCase` llama al `port.in` de `finance`, ese caso de uso se une a la transacción abierta; si `finance` falla, también se deshace lo de `sales`.
+- **Nadie se suscribe por su cuenta:** un `Mono` es un publicador frío, no hace nada hasta la suscripción. Si un código hiciera `subscribe()` o `block()` en medio del flujo, esa parte correría con otro contexto, **fuera de la transacción**, y no se desharía con un fallo. Por eso `src/main` no llama a `subscribe`, `block`, `blockOptional`, `blockFirst`, `blockLast`, `toFuture`, `toStream` ni `toIterable`; quien se suscribe es WebFlux. `TransactionRules` lo revisa también dentro de lambdas y referencias a métodos.
+- **Cancelación:** si el cliente se va a mitad del flujo, Spring deshace la transacción. La prueba lo comprueba esperando a que ninguna conexión quede `idle in transaction` en `pg_stat_activity`.
+- **Bloqueo optimista** (columna `version`, `@Version`): si otro usuario cambió el registro mientras tanto, el guardado falla con `OptimisticLockingFailureException` y se deshace todo. Traducirlo a un código de error estable es de `NFR-UX-001`.
+- **Bloqueo de fila** (`SELECT ... FOR UPDATE`) donde se descuenta inventario o caja: en la prueba, dos retiros de 70 sobre un saldo de 100 corren a la vez. El segundo espera el bloqueo, lee 30 y se rechaza.
+- **Restricciones `CHECK`** en la base para impedir saldos negativos, como última línea de defensa: un `UPDATE` directo que dejaría el saldo en -0.01 se rechaza aunque la aplicación no revise nada.
+- **Auditoría** en tablas de solo inserción, escrita en la misma transacción que la acción (`NFR-SEC-004`). La prueba hace fallar la auditoría, que es el último paso, y comprueba que no queda nada.
 
-> **Dilo así:** "La consistencia la garantiza la base, no la aplicación: una transacción por operación de negocio, bloqueo optimista para ediciones, bloqueo de fila donde se descuenta stock o caja, y restricciones `CHECK` como red de seguridad. La auditoría se escribe en la misma transacción, así nunca hay una acción sin su registro."
+**Por qué `@Transactional` en el caso de uso y no `TransactionalOperator` en el código.** Las dos funcionan con R2DBC. La anotación deja el caso de uso libre de código de infraestructura y es fácil de verificar con ArchUnit. `TransactionalOperator` queda disponible para un caso especial que su plan justifique.
 
-**Conceptos clave:** ACID, bloqueo optimista frente a pesimista, condición de carrera, *lost update*, defensa en profundidad.
+**Convención para los requisitos que siguen.** Cada requisito que escriba datos trae su propia prueba de éxito y de **fallo intermedio** con sus tablas reales: el flujo falla después de escribir parte de los datos y la prueba comprueba que no quedó nada. La revisión del plan lo verifica.
+
+> **Dilo así:** "La consistencia la garantiza la base, no la aplicación: una transacción por operación de negocio, definida en el caso de uso, que viaja en el contexto de Reactor y abarca a los otros módulos. Usamos bloqueo optimista para ediciones, bloqueo de fila donde se descuenta stock o caja y restricciones `CHECK` como red de seguridad. Nadie se suscribe por su cuenta, porque una suscripción aparte se sale de la transacción. Lo probamos contra PostgreSQL real, con fallos y cancelaciones a mitad del flujo."
+
+**Conceptos clave:** ACID, atomicidad, propagación de transacciones, contexto de Reactor frente a `ThreadLocal`, publicador frío y caliente, bloqueo optimista frente a pesimista, condición de carrera, *lost update*, niveles de aislamiento (`READ COMMITTED`), defensa en profundidad.
 
 ### 3.6 Idempotencia
 
@@ -421,6 +436,7 @@ Cada prueba hace esto: "le paso este ejemplo malo a la regla y espero que falle"
 - `LanguageAndStyleRulesTests` (15 pruebas): ejecuta Checkstyle sobre cada archivo de ejemplo.
 - `LayerNamingRulesTests` (17 pruebas): ejecuta ArchUnit sobre el módulo inventado.
 - `LayerNamingRules`: define las reglas de ArchUnit; se reutilizan en las pruebas y contra el código real.
+- Desde `NFR-DATA-002`, `TransactionRulesTests` (18 pruebas) aplica `TransactionRules` con el mismo patrón y los ejemplos de `transactionrulesfixture/`: `@Transactional` en cada caso de uso, nunca en `adapter` ni `controller`, y sin suscripciones propias en `src/main` (ver [3.5](#35-transacciones-y-concurrencia)).
 
 **Límite honesto.** La lista de palabras en español es una heurística: no reemplaza la revisión de código. Las reglas de **dependencias** entre capas (quién puede importar a quién) son de `NFR-MNT-002`, no de este requisito.
 
@@ -489,15 +505,21 @@ La regla se prueba como en el backend: `coverage-gate.spec.ts` ejecuta Jest en o
 
 ### 5.5 Testcontainers en lugar de H2
 
-**Estado:** decidido en ADR-001; aún sin código.
+**Estado:** implementado desde `NFR-DATA-002`: [`PostgresTestConfiguration`](../backend/src/test/java/co/hielosgm/PostgresTestConfiguration.java) levanta un solo contenedor `postgres:18-alpine` para toda la ejecución y lo conecta con `@ServiceConnection`. Lo usan `BackendStartupTests`, `TimeConfigurationTests`, `TransactionalConsistencyTests` y `ApplicationMainTests`. Este último arranca la aplicación con `main` y le pasa la dirección del contenedor en `DB_URL`, `DB_USER` y `DB_PASSWORD`, como en producción.
 
 **Qué es.** Testcontainers levanta un PostgreSQL real en un contenedor Docker durante las pruebas de integración y lo destruye al terminar.
 
+**Cómo funciona aquí.**
+- Cada prueba de Spring agrega `@Import(PostgresTestConfiguration.class)`. `@ServiceConnection` da la dirección, el usuario y la contraseña a R2DBC y a Flyway sin escribir propiedades.
+- El contenedor es uno solo para todos los contextos de Spring: arranca una vez (unos segundos) y no se detiene cuando un contexto se cierra.
+- `src/test/resources/config/application.yml` da a las variables una dirección que no existe, solo para que la configuración cargue: si una prueba la usara por error, fallaría en lugar de pasar en silencio.
+- Las tablas de ejemplo de `NFR-DATA-002` se crean con una migración de prueba y en sus propios esquemas, así no se mezclan con las migraciones reales.
+
 **Por qué no H2 u otra base en memoria.** H2 difiere de PostgreSQL en tipos, bloqueos y restricciones. Una prueba de concurrencia o de `SELECT ... FOR UPDATE` que pasa en H2 no garantiza nada en producción.
 
-> **Dilo así:** "Las pruebas de integración corren contra PostgreSQL real con Testcontainers, no contra H2, porque lo que más nos importa probar (bloqueos, restricciones, tipos exactos) es justo lo que una base en memoria simula mal."
+> **Dilo así:** "Las pruebas de integración corren contra PostgreSQL real con Testcontainers, no contra H2, porque lo que más nos importa probar (bloqueos, restricciones, tipos exactos) es justo lo que una base en memoria simula mal. Un solo contenedor compartido mantiene la suite rápida."
 
-**Conceptos clave:** paridad de entornos, prueba de integración, contenedor efímero.
+**Conceptos clave:** paridad de entornos, prueba de integración, contenedor efímero, contenedor compartido (*singleton container*), *service connection*.
 
 ### 5.6 Pruebas de principio a fin con Playwright
 
@@ -549,9 +571,9 @@ La regla se prueba como en el backend: `coverage-gate.spec.ts` ejecuta Jest en o
 
 ### 6.1 PostgreSQL con Docker Compose
 
-**Estado:** decidido en [ADR-001, sección 5](adr/ADR-001-arquitectura-base.md#5-base-de-datos-en-desarrollo-local); `compose.yaml` aún no existe.
+**Estado:** implementado desde `NFR-DATA-002`: [`compose.yaml`](../compose.yaml) en la raíz levanta `postgres:18-alpine` en el puerto 5432, con la base y el usuario `hielos_gm` y el volumen `postgres-data`. Los comandos están en el [README del backend](../backend/README.md#base-de-datos-postgresql).
 
-**Qué es.** Docker Compose levanta servicios definidos en un archivo (`compose.yaml` en la raíz) con un solo comando: `docker compose up -d`. Aquí levanta un PostgreSQL de la misma versión mayor que producción, con un volumen para que los datos sobrevivan al reiniciar el contenedor.
+**Qué es.** Docker Compose levanta servicios definidos en un archivo (`compose.yaml` en la raíz) con un solo comando: `docker compose up -d`. Aquí levanta un PostgreSQL de la misma versión mayor que usan las pruebas, con un volumen para que los datos sobrevivan al reiniciar el contenedor. La versión de producción se confirma con el proveedor en el ADR de despliegue.
 
 **Por qué.** En local también se usa un PostgreSQL real, por la misma razón que en las pruebas: lo que funciona en local debe funcionar en producción. Y no agrega herramientas al equipo, porque Docker ya es necesario para Testcontainers.
 
@@ -561,15 +583,17 @@ La regla se prueba como en el backend: `coverage-gate.spec.ts` ejecuta Jest en o
 
 ### 6.2 Perfil `local` y variables de entorno
 
-**Estado:** decidido en ADR-001; aún sin código.
+**Estado:** implementado desde `NFR-DATA-002`: [`application.yml`](../backend/src/main/resources/application.yml) exige `DB_URL`, `DB_USER` y `DB_PASSWORD`, y [`application-local.yml`](../backend/src/main/resources/application-local.yml) les da los valores de `compose.yaml`. `DatabaseConfigurationTests` comprueba que coinciden y que las variables tienen prioridad.
 
-**Qué es.** Un perfil de Spring es un conjunto de configuración que se activa por nombre. El perfil `local` (`application-local.yml`) lee la conexión de variables de entorno (`DB_URL`, `DB_USER`, `DB_PASSWORD`), con valores por defecto que coinciden con `compose.yaml`. Se arranca con `./gradlew bootRun --args='--spring.profiles.active=local'`.
+**Qué es.** Un perfil de Spring es un conjunto de configuración que se activa por nombre. Sin perfil, la aplicación lee la conexión de variables de entorno y no arranca si falta alguna. El perfil `local` agrega valores por defecto que coinciden con `compose.yaml`. Se arranca con `./gradlew bootRun --args='--spring.profiles.active=local'`.
 
-**Por qué.** Ninguna contraseña real se guarda en el repositorio, y quien prefiera un PostgreSQL instalado en Windows solo cambia las variables.
+**Cómo funciona aquí.** `DB_URL` es la dirección **sin el esquema** (`//localhost:5432/hielos_gm`), porque R2DBC y Flyway usan esquemas distintos para la misma base: `r2dbc:postgresql:` y `jdbc:postgresql:`. Así hay una sola variable para la dirección y no pueden apuntar a bases distintas.
 
-> **Dilo así:** "La configuración vive en el entorno, no en el código: perfiles de Spring con variables de entorno y valores por defecto solo para desarrollo. Ningún secreto real entra al repositorio."
+**Por qué.** Ninguna contraseña real se guarda en el repositorio, y quien prefiera un PostgreSQL instalado en Windows solo cambia las variables. Sin valores por defecto fuera del perfil `local`, un despliegue con una variable olvidada falla al arrancar, en lugar de conectarse a una base equivocada.
 
-**Conceptos clave:** perfil de Spring, configuración externa (factor III de *Twelve-Factor App*), gestión de secretos.
+> **Dilo así:** "La configuración vive en el entorno, no en el código: perfiles de Spring con variables de entorno y valores por defecto solo para desarrollo. Ningún secreto real entra al repositorio, y sin las variables la aplicación no arranca."
+
+**Conceptos clave:** perfil de Spring, configuración externa (factor III de *Twelve-Factor App*), gestión de secretos, *fail fast*.
 
 ### 6.3 Correo por entorno: log y Mailpit
 

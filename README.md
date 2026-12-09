@@ -10,6 +10,7 @@ Sistema para registrar pedidos, ventas, costos, inventario y dinero de Hielos G&
 | `backend/` | Aplicación reactiva Spring Boot (WebFlux), Java 25 | [backend/README.md](backend/README.md) |
 | `frontend/` | Aplicación Angular 22, Node.js 26 | [frontend/README.md](frontend/README.md) |
 | `.github/workflows/` | Verificación automática con GitHub Actions | [Verificación automática](#verificación-automática) |
+| `compose.yaml` | PostgreSQL local con Docker Compose (`docker compose up -d`) | [Base de datos](backend/README.md#base-de-datos-postgresql) |
 
 Cada README de proyecto tiene los requisitos del equipo, los comandos para ejecutar, probar, probar con cobertura y construir, dónde quedan los reportes, las versiones fijadas y las revisiones automáticas de idioma, estilo y capas.
 
@@ -17,7 +18,7 @@ Cada README de proyecto tiene los requisitos del equipo, los comandos para ejecu
 
 Monolito modular con Clean Architecture dentro de cada módulo, PostgreSQL (R2DBC y Flyway), API JSON bajo `/api/v1` y correos reales solo en entornos productivos. Detalle y alternativas en [ADR-001](docs/adr/ADR-001-arquitectura-base.md); índice de decisiones en [docs/adr](docs/adr/README.md).
 
-En local, el backend también usa un PostgreSQL real levantado con Docker Compose; los pasos se documentan en el [README del backend](backend/README.md#ejecutar) cuando se implementen.
+En local, el backend también usa un PostgreSQL real levantado con Docker Compose desde `compose.yaml` y el perfil `local` de Spring; los pasos están en el [README del backend](backend/README.md#base-de-datos-postgresql). Las pruebas del backend usan PostgreSQL con Testcontainers, así que necesitan Docker en ejecución.
 
 ## Comandos principales
 
@@ -32,7 +33,8 @@ cd backend
 
 | Acción | Comando |
 |---|---|
-| Ejecutar en local (http://localhost:8080) | `./gradlew bootRun` |
+| Levantar PostgreSQL local (desde la raíz del repositorio) | `docker compose up -d` |
+| Ejecutar en local (http://localhost:8080) | `./gradlew bootRun --args='--spring.profiles.active=local'` |
 | Probar | `./gradlew test` |
 | Probar con cobertura y umbral de 80 % | `./gradlew check` |
 | Construir con todas las verificaciones | `./gradlew build` |

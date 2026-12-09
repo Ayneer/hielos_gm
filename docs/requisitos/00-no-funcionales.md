@@ -102,7 +102,7 @@ Orden: 8 · Depende de: NFR-MNT-002
 **Backend** · [x] hecho
 - Tipos decimales exactos para dinero y costos.
 - Pruebas: Sumas, divisiones y redondeo.
-- Nota: `co.hielosgm.shared.Money` y el esquema `Money` de [OpenAPI](../openapi/hielos-gm.yaml) ([plan](../planes/NFR-DATA-001-backend.md)). La columna `NUMERIC` con escala fija queda pendiente para la primera migración con importes ([FR-COST-001](03-compras-costos.md#fr-cost-001--tarifas-por-sede)); PostgreSQL/R2DBC/Flyway/Testcontainers llegan con [FR-ACC-009](01-acceso-sedes.md#fr-acc-009--administrador-inicial).
+- Nota: `co.hielosgm.shared.Money` y el esquema `Money` de [OpenAPI](../openapi/hielos-gm.yaml) ([plan](../planes/NFR-DATA-001-backend.md)). La columna `NUMERIC` con escala fija queda pendiente para la primera migración con importes ([FR-COST-001](03-compras-costos.md#fr-cost-001--tarifas-por-sede)); PostgreSQL, R2DBC, Flyway y Testcontainers llegaron con [NFR-DATA-002](#nfr-data-002--consistencia-transaccional).
 
 **Frontend** · [x] hecho
 - Formato en pesos sin recalcular en punto flotante.
@@ -131,9 +131,10 @@ Orden: 10 · Depende de: NFR-MNT-002
 
 **Criterio de aceptación:** Caja, inventario, saldos, estado y auditoría se confirman juntos o no se registra nada.
 
-**Backend** · [ ] pendiente
+**Backend** · [x] hecho
 - Transacciones atómicas y control de concurrencia.
 - Pruebas: Fallo intermedio sin cambios parciales.
+- Nota: `@Transactional` en cada clase `*UseCase` y prohibido en `adapter` y `controller`, sin `subscribe` ni `block` propios, con la regla `TransactionRules`; bloqueo optimista con `version` y `SELECT ... FOR UPDATE` con `CHECK` en los descuentos. Llegan PostgreSQL con R2DBC, Flyway, Testcontainers, `compose.yaml` y el perfil `local`. `TransactionalConsistencyTests` lo prueba con un módulo de ejemplo que solo existe en las pruebas ([plan](../planes/NFR-DATA-002-backend.md)). Cada requisito que escriba datos trae su propia prueba de fallo intermedio con sus tablas reales; el código de error de un conflicto de concurrencia es de [NFR-UX-001](#nfr-ux-001--interfaz-en-español-y-conceptos-separados).
 
 **Frontend:** No aplica
 
@@ -217,7 +218,7 @@ Orden: 25 · Depende de: FR-ACC-007
 
 ## NFR-UX-002 · Advertencias antes de confirmar
 
-Orden: 69 · Depende de: FR-COST-004, FR-COM-006, FR-CAT-002, FR-INV-007
+Orden: 70 · Depende de: FR-COST-004, FR-COM-006, FR-CAT-002, FR-INV-007
 
 **Criterio de aceptación:** Margen, inventario, empaque y vencimiento se advierten antes de confirmar; la capacidad bloquea, salvo en migración.
 
@@ -231,7 +232,7 @@ Orden: 69 · Depende de: FR-COST-004, FR-COM-006, FR-CAT-002, FR-INV-007
 
 ## NFR-COMP-003 · Contenido independiente del formato
 
-Orden: 77 · Depende de: FR-DOC-001
+Orden: 78 · Depende de: FR-DOC-001
 
 **Criterio de aceptación:** Agregar impresión térmica (versión 2.0) no cambia datos ni operación.
 
@@ -243,7 +244,7 @@ Orden: 77 · Depende de: FR-DOC-001
 
 ## NFR-DATA-004 · Caja y utilidad separadas
 
-Orden: 92 · Depende de: FR-REP-004, FR-FIN-014
+Orden: 93 · Depende de: FR-REP-004, FR-FIN-014
 
 **Criterio de aceptación:** La utilidad puede ser negativa; la caja no, salvo en migración abierta.
 
@@ -257,7 +258,7 @@ Orden: 92 · Depende de: FR-REP-004, FR-FIN-014
 
 ## NFR-OPS-002 · Copias y restauración
 
-Orden: 93 · Depende de: NFR-DATA-002
+Orden: 94 · Depende de: NFR-DATA-002
 
 **Criterio de aceptación:** Pérdida máxima de 1 hora, recuperación el mismo día, copia diaria y registro de cambios aparte, correo ante fallo y prueba trimestral.
 
@@ -269,7 +270,7 @@ Orden: 93 · Depende de: NFR-DATA-002
 
 ## NFR-OPS-004 · Conservación del historial
 
-Orden: 94 · Depende de: NFR-OPS-002
+Orden: 95 · Depende de: NFR-OPS-002
 
 **Criterio de aceptación:** Sin depuración automática de operaciones ni movimientos (las cotizaciones vencidas sí se eliminan).
 
@@ -281,7 +282,7 @@ Orden: 94 · Depende de: NFR-OPS-002
 
 ## NFR-OPS-005 · Disponibilidad
 
-Orden: 95 · Depende de: NFR-OPS-002
+Orden: 96 · Depende de: NFR-OPS-002
 
 **Criterio de aceptación:** 24 horas todos los días, máximo 4 horas de interrupción al mes incluido el mantenimiento.
 
@@ -295,7 +296,7 @@ Orden: 95 · Depende de: NFR-OPS-002
 
 ## NFR-OPS-003 · Concurrencia
 
-Orden: 96 · Depende de: NFR-DATA-003, FR-COM-009, FR-FIN-003
+Orden: 97 · Depende de: NFR-DATA-003, FR-COM-009, FR-FIN-003
 
 **Criterio de aceptación:** De 10 a 30 usuarios por organización y capacidad de crecer; 30 a la vez sin duplicar, perder ni sobrevender.
 
@@ -307,7 +308,7 @@ Orden: 96 · Depende de: NFR-DATA-003, FR-COM-009, FR-FIN-003
 
 ## NFR-PERF-001 · Tiempos de respuesta
 
-Orden: 97 · Depende de: FR-COM-009, FR-REP-003
+Orden: 98 · Depende de: FR-COM-009, FR-REP-003
 
 **Criterio de aceptación:** Con señal normal, guardar una venta hasta 3 s y tablero anual hasta 5 s.
 

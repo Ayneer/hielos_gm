@@ -1,0 +1,6 @@
+# NFR-DATA-002: tests only. application.yml needs DB_URL, DB_USER and DB_PASSWORD to start, but the
+# tests connect to the Testcontainers PostgreSQL through @ServiceConnection (PostgresTestConfiguration).
+# This address is unreachable on purpose: if a test ever used it, the test would fail.
+DB_URL: //localhost:1/unused-tests-use-service-connection
+DB_USER: unused
+DB_PASSWORD: unused

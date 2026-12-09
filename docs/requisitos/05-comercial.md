@@ -72,9 +72,23 @@ Orden: 64 · Depende de: FR-COM-008, FR-COM-009
 - Advertencia con el pedido afectado.
 - Pruebas: Confirmación.
 
+## FR-COM-015 · Venta inmediata con producción en el momento
+
+Orden: 66 · Depende de: FR-INV-001, FR-INV-007, FR-COM-006
+
+**Criterio de aceptación:** En una venta inmediata de una presentación estándar sin existencias suficientes, el sistema muestra el faltante y ofrece producirlo en ese momento. Producción del faltante (receta, bolsa elegida, lote y costos como en FR-INV-001), venta y entrega se registran en un solo paso: la entrega sale del lote recién producido y conserva su costo. Si faltan insumos o capacidad, no se guarda nada e informa lo que falta. No se vende sin existencias ni queda inventario en negativo fuera de migración.
+
+**Backend** · [ ] pendiente
+- Producción, venta y entrega en una transacción.
+- Pruebas: Sin existencias, existencias parciales, insumos insuficientes, capacidad excedida y paso único atómico.
+
+**Frontend** · [ ] pendiente
+- Opción de producir el faltante dentro del formulario de venta.
+- Pruebas: Faltante mostrado, bolsa sugerida y elegida; flujo de principio a fin con Playwright ([NFR-TST-002](00-no-funcionales.md#nfr-tst-002--pruebas-del-frontend)).
+
 ## FR-COM-010 · Editar pedido y cancelar saldo
 
-Orden: 68 · Depende de: FR-COM-009, FR-FIN-016
+Orden: 69 · Depende de: FR-COM-009, FR-FIN-016
 
 **Criterio de aceptación:** Editable antes de la primera entrega; después el precio queda fijo, sin productos nuevos, y la presentación del saldo cambia con los mismos kg y precio por kg. Cancelar con motivo libera reserva: 6 de 10 entregadas a $12.000 = $72.000 y `COMPLETED_PARTIALLY`; sin entregas, `CANCELLED`.
 
@@ -88,7 +102,7 @@ Orden: 68 · Depende de: FR-COM-009, FR-FIN-016
 
 ## FR-COM-001 · Registrar cotización
 
-Orden: 70 · Depende de: FR-COM-007, FR-COST-004, FR-CAT-001
+Orden: 71 · Depende de: FR-COM-007, FR-COST-004, FR-CAT-001
 
 **Criterio de aceptación:** Canal, sede activa, contacto sin exigir ficha, productos y cantidades; calcula total, costo y margen estimado.
 
@@ -102,7 +116,7 @@ Orden: 70 · Depende de: FR-COM-007, FR-COST-004, FR-CAT-001
 
 ## FR-COM-002 · Disponibilidad al cotizar
 
-Orden: 71 · Depende de: FR-COM-001, FR-INV-004
+Orden: 72 · Depende de: FR-COM-001, FR-INV-004
 
 **Criterio de aceptación:** Advierte si no se puede despachar hoy y puede sugerir fecha no garantizada; no reserva.
 
@@ -116,7 +130,7 @@ Orden: 71 · Depende de: FR-COM-001, FR-INV-004
 
 ## FR-COM-003 · Vencimiento
 
-Orden: 72 · Depende de: FR-COM-001, NFR-DATA-005
+Orden: 73 · Depende de: FR-COM-001, NFR-DATA-005
 
 **Criterio de aceptación:** Vence a los 30 días calendario; desde ese día no se convierte.
 
@@ -130,7 +144,7 @@ Orden: 72 · Depende de: FR-COM-001, NFR-DATA-005
 
 ## FR-COM-005 · Convertir cotización
 
-Orden: 73 · Depende de: FR-COM-003, FR-COM-006
+Orden: 74 · Depende de: FR-COM-003, FR-COM-006
 
 **Criterio de aceptación:** A pedido o venta, sin reingresar datos, con el precio sugerido vigente (mostrando el cotizado) y ajustable; nunca dos veces.
 
@@ -144,7 +158,7 @@ Orden: 73 · Depende de: FR-COM-003, FR-COM-006
 
 ## FR-DOC-001 · Emitir comprobantes
 
-Orden: 74 · Depende de: FR-COM-001, FR-COM-006, FR-ORG-004, FR-FIN-003
+Orden: 75 · Depende de: FR-COM-001, FR-COM-006, FR-ORG-004, FR-FIN-003
 
 **Criterio de aceptación:** PDF o imagen descargable y compartible en dispositivos comunes, con folio `DOC-` y folio comercial, estado, detalle, importes, pagos y saldo; no altera la operación.
 
@@ -158,7 +172,7 @@ Orden: 74 · Depende de: FR-COM-001, FR-COM-006, FR-ORG-004, FR-FIN-003
 
 ## FR-DOC-002 · Regenerar comprobante de pedido
 
-Orden: 75 · Depende de: FR-DOC-001, FR-COM-009
+Orden: 76 · Depende de: FR-DOC-001, FR-COM-009
 
 **Criterio de aceptación:** Conserva el folio de operación, nuevo `DOC-`, con solicitado, entregado y pendiente.
 
@@ -172,7 +186,7 @@ Orden: 75 · Depende de: FR-DOC-001, FR-COM-009
 
 ## FR-DOC-003 · Soporte no fiscal
 
-Orden: 76 · Depende de: FR-DOC-001
+Orden: 77 · Depende de: FR-DOC-001
 
 **Criterio de aceptación:** El comprobante se identifica como comercial; no se presenta como factura electrónica ni afirma cumplimiento fiscal.
 
@@ -186,7 +200,7 @@ Orden: 76 · Depende de: FR-DOC-001
 
 ## FR-COM-004 · Limpieza diaria de cotizaciones
 
-Orden: 78 · Depende de: FR-COM-003, FR-COM-005, FR-DOC-001
+Orden: 79 · Depende de: FR-COM-003, FR-COM-005, FR-DOC-001
 
 **Criterio de aceptación:** A las 18:00 elimina las vencidas no convertidas y sus comprobantes; conserva las convertidas, registra el resultado y la cantidad sin datos de clientes, y puede repetirse sin errores ni efectos adicionales.
 
@@ -198,7 +212,7 @@ Orden: 78 · Depende de: FR-COM-003, FR-COM-005, FR-DOC-001
 
 ## FR-COM-011 · Atención por dos sedes
 
-Orden: 81 · Depende de: FR-COM-009, FR-ORG-002
+Orden: 82 · Depende de: FR-COM-009, FR-ORG-002
 
 **Criterio de aceptación:** Cada sede registra su operación, entrega, venta y comprobante; sin operación padre.
 
@@ -212,7 +226,7 @@ Orden: 81 · Depende de: FR-COM-009, FR-ORG-002
 
 ## FR-COM-013 · Devoluciones
 
-Orden: 85 · Depende de: FR-COM-009, FR-FIN-003, FR-FIN-012, FR-INV-008, FR-CRM-001
+Orden: 86 · Depende de: FR-COM-009, FR-FIN-003, FR-FIN-012, FR-INV-008, FR-CRM-001
 
 **Criterio de aceptación:** Con permiso, ligada al lote de origen: vuelve con su fecha y costo o es pérdida (solo bolsa, reempacando el hielo, o bolsa y hielo). Dinero, saldo a favor o reducción de deuda restan el precio y, si vuelve, recuperan el costo. La reposición es una entrega marcada, sin cobro: no resta ventas y suma su costo. Se registra en su periodo.
 
@@ -226,7 +240,7 @@ Orden: 85 · Depende de: FR-COM-009, FR-FIN-003, FR-FIN-012, FR-INV-008, FR-CRM-
 
 ## FR-COM-014 · Anulaciones con reverso
 
-Orden: 87 · Depende de: FR-COM-013, FR-FIN-017, FR-FIN-007, FR-INV-006, FR-INV-008, FR-INV-011
+Orden: 88 · Depende de: FR-COM-013, FR-FIN-017, FR-FIN-007, FR-INV-006, FR-INV-008, FR-INV-011
 
 **Criterio de aceptación:** Con permiso, cualquier registro (pagos, gastos, compras, entregas, producciones, pérdidas, ajustes, reempaques, devoluciones, transferencias, aportes, otros ingresos y envíos). Primero lo posterior; sin dejar negativos fuera de migración. La única entrega de una venta inmediata la deja `ANNULLED`; una de pedido vuelve a pendiente.
 

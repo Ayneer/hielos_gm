@@ -33,8 +33,20 @@ apply(from = "gradle/coverage.gradle.kts")
 
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webflux")
+    // NFR-DATA-002: reactive access to PostgreSQL (ADR-001, section 4).
+    implementation("org.springframework.boot:spring-boot-starter-data-r2dbc")
+    runtimeOnly("org.postgresql:r2dbc-postgresql")
+    // NFR-DATA-002: Flyway migrations; the JDBC driver is only used by Flyway at startup.
+    implementation("org.springframework.boot:spring-boot-starter-flyway")
+    runtimeOnly("org.flywaydb:flyway-database-postgresql")
+    runtimeOnly("org.postgresql:postgresql")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
+    // NFR-DATA-002: integration tests against a real PostgreSQL in a container.
+    testImplementation("org.springframework.boot:spring-boot-testcontainers")
+    testImplementation("org.testcontainers:testcontainers-junit-jupiter")
+    testImplementation("org.testcontainers:testcontainers-postgresql")
+    testImplementation("org.testcontainers:testcontainers-r2dbc")
     testImplementation("org.springframework.boot:spring-boot-webtestclient")
     testImplementation("io.projectreactor:reactor-test")
     testImplementation("io.projectreactor.tools:blockhound:1.0.19.RELEASE")

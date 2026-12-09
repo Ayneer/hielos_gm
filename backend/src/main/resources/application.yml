@@ -3,3 +3,14 @@ spring:
     name: hielos-gm-backend
   main:
     web-application-type: reactive
+  # NFR-DATA-002: PostgreSQL (ADR-001, sections 4 and 5). DB_URL is the address without the scheme,
+  # for example //localhost:5432/hielos_gm, so that R2DBC and Flyway share one variable.
+  r2dbc:
+    url: r2dbc:postgresql:${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+  # Flyway uses JDBC only to apply the migrations when the application starts.
+  flyway:
+    url: jdbc:postgresql:${DB_URL}
+    user: ${DB_USER}
+    password: ${DB_PASSWORD}

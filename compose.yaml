@@ -1,0 +1,18 @@
+# Local PostgreSQL for the backend (ADR-001, section 5). Start it with: docker compose up -d
+# The values match backend/src/main/resources/application-local.yml. Local use only.
+name: hielos-gm
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: hielos_gm
+      POSTGRES_USER: hielos_gm
+      POSTGRES_PASSWORD: hielos_gm_local
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+
+volumes:
+  postgres-data:

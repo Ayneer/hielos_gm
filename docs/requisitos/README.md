@@ -24,7 +24,7 @@ Las reglas de negocio están en [SPEC](../SPEC.md); lo que queda fuera del MVP, 
 | [02-catalogo-clientes.md](02-catalogo-clientes.md) | Catálogo y clientes | 5 |
 | [03-compras-costos.md](03-compras-costos.md) | Compras y costos | 9 |
 | [04-inventario-produccion.md](04-inventario-produccion.md) | Inventario y producción | 10 |
-| [05-comercial.md](05-comercial.md) | Comercial y comprobantes | 17 |
+| [05-comercial.md](05-comercial.md) | Comercial y comprobantes | 18 |
 | [06-finanzas.md](06-finanzas.md) | Finanzas | 15 |
 | [07-migracion.md](07-migracion.md) | Migración inicial | 5 |
 | [08-informes.md](08-informes.md) | Informes | 4 |
@@ -127,66 +127,67 @@ Cada requisito depende solo de otros con número menor; sus dependencias directa
 | 63 | `FR-COM-008` | Reserva de inventario | [05](05-comercial.md) |
 | 64 | `FR-COM-012` | Vender inventario apartado | [05](05-comercial.md) |
 | 65 | `FR-INV-010` | Peso personalizado bajo pedido | [04](04-inventario-produccion.md) |
-| 66 | `FR-COST-005` | Descuento especial | [03](03-compras-costos.md) |
-| 67 | `FR-FIN-016` | Sobrante de anticipo | [06](06-finanzas.md) |
-| 68 | `FR-COM-010` | Editar pedido y cancelar saldo | [05](05-comercial.md) |
-| 69 | `NFR-UX-002` | Advertencias antes de confirmar | [00](00-no-funcionales.md) |
+| 66 | `FR-COM-015` | Venta inmediata con producción en el momento | [05](05-comercial.md) |
+| 67 | `FR-COST-005` | Descuento especial | [03](03-compras-costos.md) |
+| 68 | `FR-FIN-016` | Sobrante de anticipo | [06](06-finanzas.md) |
+| 69 | `FR-COM-010` | Editar pedido y cancelar saldo | [05](05-comercial.md) |
+| 70 | `NFR-UX-002` | Advertencias antes de confirmar | [00](00-no-funcionales.md) |
 
 ### Fase 7. Cotizaciones y comprobantes
 
 | Orden | ID | Requisito | Archivo |
 |---|---|---|---|
-| 70 | `FR-COM-001` | Registrar cotización | [05](05-comercial.md) |
-| 71 | `FR-COM-002` | Disponibilidad al cotizar | [05](05-comercial.md) |
-| 72 | `FR-COM-003` | Vencimiento | [05](05-comercial.md) |
-| 73 | `FR-COM-005` | Convertir cotización | [05](05-comercial.md) |
-| 74 | `FR-DOC-001` | Emitir comprobantes | [05](05-comercial.md) |
-| 75 | `FR-DOC-002` | Regenerar comprobante de pedido | [05](05-comercial.md) |
-| 76 | `FR-DOC-003` | Soporte no fiscal | [05](05-comercial.md) |
-| 77 | `NFR-COMP-003` | Contenido independiente del formato | [00](00-no-funcionales.md) |
-| 78 | `FR-COM-004` | Limpieza diaria de cotizaciones | [05](05-comercial.md) |
+| 71 | `FR-COM-001` | Registrar cotización | [05](05-comercial.md) |
+| 72 | `FR-COM-002` | Disponibilidad al cotizar | [05](05-comercial.md) |
+| 73 | `FR-COM-003` | Vencimiento | [05](05-comercial.md) |
+| 74 | `FR-COM-005` | Convertir cotización | [05](05-comercial.md) |
+| 75 | `FR-DOC-001` | Emitir comprobantes | [05](05-comercial.md) |
+| 76 | `FR-DOC-002` | Regenerar comprobante de pedido | [05](05-comercial.md) |
+| 77 | `FR-DOC-003` | Soporte no fiscal | [05](05-comercial.md) |
+| 78 | `NFR-COMP-003` | Contenido independiente del formato | [00](00-no-funcionales.md) |
+| 79 | `FR-COM-004` | Limpieza diaria de cotizaciones | [05](05-comercial.md) |
 
 ### Fase 8. Gastos y operación entre sedes
 
 | Orden | ID | Requisito | Archivo |
 |---|---|---|---|
-| 79 | `FR-FIN-010` | Gastos | [06](06-finanzas.md) |
-| 80 | `FR-FIN-013` | Efecto en caja y en utilidad | [06](06-finanzas.md) |
-| 81 | `FR-COM-011` | Atención por dos sedes | [05](05-comercial.md) |
-| 82 | `FR-FIN-002` | Clasificación del recaudo | [06](06-finanzas.md) |
-| 83 | `FR-FIN-007` | Liquidación entre sedes | [06](06-finanzas.md) |
-| 84 | `FR-FIN-011` | Historial de movimientos | [06](06-finanzas.md) |
+| 80 | `FR-FIN-010` | Gastos | [06](06-finanzas.md) |
+| 81 | `FR-FIN-013` | Efecto en caja y en utilidad | [06](06-finanzas.md) |
+| 82 | `FR-COM-011` | Atención por dos sedes | [05](05-comercial.md) |
+| 83 | `FR-FIN-002` | Clasificación del recaudo | [06](06-finanzas.md) |
+| 84 | `FR-FIN-007` | Liquidación entre sedes | [06](06-finanzas.md) |
+| 85 | `FR-FIN-011` | Historial de movimientos | [06](06-finanzas.md) |
 
 ### Fase 9. Correcciones
 
 | Orden | ID | Requisito | Archivo |
 |---|---|---|---|
-| 85 | `FR-COM-013` | Devoluciones | [05](05-comercial.md) |
-| 86 | `FR-FIN-017` | Editar pagos, gastos y compras | [06](06-finanzas.md) |
-| 87 | `FR-COM-014` | Anulaciones con reverso | [05](05-comercial.md) |
+| 86 | `FR-COM-013` | Devoluciones | [05](05-comercial.md) |
+| 87 | `FR-FIN-017` | Editar pagos, gastos y compras | [06](06-finanzas.md) |
+| 88 | `FR-COM-014` | Anulaciones con reverso | [05](05-comercial.md) |
 
 ### Fase 10. Informes
 
 | Orden | ID | Requisito | Archivo |
 |---|---|---|---|
-| 88 | `FR-REP-001` | Filtros por periodo | [08](08-informes.md) |
-| 89 | `FR-REP-002` | Consolidado por sedes | [08](08-informes.md) |
-| 90 | `FR-REP-004` | Utilidad entregada y cobrada | [08](08-informes.md) |
-| 91 | `FR-REP-003` | Tablero con detalle | [08](08-informes.md) |
-| 92 | `NFR-DATA-004` | Caja y utilidad separadas | [00](00-no-funcionales.md) |
+| 89 | `FR-REP-001` | Filtros por periodo | [08](08-informes.md) |
+| 90 | `FR-REP-002` | Consolidado por sedes | [08](08-informes.md) |
+| 91 | `FR-REP-004` | Utilidad entregada y cobrada | [08](08-informes.md) |
+| 92 | `FR-REP-003` | Tablero con detalle | [08](08-informes.md) |
+| 93 | `NFR-DATA-004` | Caja y utilidad separadas | [00](00-no-funcionales.md) |
 
 ### Fase 11. Preparación y puesta en marcha
 
 | Orden | ID | Requisito | Archivo |
 |---|---|---|---|
-| 93 | `NFR-OPS-002` | Copias y restauración | [00](00-no-funcionales.md) |
-| 94 | `NFR-OPS-004` | Conservación del historial | [00](00-no-funcionales.md) |
-| 95 | `NFR-OPS-005` | Disponibilidad | [00](00-no-funcionales.md) |
-| 96 | `NFR-OPS-003` | Concurrencia | [00](00-no-funcionales.md) |
-| 97 | `NFR-PERF-001` | Tiempos de respuesta | [00](00-no-funcionales.md) |
-| 98 | `FR-MIG-001` | Carga manual del historial | [07](07-migracion.md) |
-| 99 | `FR-MIG-002` | Saldos de apertura | [07](07-migracion.md) |
-| 100 | `FR-PUR-004` | Saldos por pagar a proveedores | [03](03-compras-costos.md) |
-| 101 | `FR-MIG-005` | Registro en cualquier orden | [07](07-migracion.md) |
-| 102 | `FR-MIG-003` | Costos de ventas históricas | [07](07-migracion.md) |
-| 103 | `FR-MIG-006` | Cerrar la migración | [07](07-migracion.md) |
+| 94 | `NFR-OPS-002` | Copias y restauración | [00](00-no-funcionales.md) |
+| 95 | `NFR-OPS-004` | Conservación del historial | [00](00-no-funcionales.md) |
+| 96 | `NFR-OPS-005` | Disponibilidad | [00](00-no-funcionales.md) |
+| 97 | `NFR-OPS-003` | Concurrencia | [00](00-no-funcionales.md) |
+| 98 | `NFR-PERF-001` | Tiempos de respuesta | [00](00-no-funcionales.md) |
+| 99 | `FR-MIG-001` | Carga manual del historial | [07](07-migracion.md) |
+| 100 | `FR-MIG-002` | Saldos de apertura | [07](07-migracion.md) |
+| 101 | `FR-PUR-004` | Saldos por pagar a proveedores | [03](03-compras-costos.md) |
+| 102 | `FR-MIG-005` | Registro en cualquier orden | [07](07-migracion.md) |
+| 103 | `FR-MIG-003` | Costos de ventas históricas | [07](07-migracion.md) |
+| 104 | `FR-MIG-006` | Cerrar la migración | [07](07-migracion.md) |
