@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+NFR-SEC-001: the console log of Spring Boot, with the message converter that hides passwords
+(ADR-003). The rules for m, msg and message replace the default converter of Logback.
+-->
+<configuration>
+    <conversionRule conversionWord="m" class="co.hielosgm.SensitiveDataMaskingConverter"/>
+    <conversionRule conversionWord="msg" class="co.hielosgm.SensitiveDataMaskingConverter"/>
+    <conversionRule conversionWord="message" class="co.hielosgm.SensitiveDataMaskingConverter"/>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+    <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

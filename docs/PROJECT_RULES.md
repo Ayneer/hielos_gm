@@ -1,6 +1,6 @@
 # Reglas del proyecto — Hielos G&M
 
-**Estado:** convenciones acordadas. La topología, la API y los datos están decididos en [ADR-001](adr/ADR-001-arquitectura-base.md), y la verificación automática en [ADR-002](adr/ADR-002-verificacion-automatica.md); la autenticación y el despliegue se decidirán mediante ADR.
+**Estado:** convenciones acordadas. La topología, la API y los datos están decididos en [ADR-001](adr/ADR-001-arquitectura-base.md), la verificación automática en [ADR-002](adr/ADR-002-verificacion-automatica.md) y el almacenamiento de contraseñas en [ADR-003](adr/ADR-003-almacenamiento-contrasenas.md); el resto de la autenticación y el despliegue se decidirán mediante ADR.
 
 ## Estructura del repositorio
 
