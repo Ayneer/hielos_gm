@@ -160,9 +160,10 @@ Orden: 12 · Depende de: NFR-MNT-002
 
 **Criterio de aceptación:** Contraseñas con hash adecuado; nunca en texto plano ni en logs.
 
-**Backend** · [ ] pendiente
+**Backend** · [x] hecho
 - Hash de contraseñas y filtrado de logs.
 - Pruebas: Ninguna contraseña legible en datos ni logs.
+- Nota: Argon2id con 19 MiB, 2 iteraciones y 1 hilo ([ADR-003](../adr/ADR-003-almacenamiento-contrasenas.md)), con el puerto `PasswordHasherPort` del módulo `co.hielosgm.access` y su adaptador `Argon2PasswordHasherAdapter`, que calcula en `boundedElastic`. La contraseña viaja como `RawPassword`, que se imprime como `***`, y `logback-spring.xml` usa `SensitiveDataMaskingConverter` para ocultar el valor de todo campo cuyo nombre contiene "password" ([plan](../planes/NFR-SEC-001-backend.md)). La tabla `users` con `password_hash` y su prueba de que la base no guarda la contraseña llegan con [FR-ACC-009](01-acceso-sedes.md#fr-acc-009--administrador-inicial); el hash de los tokens, con [FR-ACC-002](01-acceso-sedes.md#fr-acc-002--crear-y-recuperar-contraseña-por-correo).
 
 **Frontend** · [ ] pendiente
 - No guarda ni registra la contraseña.

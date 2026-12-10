@@ -40,6 +40,9 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     runtimeOnly("org.flywaydb:flyway-database-postgresql")
     runtimeOnly("org.postgresql:postgresql")
+    // NFR-SEC-001: Argon2id password hashes (ADR-003); only the crypto part of Spring Security.
+    implementation("org.springframework.security:spring-security-crypto")
+    runtimeOnly("org.bouncycastle:bcprov-jdk18on:1.87")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     // NFR-DATA-002: integration tests against a real PostgreSQL in a container.
