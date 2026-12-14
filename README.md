@@ -39,7 +39,7 @@ cd backend
 | Probar con cobertura y umbral de 80 % | `./gradlew check` |
 | Construir con todas las verificaciones | `./gradlew build` |
 
-Reporte de cobertura: `backend/build/reports/jacoco/test/html/index.html`. Si en Windows Gradle falla con `Unable to establish loopback connection`, ver el [problema conocido en Windows](backend/README.md#problema-conocido-en-windows).
+Reporte de cobertura (agregado de todos los subproyectos): `backend/applications/app-service/build/reports/jacoco/testCodeCoverageReport/html/index.html`. Si en Windows Gradle falla con `Unable to establish loopback connection`, ver el [problema conocido en Windows](backend/README.md#problema-conocido-en-windows).
 
 ### Frontend
 

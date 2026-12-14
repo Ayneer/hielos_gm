@@ -11,6 +11,7 @@ Orden: 1 · Depende de: —
 **Backend** · [x] hecho
 - Identificadores y comentarios en inglés.
 - Pruebas: Revisión automática de estilo y nombres.
+- Nota: desde el 2026-12-14 los paquetes y sufijos que revisa `LayerNamingRules` son los del scaffold de Bancolombia ([ADR-004](../adr/ADR-004-estructura-scaffold-backend.md), [plan](../planes/REFACTOR-backend-scaffold.md)).
 
 **Frontend** · [x] hecho
 - Identificadores y comentarios en inglés; textos visibles en español.
@@ -88,6 +89,7 @@ Orden: 7 · Depende de: NFR-BE-001, NFR-FE-001
 **Backend** · [x] hecho
 - Paquetes por módulo de dominio sin dependencias circulares.
 - Pruebas: Prueba de arquitectura que rechaza dependencias no permitidas.
+- Nota: desde el 2026-12-14 el backend es un proyecto Gradle multimódulo con la estructura del scaffold de Bancolombia; el módulo de negocio es un subpaquete de cada capa, su API pública son sus casos de uso, Gradle impide las dependencias prohibidas entre capas y `ModuleBoundaryRules` (ArchUnit) verifica los límites entre módulos ([ADR-004](../adr/ADR-004-estructura-scaffold-backend.md), [plan](../planes/REFACTOR-backend-scaffold.md)).
 
 **Frontend** · [x] hecho
 - Funcionalidades organizadas por módulo con carga diferida.
@@ -102,7 +104,7 @@ Orden: 8 · Depende de: NFR-MNT-002
 **Backend** · [x] hecho
 - Tipos decimales exactos para dinero y costos.
 - Pruebas: Sumas, divisiones y redondeo.
-- Nota: `co.hielosgm.shared.Money` y el esquema `Money` de [OpenAPI](../openapi/hielos-gm.yaml) ([plan](../planes/NFR-DATA-001-backend.md)). La columna `NUMERIC` con escala fija queda pendiente para la primera migración con importes ([FR-COST-001](03-compras-costos.md#fr-cost-001--tarifas-por-sede)); PostgreSQL, R2DBC, Flyway y Testcontainers llegaron con [NFR-DATA-002](#nfr-data-002--consistencia-transaccional).
+- Nota: `co.hielosgm.model.shared.Money` (antes `co.hielosgm.shared`, movido por [ADR-004](../adr/ADR-004-estructura-scaffold-backend.md)) y el esquema `Money` de [OpenAPI](../openapi/hielos-gm.yaml) ([plan](../planes/NFR-DATA-001-backend.md)). La columna `NUMERIC` con escala fija queda pendiente para la primera migración con importes ([FR-COST-001](03-compras-costos.md#fr-cost-001--tarifas-por-sede)); PostgreSQL, R2DBC, Flyway y Testcontainers llegaron con [NFR-DATA-002](#nfr-data-002--consistencia-transaccional).
 
 **Frontend** · [x] hecho
 - Formato en pesos sin recalcular en punto flotante.
@@ -118,7 +120,7 @@ Orden: 9 · Depende de: NFR-MNT-002
 **Backend** · [x] hecho
 - Reloj y zona horaria inyectables.
 - Pruebas: Casos cercanos a medianoche.
-- Nota: `co.hielosgm.shared.BusinessTime` y `EventTime`, con el `Clock` inyectable de `co.hielosgm.TimeConfiguration`, y los esquemas `BusinessDate` e `Instant` de [OpenAPI](../openapi/hielos-gm.yaml) ([plan](../planes/NFR-DATA-005-backend.md)). Las columnas `timestamptz` y `date` quedan para la primera migración. Pendientes: la hora de `effectiveAt` cuando solo se captura el día se decide en [FR-MIG](07-migracion.md), y el día en que empieza la semana de los informes en [FR-REP](08-informes.md).
+- Nota: `co.hielosgm.model.shared.BusinessTime` y `EventTime`, con el `Clock` inyectable de `co.hielosgm.config.TimeConfiguration` (paquetes de [ADR-004](../adr/ADR-004-estructura-scaffold-backend.md)), y los esquemas `BusinessDate` e `Instant` de [OpenAPI](../openapi/hielos-gm.yaml) ([plan](../planes/NFR-DATA-005-backend.md)). Las columnas `timestamptz` y `date` quedan para la primera migración. Pendientes: la hora de `effectiveAt` cuando solo se captura el día se decide en [FR-MIG](07-migracion.md), y el día en que empieza la semana de los informes en [FR-REP](08-informes.md).
 
 **Frontend** · [x] hecho
 - Fechas mostradas y enviadas en la zona del negocio.
@@ -134,7 +136,7 @@ Orden: 10 · Depende de: NFR-MNT-002
 **Backend** · [x] hecho
 - Transacciones atómicas y control de concurrencia.
 - Pruebas: Fallo intermedio sin cambios parciales.
-- Nota: `@Transactional` en cada clase `*UseCase` y prohibido en `adapter` y `controller`, sin `subscribe` ni `block` propios, con la regla `TransactionRules`; bloqueo optimista con `version` y `SELECT ... FOR UPDATE` con `CHECK` en los descuentos. Llegan PostgreSQL con R2DBC, Flyway, Testcontainers, `compose.yaml` y el perfil `local`. `TransactionalConsistencyTests` lo prueba con un módulo de ejemplo que solo existe en las pruebas ([plan](../planes/NFR-DATA-002-backend.md)). Cada requisito que escriba datos trae su propia prueba de fallo intermedio con sus tablas reales; el código de error de un conflicto de concurrencia es de [NFR-UX-001](#nfr-ux-001--interfaz-en-español-y-conceptos-separados).
+- Nota: `@Transactional` en cada clase `*UseCase` y prohibido en `drivenadapter` y `entrypoint` (antes `adapter` y `controller`, ver [ADR-004](../adr/ADR-004-estructura-scaffold-backend.md)), sin `subscribe` ni `block` propios, con la regla `TransactionRules`; bloqueo optimista con `version` y `SELECT ... FOR UPDATE` con `CHECK` en los descuentos. Llegan PostgreSQL con R2DBC, Flyway, Testcontainers, `compose.yaml` y el perfil `local`. `TransactionalConsistencyTests` lo prueba con un módulo de ejemplo que solo existe en las pruebas ([plan](../planes/NFR-DATA-002-backend.md)). Cada requisito que escriba datos trae su propia prueba de fallo intermedio con sus tablas reales; el código de error de un conflicto de concurrencia es de [NFR-UX-001](#nfr-ux-001--interfaz-en-español-y-conceptos-separados).
 
 **Frontend:** No aplica
 
@@ -147,7 +149,7 @@ Orden: 11 · Depende de: NFR-DATA-002
 **Backend** · [x] hecho
 - Registro de claves de idempotencia.
 - Pruebas: Dos envíos simultáneos de la misma venta.
-- Nota: módulo `co.hielosgm.idempotency` con `ApplyIdempotencyInPort`, que el caso de uso que crea efectos llama dentro de su transacción, y la tabla `idempotency.idempotency_record` (clave primaria por organización y clave, huella SHA-256 de la solicitud y resultado en `jsonb`). El encabezado `Idempotency-Key` es obligatorio y es un UUID (parámetro `IdempotencyKey` de [OpenAPI](../openapi/hielos-gm.yaml)); si falta o no es UUID, 400. La misma clave con otra solicitud lanza `IdempotencyKeyReusedException`, cuyo código de error es de [NFR-UX-001](#nfr-ux-001--interfaz-en-español-y-conceptos-separados). Las claves no vencen en el MVP. `IdempotencyTests` lo prueba con un módulo de ejemplo que solo existe en las pruebas ([plan](../planes/NFR-DATA-003-backend.md)). Cada requisito que cree efectos usa `ApplyIdempotencyInPort` y su controlador exige el encabezado; la organización sale de la sesión cuando exista.
+- Nota: módulo `idempotency` (`co.hielosgm.model.idempotency`, `usecase.idempotency` y sus adaptadores, según [ADR-004](../adr/ADR-004-estructura-scaffold-backend.md)) con `ApplyIdempotencyUseCase` (antes `ApplyIdempotencyInPort`), que el caso de uso que crea efectos llama dentro de su transacción, y la tabla `idempotency.idempotency_record` (clave primaria por organización y clave, huella SHA-256 de la solicitud y resultado en `jsonb`). El encabezado `Idempotency-Key` es obligatorio y es un UUID (parámetro `IdempotencyKey` de [OpenAPI](../openapi/hielos-gm.yaml)); si falta o no es UUID, 400. La misma clave con otra solicitud lanza `IdempotencyKeyReusedException`, cuyo código de error es de [NFR-UX-001](#nfr-ux-001--interfaz-en-español-y-conceptos-separados). Las claves no vencen en el MVP. `IdempotencyTests` lo prueba con un módulo de ejemplo que solo existe en las pruebas ([plan](../planes/NFR-DATA-003-backend.md)). Cada requisito que cree efectos usa `ApplyIdempotencyUseCase` y su `Handler` exige el encabezado; la organización sale de la sesión cuando exista.
 
 **Frontend** · [x] hecho
 - Clave única por intento de guardado y bloqueo del doble toque.
@@ -163,7 +165,7 @@ Orden: 12 · Depende de: NFR-MNT-002
 **Backend** · [x] hecho
 - Hash de contraseñas y filtrado de logs.
 - Pruebas: Ninguna contraseña legible en datos ni logs.
-- Nota: Argon2id con 19 MiB, 2 iteraciones y 1 hilo ([ADR-003](../adr/ADR-003-almacenamiento-contrasenas.md)), con el puerto `PasswordHasherPort` del módulo `co.hielosgm.access` y su adaptador `Argon2PasswordHasherAdapter`, que calcula en `boundedElastic`. La contraseña viaja como `RawPassword`, que se imprime como `***`, y `logback-spring.xml` usa `SensitiveDataMaskingConverter` para ocultar el valor de todo campo cuyo nombre contiene "password" ([plan](../planes/NFR-SEC-001-backend.md)). La tabla `users` con `password_hash` y su prueba de que la base no guarda la contraseña llegan con [FR-ACC-009](01-acceso-sedes.md#fr-acc-009--administrador-inicial); el hash de los tokens, con [FR-ACC-002](01-acceso-sedes.md#fr-acc-002--crear-y-recuperar-contraseña-por-correo).
+- Nota: Argon2id con 19 MiB, 2 iteraciones y 1 hilo ([ADR-003](../adr/ADR-003-almacenamiento-contrasenas.md)), con el gateway `PasswordHasherGateway` (`co.hielosgm.model.access.gateways`) y su adaptador `Argon2PasswordHasherAdapter` en el subproyecto `:password-hasher` ([ADR-004](../adr/ADR-004-estructura-scaffold-backend.md)), que calcula en `boundedElastic`. La contraseña viaja como `RawPassword`, que se imprime como `***`, y `logback-spring.xml` usa `SensitiveDataMaskingConverter` para ocultar el valor de todo campo cuyo nombre contiene "password" ([plan](../planes/NFR-SEC-001-backend.md)). La tabla `users` con `password_hash` y su prueba de que la base no guarda la contraseña llegan con [FR-ACC-009](01-acceso-sedes.md#fr-acc-009--administrador-inicial); el hash de los tokens, con [FR-ACC-002](01-acceso-sedes.md#fr-acc-002--crear-y-recuperar-contraseña-por-correo).
 
 **Frontend** · [ ] pendiente
 - No guarda ni registra la contraseña.

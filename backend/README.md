@@ -1,6 +1,6 @@
 # Backend — Hielos G&M
 
-Aplicación reactiva Spring Boot (WebFlux) del sistema de Hielos G&M. La arquitectura está en [ADR-001](../docs/adr/ADR-001-arquitectura-base.md) y las convenciones del repositorio en [PROJECT_RULES](../docs/PROJECT_RULES.md). El índice general del repositorio está en el [README de la raíz](../README.md).
+Aplicación reactiva Spring Boot (WebFlux) del sistema de Hielos G&M. La arquitectura está en [ADR-001](../docs/adr/ADR-001-arquitectura-base.md) y la estructura del backend, según el scaffold de Bancolombia, en [ADR-004](../docs/adr/ADR-004-estructura-scaffold-backend.md); las convenciones del repositorio en [PROJECT_RULES](../docs/PROJECT_RULES.md). El índice general del repositorio está en el [README de la raíz](../README.md).
 
 ## Requisitos
 
@@ -28,6 +28,22 @@ cd F:\Estudio\hielos-gm\backend
 Para comprobar que estás en el lugar correcto, `gradlew.bat` debe aparecer al listar la carpeta (`dir` en Windows, `ls` en Linux y macOS).
 
 En Linux y macOS se usa `./gradlew`; en Windows (PowerShell o `cmd`), `.\gradlew.bat`.
+
+## Estructura
+
+El backend es un proyecto Gradle multimódulo con las carpetas del [scaffold de Clean Architecture de Bancolombia](https://bancolombia.github.io/scaffold-clean-architecture/docs/intro) ([ADR-004](../docs/adr/ADR-004-estructura-scaffold-backend.md)). Los comandos de este README se ejecutan desde `backend/` y alcanzan a todos los subproyectos.
+
+| Carpeta | Subproyecto | Paquetes | Contiene |
+|---|---|---|---|
+| `domain/model` | `:model` | `co.hielosgm.model.<module>`, `.gateways`, `co.hielosgm.model.shared` | Entidades, objetos de valor y gateways (interfaces) |
+| `domain/usecase` | `:usecase` | `co.hielosgm.usecase.<module>` | Casos de uso con `execute`, y sus `Command`, `Query` y `Result` |
+| `infrastructure/driven-adapters/r2dbc-postgresql` | `:r2dbc-postgresql` | `co.hielosgm.drivenadapter.r2dbc.<module>` | Gateways de repositorio con R2DBC y sus filas `*Row` |
+| `infrastructure/driven-adapters/request-fingerprint` | `:request-fingerprint` | `co.hielosgm.drivenadapter.fingerprint.<module>` | Huella de las solicitudes (`NFR-DATA-003`) |
+| `infrastructure/driven-adapters/password-hasher` | `:password-hasher` | `co.hielosgm.drivenadapter.argon2.<module>` | Hash Argon2id de las contraseñas (`NFR-SEC-001`) |
+| `infrastructure/entry-points/reactive-web` | `:reactive-web` | `co.hielosgm.entrypoint.api.<module>` | `<Module>RouterRest` y `<Module>Handler` con sus DTO; vacío hasta el primer requisito funcional |
+| `applications/app-service` | `:app-service` | `co.hielosgm`, `co.hielosgm.config` | `MainApplication`, `UseCasesConfig`, `TimeConfiguration`, `application*.yml`, migraciones y las pruebas de integración y de convenciones |
+
+`domain` no depende de `infrastructure`: Gradle no compila una dependencia que [ADR-004](../docs/adr/ADR-004-estructura-scaffold-backend.md#1-proyecto-gradle-multimódulo) no permite. Los casos de uso no llevan `@Component`; `UseCasesConfig` los registra como beans.
 
 ## Comandos
 
@@ -75,12 +91,12 @@ Ejecuta todas las pruebas (unitarias e integración juntas):
 .\gradlew.bat test
 ```
 
-La consola lista cada prueba con su resultado, usando el nombre de `@DisplayName`, y al final muestra los totales:
+La consola lista cada prueba con su resultado, usando el nombre de `@DisplayName`, y al final de cada subproyecto muestra sus totales:
 
 ```text
 LayerNamingRulesTests > NFR-MNT-001: a module that follows every layer naming rule passes PASSED
 ...
-Tests: SUCCESS - <total> run, <total> passed, 0 failed, 0 skipped
+Tests :app-service: SUCCESS - <total> run, <total> passed, 0 failed, 0 skipped
 ```
 
 Si una prueba falla, aparece como `FAILED` con la traza completa del error. Esto se configura en `build.gradle.kts` (`testLogging` y el resumen de la tarea de pruebas), así que también ocurre con `check` y `build`.
@@ -95,18 +111,18 @@ Gradle no vuelve a ejecutar las pruebas si nada cambió desde la última vez; en
 .\gradlew.bat test --rerun
 ```
 
-- Reporte de pruebas: `build/reports/tests/test/index.html`.
+- Reporte de pruebas: `<subproyecto>/build/reports/tests/test/index.html`, por ejemplo `applications/app-service/build/reports/tests/test/index.html`.
 - Al terminar, `test` genera también el reporte de cobertura (ver abajo), pero **no** aplica el umbral de 80 % ni Checkstyle. Para eso se usa `check` o `build`.
 
 Ejecutar una sola clase de prueba o un solo método:
 
 ```bash
-./gradlew test --tests "co.hielosgm.conventions.LayerNamingRulesTests"
-./gradlew test --tests "co.hielosgm.conventions.LayerNamingRulesTests.validModulePasses"
+./gradlew :app-service:test --tests "co.hielosgm.conventions.LayerNamingRulesTests"
+./gradlew :app-service:test --tests "co.hielosgm.conventions.LayerNamingRulesTests.validModulePasses"
 ```
 
 ```powershell
-.\gradlew.bat test --tests "co.hielosgm.conventions.LayerNamingRulesTests"
+.\gradlew.bat :app-service:test --tests "co.hielosgm.conventions.LayerNamingRulesTests"
 ```
 
 ### Ejecutar pruebas desde VS Code
@@ -133,7 +149,7 @@ Para correr una prueba o una clase de prueba desde el archivo, con un botón jun
 
 **4. Ejecutar.**
 
-- **Desde el archivo:** abre una clase de prueba, por ejemplo `src/test/java/co/hielosgm/conventions/LayerNamingRulesTests.java`. Junto a la clase y a cada método con `@Test` aparece un ▶ verde en el margen. El de la clase ejecuta todas sus pruebas; el de un método, solo esa. Clic derecho sobre el ▶ permite depurar.
+- **Desde el archivo:** abre una clase de prueba, por ejemplo `applications/app-service/src/test/java/co/hielosgm/conventions/LayerNamingRulesTests.java`. Junto a la clase y a cada método con `@Test` aparece un ▶ verde en el margen. El de la clase ejecuta todas sus pruebas; el de un método, solo esa. Clic derecho sobre el ▶ permite depurar.
 - **Desde la vista Testing** (ícono de matraz en la barra lateral): muestra todas las pruebas en árbol, con sus resultados, y permite ejecutarlas o depurarlas por clase o por método.
 - **Comando:** `Ctrl+Shift+P` > *Java: Run Tests in Current File*.
 
@@ -159,18 +175,20 @@ Dónde queda el reporte:
 
 | Formato | Ruta (desde `backend/`) |
 |---|---|
-| HTML | `build/reports/jacoco/test/html/index.html` |
-| XML | `build/reports/jacoco/test/jacocoTestReport.xml` |
+| HTML | `applications/app-service/build/reports/jacoco/testCodeCoverageReport/html/index.html` |
+| XML | `applications/app-service/build/reports/jacoco/testCodeCoverageReport/testCodeCoverageReport.xml` |
+
+El reporte es uno solo para todo el backend: `app-service` agrega el código de producción y las pruebas de todos los subproyectos.
 
 Abrir el reporte HTML:
 
 ```bash
-xdg-open build/reports/jacoco/test/html/index.html   # Linux
-open build/reports/jacoco/test/html/index.html       # macOS
+xdg-open applications/app-service/build/reports/jacoco/testCodeCoverageReport/html/index.html   # Linux
+open applications/app-service/build/reports/jacoco/testCodeCoverageReport/html/index.html       # macOS
 ```
 
 ```powershell
-start build\reports\jacoco\test\html\index.html
+start applications\app-service\build\reports\jacoco\testCodeCoverageReport\html\index.html
 ```
 
 ### Construir
@@ -185,7 +203,7 @@ Compila, revisa el estilo, ejecuta todas las pruebas, aplica el umbral de cobert
 .\gradlew.bat build
 ```
 
-Resultado en `build/libs/`:
+Resultado en `applications/app-service/build/libs/`:
 
 - `hielos-gm-backend-0.0.1-SNAPSHOT.jar`: el JAR ejecutable de Spring Boot.
 - `hielos-gm-backend-0.0.1-SNAPSHOT-plain.jar`: solo las clases del proyecto, sin dependencias; no se ejecuta.
@@ -194,12 +212,12 @@ Ejecutar el JAR construido:
 
 ```bash
 DB_URL=//localhost:5432/hielos_gm DB_USER=hielos_gm DB_PASSWORD=hielos_gm_local \
-    java -jar build/libs/hielos-gm-backend-0.0.1-SNAPSHOT.jar
+    java -jar applications/app-service/build/libs/hielos-gm-backend-0.0.1-SNAPSHOT.jar
 ```
 
 ```powershell
 $env:DB_URL = "//localhost:5432/hielos_gm"; $env:DB_USER = "hielos_gm"; $env:DB_PASSWORD = "hielos_gm_local"
-java -jar build\libs\hielos-gm-backend-0.0.1-SNAPSHOT.jar
+java -jar applications\app-service\build\libs\hielos-gm-backend-0.0.1-SNAPSHOT.jar
 ```
 
 `./gradlew assemble` genera los mismos JAR sin pruebas ni revisiones; sirve para probar rápido, no para entregar.
@@ -229,7 +247,7 @@ R2DBC, Flyway, los controladores, Testcontainers y Spring Security Crypto no tie
 
 Las pruebas usan JUnit; `StepVerifier` para los flujos reactivos y `WebTestClient` para la API. Unitarias e integración corren juntas en `./gradlew build` (`NFR-TST-001`).
 
-- **Cobertura** ([regla](gradle/coverage.gradle.kts)): JaCoCo mide todo el código de `src/main/java`, sin exclusiones. El build falla si las líneas o las ramas quedan por debajo de 80 %, y advierte si quedan por debajo de 100 %, que es la meta.
+- **Cobertura** ([regla](gradle/coverage.gradle.kts)): JaCoCo mide todo el código de producción de todos los subproyectos con un reporte agregado en `app-service`, sin exclusiones. El build falla si las líneas o las ramas quedan por debajo de 80 %, y advierte si quedan por debajo de 100 %, que es la meta.
 - **La regla tiene su propia prueba:** `CoverageGateTests` construye un proyecto de ejemplo con el wrapper de Gradle y la misma regla, y comprueba que falla por debajo de 80 % y pasa desde 80 %. Por eso el build tarda alrededor de un minuto más y la primera vez necesita conexión para descargar JUnit.
 - **Trazabilidad** (`TestTraceabilityRulesTests`): el nombre visible de cada prueba (`@DisplayName`, o `name` en una prueba parametrizada) empieza con el ID de un requisito que exista en `docs/requisitos/`, por ejemplo `@DisplayName("NFR-TST-001: ...")`. Una prueba sin ID, o con un ID que no existe, hace fallar el build.
 - **Pruebas con base de datos** (`NFR-DATA-002`): todas las pruebas de Spring (`@SpringBootTest`) usan un PostgreSQL real en un contenedor de Testcontainers, el mismo para toda la ejecución. Se conectan con `@Import(PostgresTestConfiguration.class)`, que da la dirección a R2DBC y a Flyway con `@ServiceConnection`. Docker debe estar en ejecución. `src/test/resources/config/application.yml` da a `DB_URL`, `DB_USER` y `DB_PASSWORD` una dirección que no existe, solo para que la configuración cargue: si una prueba la usara, fallaría.
@@ -238,7 +256,7 @@ Las pruebas usan JUnit; `StepVerifier` para los flujos reactivos y `WebTestClien
 
 Las pruebas instalan BlockHound en todas las ejecuciones: cualquier llamada bloqueante dentro de un flujo reactivo hace fallar la prueba (`NFR-BE-001`).
 
-**Única excepción** (`NFR-DATA-002`): [`ScramBlockHoundIntegration`](src/test/java/co/hielosgm/ScramBlockHoundIntegration.java), registrada en `src/test/resources/META-INF/services/reactor.blockhound.integration.BlockHoundIntegration`, permite bloquear solo dentro de `com.ongres.scram.common.ScramFunctions.nonce`. Cuando `r2dbc-postgresql` abre una conexión nueva, inicia sesión con SCRAM-SHA-256 en un hilo de Netty y genera el nonce con `SecureRandom`. En Linux, eso lee unos bytes de `/dev/urandom` con `FileInputStream.readBytes`, que BlockHound marca aunque nunca espera. En Windows no se lee ningún archivo, así que el fallo solo aparecía en GitHub Actions. `BlockHoundAllowancesTests` comprueba que la excepción está registrada y que la misma llamada fuera del nonce se sigue rechazando. No se permite `SecureRandom` ni `FileInputStream` en general, y no se desactiva BlockHound.
+**Única excepción** (`NFR-DATA-002`): [`ScramBlockHoundIntegration`](applications/app-service/src/test/java/co/hielosgm/ScramBlockHoundIntegration.java), registrada en `applications/app-service/src/test/resources/META-INF/services/reactor.blockhound.integration.BlockHoundIntegration`, permite bloquear solo dentro de `com.ongres.scram.common.ScramFunctions.nonce`. Cuando `r2dbc-postgresql` abre una conexión nueva, inicia sesión con SCRAM-SHA-256 en un hilo de Netty y genera el nonce con `SecureRandom`. En Linux, eso lee unos bytes de `/dev/urandom` con `FileInputStream.readBytes`, que BlockHound marca aunque nunca espera. En Windows no se lee ningún archivo, así que el fallo solo aparecía en GitHub Actions. `BlockHoundAllowancesTests` comprueba que la excepción está registrada y que la misma llamada fuera del nonce se sigue rechazando. No se permite `SecureRandom` ni `FileInputStream` en general, y no se desactiva BlockHound.
 
 Para reproducir en Windows la verificación de Linux, con Docker Desktop en marcha, se pueden correr las pruebas dentro de un contenedor `eclipse-temurin:25` que use el Docker del equipo: montar `//var/run/docker.sock` y pasar `TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal`.
 
@@ -258,15 +276,15 @@ No hace falta pasarlas a mano: Gradle las aplica a toda tarea de pruebas. Si una
 
 `./gradlew build` y `./gradlew check` también revisan el código de `main` y `test`, y fallan ante cualquier violación (`NFR-MNT-001` y `NFR-MNT-002`):
 
-- **Checkstyle** ([configuración](config/checkstyle/checkstyle.xml)): identificadores con las convenciones de Java y solo caracteres ASCII; comentarios sin tildes, `ñ`, `¿` ni `¡`; una lista de palabras comunes en español prohibida en identificadores y comentarios; sangría en múltiplos de 4 espacios sin tabuladores, sin `import *` ni imports sin usar, llaves obligatorias y líneas de hasta 120 caracteres. Los textos entre comillas no se revisan: ahí van los mensajes en español para el usuario. La lista de palabras es una heurística y no reemplaza la revisión de código. Reportes en `build/reports/checkstyle/main.html` y `build/reports/checkstyle/test.html`.
-- **ArchUnit** (`LayerNamingRulesTests`): paquetes de capa y sufijos de clase de [ADR-001, sección 2](../docs/adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture): `InPort` y un único método `execute` en `port.in`, `Port` (nunca `InPort`) en `port.out`; `Command`, `Query` o `Result` para los datos de `port.in`; `UseCase` en `usecase`; `Adapter` en `adapter`; `Row` en `adapter.persistence`; `Controller`, `Request` o `Response` en `controller`. El sufijo `Service` no se usa.
-- **Límites entre módulos** (`ModuleBoundaryRulesTests`): solo se permiten las dependencias entre capas y módulos de [ADR-001, sección 2](../docs/adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture).
+- **Checkstyle** ([configuración](config/checkstyle/checkstyle.xml)): identificadores con las convenciones de Java y solo caracteres ASCII; comentarios sin tildes, `ñ`, `¿` ni `¡`; una lista de palabras comunes en español prohibida en identificadores y comentarios; sangría en múltiplos de 4 espacios sin tabuladores, sin `import *` ni imports sin usar, llaves obligatorias y líneas de hasta 120 caracteres. Los textos entre comillas no se revisan: ahí van los mensajes en español para el usuario. La lista de palabras es una heurística y no reemplaza la revisión de código. Reportes en `<subproyecto>/build/reports/checkstyle/main.html` y `test.html`.
+- **ArchUnit** (`LayerNamingRulesTests`): paquetes y sufijos de clase de [ADR-004](../docs/adr/ADR-004-estructura-scaffold-backend.md#4-nombres): interfaces `Repository` o `Gateway` en `model.<module>.gateways`; clases `UseCase` con un único método público `execute`, y sus `Command`, `Query` o `Result`, en `usecase`; `Adapter` en `drivenadapter` (y solo `Adapter` o `Row` en `drivenadapter.r2dbc`); `RouterRest`, `Handler`, `Request` o `Response` en `entrypoint`. No se usan `@RestController`, `Controller` ni `Service`.
+- **Límites entre módulos** (`ModuleBoundaryRulesTests`): solo se permiten las dependencias entre capas y módulos de [ADR-004, secciones 2 y 3](../docs/adr/ADR-004-estructura-scaffold-backend.md#2-paquetes-y-módulos-de-negocio). De otro módulo solo se usan sus casos de uso y las entidades que devuelven, y solo desde `usecase` o `entrypoint`. Gradle ya impide, al compilar, que `domain` dependa de `infrastructure`.
 
 Para revisar solo el estilo, sin ejecutar las pruebas: `./gradlew checkstyleMain checkstyleTest` (en Windows, `.\gradlew.bat checkstyleMain checkstyleTest`).
 
 ## Dinero: `Money`
 
-Todo importe en pesos colombianos se maneja con [`co.hielosgm.shared.Money`](src/main/java/co/hielosgm/shared/Money.java) (`NFR-DATA-001`), nunca con `double` ni `float`. Es un objeto de valor inmutable sobre `BigDecimal` con escala fija 2 (centavos), y sigue la política del esquema `Money` del contrato [OpenAPI](../docs/openapi/hielos-gm.yaml):
+Todo importe en pesos colombianos se maneja con [`co.hielosgm.model.shared.Money`](domain/model/src/main/java/co/hielosgm/model/shared/Money.java) (`NFR-DATA-001`), nunca con `double` ni `float`. Es un objeto de valor inmutable sobre `BigDecimal` con escala fija 2 (centavos), y sigue la política del esquema `Money` del contrato [OpenAPI](../docs/openapi/hielos-gm.yaml):
 
 ```java
 Money price = Money.parse("37000.00");           // formato de la API: exactamente 2 decimales
@@ -282,7 +300,7 @@ String json = charged.toApiString();             // "12334.00"; el cero siempre 
 
 ## Fechas: `BusinessTime`
 
-Las fechas de negocio se calculan en `America/Bogota` (`NFR-DATA-005`), nunca con la zona del servidor ni con `LocalDateTime.now()`. [`co.hielosgm.shared.BusinessTime`](src/main/java/co/hielosgm/shared/BusinessTime.java) recibe el `java.time.Clock` que registra [`TimeConfiguration`](src/main/java/co/hielosgm/TimeConfiguration.java) (el reloj del sistema en UTC); en las pruebas se usa `Clock.fixed`:
+Las fechas de negocio se calculan en `America/Bogota` (`NFR-DATA-005`), nunca con la zona del servidor ni con `LocalDateTime.now()`. [`co.hielosgm.model.shared.BusinessTime`](domain/model/src/main/java/co/hielosgm/model/shared/BusinessTime.java) recibe el `java.time.Clock` que registra [`TimeConfiguration`](src/main/java/co/hielosgm/TimeConfiguration.java) (el reloj del sistema en UTC); en las pruebas se usa `Clock.fixed`:
 
 ```java
 BusinessTime time = new BusinessTime(Clock.fixed(Instant.parse("2026-12-08T04:59:59Z"), ZoneOffset.UTC));
@@ -293,14 +311,14 @@ EventTime event = time.capture(effectiveAt);           // fecha efectiva y fecha
 ```
 
 - Los formatos siguen los esquemas `BusinessDate` e `Instant` del contrato [OpenAPI](../docs/openapi/hielos-gm.yaml): `parseInstant` exige desfase y `parseDate` exige `AAAA-MM-DD` con un día que exista. Las entradas inválidas y los nulos lanzan `IllegalArgumentException`.
-- [`EventTime`](src/main/java/co/hielosgm/shared/EventTime.java) guarda `effectiveAt` y `recordedAt` tal como llegan; las reglas sobre fechas futuras o retroactivas son de cada requisito.
+- [`EventTime`](domain/model/src/main/java/co/hielosgm/model/shared/EventTime.java) guarda `effectiveAt` y `recordedAt` tal como llegan; las reglas sobre fechas futuras o retroactivas son de cada requisito.
 - Pruebas: `BusinessTimeTests` (medianoche, fin de mes y de año, JVM en otra zona y contrato OpenAPI), `EventTimeTests` y `TimeConfigurationTests`.
 
 ## Base de datos: PostgreSQL
 
 El backend usa PostgreSQL con Spring Data R2DBC (acceso reactivo) y Flyway (migraciones) ([ADR-001, secciones 4 y 5](../docs/adr/ADR-001-arquitectura-base.md#4-datos-postgresql-con-r2dbc), `NFR-DATA-002`). Flyway usa el controlador JDBC solo para aplicar las migraciones al arrancar; la aplicación nunca lo usa para leer ni escribir.
 
-**Variables de conexión.** [`application.yml`](src/main/resources/application.yml) lee tres variables y no tiene valores por defecto:
+**Variables de conexión.** [`application.yml`](applications/app-service/src/main/resources/application.yml) lee tres variables y no tiene valores por defecto:
 
 | Variable | Qué es | Ejemplo |
 |---|---|---|
@@ -319,7 +337,7 @@ docker compose stop       # lo detiene y conserva los datos
 docker compose down -v    # lo borra junto con sus datos (volumen incluido)
 ```
 
-**Perfil `local`.** [`application-local.yml`](src/main/resources/application-local.yml) da a las tres variables los valores de `compose.yaml`; si una variable existe en el entorno, gana la variable. Así, con Docker Compose arriba, basta con:
+**Perfil `local`.** [`application-local.yml`](applications/app-service/src/main/resources/application-local.yml) da a las tres variables los valores de `compose.yaml`; si una variable existe en el entorno, gana la variable. Así, con Docker Compose arriba, basta con:
 
 ```powershell
 cd backend
@@ -328,22 +346,22 @@ cd backend
 
 Quien prefiera un PostgreSQL instalado en Windows puede usarlo cambiando solo las variables. `DatabaseConfigurationTests` comprueba que el perfil `local` coincide con `compose.yaml` y que las variables tienen prioridad.
 
-**Migraciones.** Las migraciones de la aplicación están en `src/main/resources/db/migration` (`V1__descripcion.sql`, ...), y Flyway las aplica al arrancar. Cada tabla llega con el requisito que la necesita. La primera es `V1__create_idempotency_records.sql` (`NFR-DATA-003`), con el esquema `idempotency`.
+**Migraciones.** Las migraciones de la aplicación están en `applications/app-service/src/main/resources/db/migration` (`V1__descripcion.sql`, ...), y Flyway las aplica al arrancar. Cada tabla llega con el requisito que la necesita. La primera es `V1__create_idempotency_records.sql` (`NFR-DATA-003`), con el esquema `idempotency`.
 
 ## Transacciones
 
 Caja, inventario, saldos, estado y auditoría se confirman juntos o no se registra nada (`NFR-DATA-002`). Las reglas, de [ADR-001, secciones 2 y 4](../docs/adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture):
 
-- **El caso de uso define la transacción.** Cada clase `*UseCase` lleva `@Transactional` (de `org.springframework.transaction.annotation`) en la clase. `adapter` y `controller` nunca lo usan. Spring Boot configura solo el `R2dbcTransactionManager` y el `TransactionalOperator`.
-- **Entre módulos, una sola transacción.** Cuando un caso de uso llama al `port.in` de otro módulo, la transacción abierta viaja en el contexto de Reactor y el otro módulo se une a ella. Si algo falla en cualquiera de los dos, se deshace todo.
-- **Nadie se suscribe por su cuenta.** En `src/main` no se llama a `subscribe`, `block`, `blockOptional`, `blockFirst`, `blockLast`, `toFuture`, `toStream` ni `toIterable` de `Mono` o `Flux`: un flujo suscrito aparte corre fuera de la transacción. Los casos de uso devuelven el `Mono` o el `Flux` y WebFlux se suscribe.
+- **El caso de uso define la transacción.** Cada clase `*UseCase` lleva `@Transactional` (de `org.springframework.transaction.annotation`) en la clase. `drivenadapter` y `entrypoint` nunca lo usan. Spring Boot configura solo el `R2dbcTransactionManager` y el `TransactionalOperator`.
+- **Entre módulos, una sola transacción.** Cuando un caso de uso llama al caso de uso de otro módulo, la transacción abierta viaja en el contexto de Reactor y el otro módulo se une a ella. Si algo falla en cualquiera de los dos, se deshace todo.
+- **Nadie se suscribe por su cuenta.** En el código de producción no se llama a `subscribe`, `block`, `blockOptional`, `blockFirst`, `blockLast`, `toFuture`, `toStream` ni `toIterable` de `Mono` o `Flux`: un flujo suscrito aparte corre fuera de la transacción. Los casos de uso devuelven el `Mono` o el `Flux` y WebFlux se suscribe.
 - **Ediciones simultáneas:** bloqueo optimista con una columna `version` (`@Version` en la fila). Si otro usuario cambió el registro, el guardado falla con `OptimisticLockingFailureException` y se deshace toda la transacción. El código de error estable para la interfaz es de `NFR-UX-001`.
 - **Descuentos de inventario o caja:** se lee la fila con `SELECT ... FOR UPDATE`, que la bloquea hasta el fin de la transacción, y una restricción `CHECK` en la tabla impide el saldo negativo como última defensa.
 
 **Cómo se verifica:**
 
-- `TransactionRulesTests` (ArchUnit, regla [`TransactionRules`](src/test/java/co/hielosgm/conventions/TransactionRules.java)) hace cumplir las tres primeras reglas sobre `co.hielosgm`, con ejemplos válidos e inválidos en `src/test/java/transactionrulesfixture/`.
-- `TransactionalConsistencyTests` prueba el criterio contra PostgreSQL real con dos módulos de ejemplo, `sales` y `finance`, en `src/test/java/transactionfixture/`. Sus tablas solo existen en la migración de prueba `src/test/resources/db/transactionfixture/` y en sus propios esquemas (`sales_fixture`, `finance_fixture`). Comprueba éxito, fallo después de escribir caja e inventario, fallo en la auditoría, cancelación a mitad del flujo, fallo dentro del `port.in` del otro módulo, versión vieja y dos retiros simultáneos.
+- `TransactionRulesTests` (ArchUnit, regla [`TransactionRules`](applications/app-service/src/test/java/co/hielosgm/conventions/TransactionRules.java)) hace cumplir las tres primeras reglas sobre `co.hielosgm`, con ejemplos válidos e inválidos en `src/test/java/transactionrulesfixture/`.
+- `TransactionalConsistencyTests` prueba el criterio contra PostgreSQL real con dos módulos de ejemplo, `sales` y `finance`, en `applications/app-service/src/test/java/transactionfixture/`. Sus tablas solo existen en la migración de prueba `src/test/resources/db/transactionfixture/` y en sus propios esquemas (`sales_fixture`, `finance_fixture`). Comprueba éxito, fallo después de escribir caja e inventario, fallo en la auditoría, cancelación a mitad del flujo, fallo dentro del `port.in` del otro módulo, versión vieja y dos retiros simultáneos.
 
 **Convención para cada requisito que escriba datos:** su plan incluye una prueba de éxito y una de **fallo intermedio** con sus tablas reales: el flujo falla después de escribir parte de los datos y la prueba comprueba que no quedó nada. La revisión del plan lo verifica.
 
@@ -351,7 +369,7 @@ Caja, inventario, saldos, estado y auditoría se confirman juntos o no se regist
 
 Una solicitud repetida con la misma clave de idempotencia produce un solo efecto y devuelve el resultado original (`NFR-DATA-003`, [ADR-001, secciones 1, 3 y 4](../docs/adr/ADR-001-arquitectura-base.md#3-comunicación-frontendbackend)).
 
-- **Módulo `idempotency`.** Es dueño de la tabla `idempotency.idempotency_record`, con clave primaria `(organization_id, idempotency_key)`. Su API pública es `ApplyIdempotencyInPort`.
+- **Módulo `idempotency`.** Es dueño de la tabla `idempotency.idempotency_record`, con clave primaria `(organization_id, idempotency_key)`. Su API pública es `ApplyIdempotencyUseCase` (`domain/usecase`); el modelo y los gateways están en `co.hielosgm.model.idempotency` y los adaptadores en `drivenadapter.r2dbc.idempotency` y `drivenadapter.fingerprint.idempotency`.
 - **Cómo se usa.** El caso de uso que crea efectos (por ejemplo, registrar una venta) envuelve su operación, dentro de su propia transacción:
 
   ```java
@@ -364,7 +382,7 @@ Una solicitud repetida con la misma clave de idempotencia produce un solo efecto
   `requestData` son los datos de la solicitud sin la clave; su huella SHA-256 distingue un reintento de otra solicitud. El nombre de la operación es `<módulo>.<acción>`.
 - **Qué pasa por dentro.** `ApplyIdempotencyUseCase` se une a la transacción del caso de uso y reclama la clave con `INSERT ... ON CONFLICT DO NOTHING`. Si la obtiene, ejecuta la operación y guarda el resultado como `jsonb`, en la misma transacción. Si la clave ya estaba confirmada con la misma huella, devuelve el resultado guardado sin ejecutar nada. Si estaba con otra huella u otra operación, lanza `IdempotencyKeyReusedException` (su código de error es de `NFR-UX-001`). Si otra transacción tiene la misma clave abierta, PostgreSQL hace esperar a la segunda hasta que la primera termine.
 - **Si la operación falla,** se deshace todo, también la clave, y el reintento se ejecuta de nuevo.
-- **En el controlador,** el encabezado es obligatorio y es un UUID: `@RequestHeader(IdempotencyKey.HEADER) UUID key`. Si falta o no es un UUID, WebFlux responde 400. El contrato está en el parámetro `IdempotencyKey` de [OpenAPI](../docs/openapi/hielos-gm.yaml).
+- **En el `Handler`,** el encabezado es obligatorio y es un UUID: se lee con `request.headers().firstHeader(IdempotencyKey.HEADER)` y, si falta o no es un UUID, se lanza `ServerWebInputException`, que WebFlux responde con 400 (ver `SalesHandler` del ejemplo `idempotencyfixture`). El contrato está en el parámetro `IdempotencyKey` de [OpenAPI](../docs/openapi/hielos-gm.yaml).
 - **Las claves no vencen** en el MVP. `created_at` permite limpiarlas después si hace falta.
 
 **Cómo se verifica:** `ApplyIdempotencyUseCaseTests` (con dobles, sin base), `IdempotencyRecordTests`, `JsonRequestFingerprintAdapterTests`, `IdempotencyContractTests` (OpenAPI) e `IdempotencyTests`. Esta última corre contra PostgreSQL real con un módulo de ejemplo, `sales`, en `src/test/java/idempotencyfixture/`, y su tabla de la migración de prueba `src/test/resources/db/idempotencyfixture/`, en el esquema `sales_idempotency_fixture` con su propio historial de Flyway. Comprueba dos envíos simultáneos de la misma venta, el reintento, la misma clave con otra venta, el fallo a mitad de la venta, claves distintas, otra organización y el encabezado ausente o inválido.
@@ -373,9 +391,9 @@ Una solicitud repetida con la misma clave de idempotencia produce un solo efecto
 
 Las contraseñas se guardan solo como hash Argon2id y nunca aparecen en los logs (`NFR-SEC-001`, [ADR-003](../docs/adr/ADR-003-almacenamiento-contrasenas.md)).
 
-- **Hash.** Los casos de uso del módulo `access` usan `PasswordHasherPort`: `hash(RawPassword)` devuelve algo como `$argon2id$v=19$m=19456,t=2,p=1$<sal>$<hash>`, y `matches(RawPassword, hash)` lo comprueba. `Argon2PasswordHasherAdapter` lo calcula en `boundedElastic`, nunca en el event loop. Un hash ausente o dañado devuelve `false`.
+- **Hash.** Los casos de uso del módulo `access` usan `PasswordHasherGateway` (`model.access.gateways`): `hash(RawPassword)` devuelve algo como `$argon2id$v=19$m=19456,t=2,p=1$<sal>$<hash>`, y `matches(RawPassword, hash)` lo comprueba. `Argon2PasswordHasherAdapter` (subproyecto `:password-hasher`, paquete `drivenadapter.argon2.access`) lo calcula en `boundedElastic`, nunca en el event loop. Un hash ausente o dañado devuelve `false`.
 - **`RawPassword`.** Toda contraseña recibida se envuelve en `RawPassword.of(texto)` apenas entra al modelo. Su `toString()` es `***`, así que un comando o un error que la contenga no la muestra. No se guarda nunca.
-- **Filtro de logs.** `src/main/resources/logback-spring.xml` repite la consola de Spring Boot, pero el mensaje pasa por `SensitiveDataMaskingConverter`, que reemplaza por `***` el valor de todo campo cuyo nombre contiene "password" (`password=…`, `newPassword: …`, `"password":"…"`). Es una red de seguridad: igual no se debe escribir una contraseña en el log. No cubre las trazas de excepciones.
+- **Filtro de logs.** `applications/app-service/src/main/resources/logback-spring.xml` repite la consola de Spring Boot, pero el mensaje pasa por `SensitiveDataMaskingConverter`, que reemplaza por `***` el valor de todo campo cuyo nombre contiene "password" (`password=…`, `newPassword: …`, `"password":"…"`). Es una red de seguridad: igual no se debe escribir una contraseña en el log. No cubre las trazas de excepciones.
 - **Log a archivo.** Si algún entorno usa `logging.file.name`, hay que agregar su appender en `logback-spring.xml`.
 
 **Cómo se verifica:** `RawPasswordTests`, `Argon2PasswordHasherAdapterTests` (formato y parámetros, sal, contraseñas incorrectas, hashes inválidos, sin bloqueos y tiempo), `SensitiveDataMaskingConverterTests` y `SensitiveDataLoggingTests`, que carga `logback-spring.xml` con el sistema de logs de Spring Boot y revisa la consola.
@@ -392,7 +410,7 @@ Es el mismo comando de [Construir](#construir): compila, revisa Checkstyle y las
 
 - **La regla tiene su propia prueba** (`ContinuousVerificationRulesTests`): lee `.github/workflows/verify.yml` con SnakeYAML, que ya trae Spring Boot, y falla si el flujo deja de correr en pull requests o en `main`, filtra por rutas, deja de ejecutar `./gradlew build` en `backend/` con Java 25, cambia el nombre del check `backend` o ignora un fallo con `continue-on-error` o `|| true`. Los ejemplos incorrectos están en `src/test/resources/nfr-tst-003/`.
 - **`gradlew` es ejecutable en git** (modo `100755`): en Linux, `./gradlew` lo necesita; sin el permiso, el job falla con `Permission denied` antes de compilar. En Windows, git usa `core.fileMode=false` y no conserva el permiso por sí solo, así que `ContinuousVerificationRulesTests` lo comprueba con `git ls-files -s` y falla si no es `100755`. Para corregirlo, desde la raíz del repositorio: `git update-index --chmod=+x backend/gradlew`.
-- **Ningún archivo fuente está ignorado por git:** GitHub compila solo lo que está en git. La misma clase de pruebas ejecuta `git ls-files --others --ignored --exclude-standard -- src` y falla con la lista de archivos si encuentra alguno. Las carpetas de salida de los IDE se ignoran ancladas a esta carpeta (`/out/`, `/bin/`); un `out/` sin la barra inicial ignoraría también los paquetes `port/out`.
+- **Ningún archivo fuente está ignorado por git:** GitHub compila solo lo que está en git. La misma clase de pruebas ejecuta `git ls-files --others --ignored --exclude-standard -- <subproyecto>/src` para cada subproyecto y falla con la lista de archivos si encuentra alguno. Las carpetas de salida de los IDE se ignoran ancladas a esta carpeta (`/out/`, `/bin/`); un `out/` sin la barra inicial ignoraría también cualquier paquete llamado `out`.
 - **Bloqueo de la integración:** lo aplica un ruleset de GitHub sobre `main` que exige el check `backend`; los pasos están en el [README de la raíz](../README.md#activar-el-bloqueo-en-github).
 
 ## Problema conocido en Windows

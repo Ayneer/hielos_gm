@@ -2,6 +2,7 @@
 
 **Estado:** aceptado  
 **Fecha:** 2026-12-10  
+**Cambios:** 2026-12-14, nombres y ubicación según el scaffold de [ADR-004](ADR-004-estructura-scaffold-backend.md) (el puerto `PasswordHasherPort` pasa a ser el gateway `PasswordHasherGateway`); la decisión no cambia.  
 **Requisitos relacionados:** [NFR-SEC-001](../requisitos/00-no-funcionales.md#nfr-sec-001--almacenamiento-seguro-de-contraseñas), [FR-ACC-009](../requisitos/01-acceso-sedes.md#fr-acc-009--administrador-inicial), [FR-ACC-002](../requisitos/01-acceso-sedes.md#fr-acc-002--crear-y-recuperar-contraseña-por-correo), [FR-ACC-001](../requisitos/01-acceso-sedes.md#fr-acc-001--inicio-de-sesión)
 
 Los términos técnicos de este documento se definen en el [glosario técnico](../GLOSARIO-TECNICO.md).
@@ -35,7 +36,7 @@ Son los mínimos de la [guía de OWASP para almacenar contraseñas](https://chea
 ### 2. Implementación
 
 - `Argon2PasswordEncoder` de **Spring Security Crypto**, con **BouncyCastle** para el cálculo. Solo se agrega la parte de criptografía, no la configuración de seguridad ni los filtros web de Spring Security.
-- En el módulo `access`: el puerto de salida `PasswordHasherPort` (`hash` y `matches`, con `Mono`) y el adaptador `Argon2PasswordHasherAdapter`, en `adapter.security`. Los casos de uso que creen o comprueben contraseñas (`FR-ACC-009`, `FR-ACC-002`, `FR-ACC-001`) usan el puerto, no el algoritmo.
+- En el módulo `access`: el gateway `PasswordHasherGateway` (`hash` y `matches`, con `Mono`), en `model.access.gateways`, y el adaptador `Argon2PasswordHasherAdapter`, en `drivenadapter.argon2.access` (subproyecto `:password-hasher`, [ADR-004](ADR-004-estructura-scaffold-backend.md)). Los casos de uso que creen o comprueben contraseñas (`FR-ACC-009`, `FR-ACC-002`, `FR-ACC-001`) usan el puerto, no el algoritmo.
 - El cálculo corre en `Schedulers.boundedElastic()`: consume CPU y lee la fuente de aleatoriedad del sistema, que es una llamada bloqueante.
 - Un hash ausente, dañado o de otro algoritmo nunca coincide.
 
@@ -63,7 +64,7 @@ Son los mínimos de la [guía de OWASP para almacenar contraseñas](https://chea
 
 - Una base robada no revela contraseñas, y cada intento de adivinar cuesta 19 MiB y decenas de milisegundos.
 - Los parámetros se pueden subir sin romper las contraseñas que ya existen.
-- Los casos de uso no conocen el algoritmo: dependen de `PasswordHasherPort`.
+- Los casos de uso no conocen el algoritmo: dependen de `PasswordHasherGateway`.
 
 **Negativas y riesgos**
 
