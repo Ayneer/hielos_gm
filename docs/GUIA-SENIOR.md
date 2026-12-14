@@ -28,6 +28,7 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
    - [Transacciones y concurrencia](#35-transacciones-y-concurrencia)
    - [Idempotencia](#36-idempotencia)
    - [Fechas de negocio en `America/Bogota`](#37-fechas-de-negocio-en-americabogota)
+   - [Auditoría inmutable](#38-auditoría-inmutable)
 4. [Frontend](#4-frontend)
    - [Angular 22 y carga diferida](#41-angular-22-y-carga-diferida)
    - [Clean Architecture en el frontend](#42-clean-architecture-en-el-frontend)
@@ -326,7 +327,7 @@ La clave sigue siendo la **inversión de dependencias**: el caso de uso no depen
 - **Bloqueo optimista** (columna `version`, `@Version`): si otro usuario cambió el registro mientras tanto, el guardado falla con `OptimisticLockingFailureException` y se deshace todo. Traducirlo a un código de error estable es de `NFR-UX-001`.
 - **Bloqueo de fila** (`SELECT ... FOR UPDATE`) donde se descuenta inventario o caja: en la prueba, dos retiros de 70 sobre un saldo de 100 corren a la vez. El segundo espera el bloqueo, lee 30 y se rechaza.
 - **Restricciones `CHECK`** en la base para impedir saldos negativos, como última línea de defensa: un `UPDATE` directo que dejaría el saldo en -0.01 se rechaza aunque la aplicación no revise nada.
-- **Auditoría** en tablas de solo inserción, escrita en la misma transacción que la acción (`NFR-SEC-004`). La prueba hace fallar la auditoría, que es el último paso, y comprueba que no queda nada.
+- **Auditoría** en tablas de solo inserción, escrita en la misma transacción que la acción (`NFR-SEC-004`). La prueba hace fallar la auditoría, que es el último paso, y comprueba que no queda nada. El registro real está en [Auditoría inmutable](#38-auditoría-inmutable).
 
 **Por qué `@Transactional` en el caso de uso y no `TransactionalOperator` en el código.** Las dos funcionan con R2DBC. La anotación deja el caso de uso libre de código de infraestructura y es fácil de verificar con ArchUnit. `TransactionalOperator` queda disponible para un caso especial que su plan justifique.
 
@@ -393,6 +394,30 @@ El servicio HTTP pasa la clave en el `HttpContext` con `withIdempotencyKey(key)`
 > **Dilo así:** "Guardamos instantes y calculamos la fecha de negocio en `America/Bogota` con un reloj inyectable. Así las pruebas fijan la hora a las 23:59:59 y la fecha no depende ni del servidor ni del teléfono. Cada dato conserva cuándo ocurrió y cuándo se registró."
 
 **Conceptos clave:** instante frente a fecha local, UTC y desfase, reloj inyectable, rango semiabierto `[inicio, fin)`, ISO 8601.
+
+### 3.8 Auditoría inmutable
+
+**Estado:** implementado en el backend (`NFR-SEC-004`, [plan](planes/NFR-SEC-004-backend.md)): módulo `audit` con [`AuditEntry`](../backend/domain/model/src/main/java/co/hielosgm/model/audit/AuditEntry.java), el gateway `AuditLogRepository`, [`RecordAuditUseCase`](../backend/domain/usecase/src/main/java/co/hielosgm/usecase/audit/RecordAuditUseCase.java), `AuditLogR2dbcAdapter` y la migración `V2__create_audit_log.sql`. Lo prueban `AuditEntryTests`, `AuditLogRepositoryTests`, `RecordAuditUseCaseTests` y [`AuditLogTests`](../backend/applications/app-service/src/test/java/co/hielosgm/AuditLogTests.java), con el módulo de ejemplo `finance` de `src/test/java/auditfixture/`. Los eventos de cada acción sensible llegan con su requisito y con `FR-ACC-008`.
+
+**Qué es.** Un registro de **solo inserción** (*append-only*) de quién hizo qué acción sobre qué registro, cuándo, qué cambió y por qué. Es la tabla `AuditLog` del [modelo lógico](MODELO-LOGICO.md). No son los logs técnicos de Logback: esos ayudan a depurar y se pueden rotar o borrar; la auditoría es un dato del negocio y se conserva.
+
+**Para qué se usa.** Cuando un pago, un precio, un ajuste de inventario o un permiso cambia, el responsable puede ver quién lo cambió, cuándo y desde qué valor. Sin un registro que nadie pueda alterar, una corrección indebida no deja rastro.
+
+**Cómo funciona aquí.**
+- El caso de uso de la acción hace sus cambios y llama a `RecordAuditUseCase` con un `RecordAuditCommand`. Como también lleva `@Transactional`, se une a la transacción abierta: la acción y su evento se confirman juntos, y si la acción falla después, el evento también se deshace.
+- **Solo los campos que cambiaron:** `previousValue` y `newValue` guardan los campos que cambiaron, no el registro completo. `AuditEntry` rechaza un campo que conservó su valor, un evento sin cambios y cualquier campo cuyo nombre contenga `password`, `token` o `secret`, también dentro de un valor anidado. Se guardan como `jsonb`.
+- El actor (`createdBy`) llega en el comando porque aún no hay sesión; la fecha (`createdAt`) sale del `Clock` inyectable; el motivo es opcional y cada requisito decide cuándo es obligatorio.
+- El `id` lo genera PostgreSQL con `gen_random_uuid()`. `UUID.randomUUID()` lee `/dev/urandom`, y [BlockHound](#22-blockhound) lo detecta como una llamada bloqueante en el hilo reactivo.
+- **Inmutable en tres capas:** el gateway `AuditLogRepository` solo tiene `append`; no hay endpoint que lo exponga; y un **trigger** de PostgreSQL rechaza `UPDATE`, `DELETE` y `TRUNCATE` sobre `audit.audit_log`, también para una consulta escrita a mano.
+- Como la tabla no se puede vaciar, cada prueba de `AuditLogTests` usa su propio pago y lee solo sus eventos.
+
+**Por qué un trigger y no solo permisos de la base.** Quitar los permisos de `UPDATE` y `DELETE` exige que la aplicación use un usuario distinto del dueño de las tablas, que es quien aplica las migraciones; eso se decide con el despliegue. El trigger funciona con cualquier usuario y se prueba hoy. Cuando haya usuarios separados, los permisos se suman como otra capa.
+
+**Por qué no la entidad completa.** Repetiría datos en cada evento y podría copiar campos sensibles sin que nadie lo note. Con solo los cambios, el evento se lee de un vistazo.
+
+> **Dilo así:** "La auditoría es una tabla de solo inserción que se escribe en la misma transacción que la acción, así que no existe una acción sin su evento ni un evento sin su acción. Cada evento guarda quién, cuándo, qué campos cambiaron y por qué, nunca la entidad completa ni contraseñas. La inmutabilidad no depende de la disciplina: el gateway no tiene métodos para editar ni borrar, y un trigger de PostgreSQL rechaza `UPDATE`, `DELETE` y `TRUNCATE`."
+
+**Conceptos clave:** registro de solo inserción, trigger, atomicidad, defensa en profundidad, minimización de datos, `jsonb`.
 
 ---
 

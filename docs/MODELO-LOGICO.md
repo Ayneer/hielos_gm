@@ -138,7 +138,7 @@ erDiagram
 | `Customer` | `id`, `organizationId`, `name`, `contact`, `suggestedPricePerBaseUnit?`, `defaultCreditTermDays?` | Puede existir como texto de contacto en una cotización; el registro de cliente es opcional para cotizar. |
 | `Partner` | `id`, `name`, `contact`, `coverageArea`, `products`, `status` | Directorio de revendedores/aliados por zona. |
 | `GeneratedDocument` | `id`, `operationId?`, `quoteId?`, `documentNumber`, `format`, `createdAt`, `location?` | Cada emisión PDF/PNG tiene folio documental único y referencia el folio comercial de la cotización u operación. Regenerar crea una nueva emisión documental, sin cambiar el folio comercial ni alterar la operación. Los comprobantes de una cotización eliminada se eliminan con ella. |
-| `AuditLog` | `id`, `entityType`, `entityId`, `action`, `previousValue`, `newValue`, `createdBy`, `createdAt`, `reason?` | Inmutable; conserva quién, cuándo y qué cambió en acciones sensibles. |
+| `AuditLog` | `id`, `entityType`, `entityId`, `action`, `previousValue`, `newValue`, `createdBy`, `createdAt`, `reason?` | Inmutable; conserva quién, cuándo y qué cambió en acciones sensibles. `previousValue` y `newValue` guardan solo los campos que cambiaron, nunca la entidad completa ni contraseñas u otros datos sensibles. |
 
 ## Catálogo inicial de permisos
 

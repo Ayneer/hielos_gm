@@ -178,9 +178,10 @@ Orden: 13 · Depende de: NFR-DATA-002
 
 **Criterio de aceptación:** Acciones financieras, de inventario, roles y correcciones guardan actor, fecha y cambios; la auditoría no se edita ni borra desde la interfaz.
 
-**Backend** · [ ] pendiente
+**Backend** · [x] hecho
 - Registro de auditoría inmutable.
 - Pruebas: Cada acción genera un evento; no existe edición ni borrado.
+- Nota: módulo `audit` con la tabla `audit.audit_log` (migración `V2__create_audit_log.sql`). El caso de uso de cada acción llama a `RecordAuditUseCase` dentro de su transacción con solo los campos que cambiaron; `AuditEntry` rechaza campos sin cambio y campos sensibles (`password`, `token`, `secret`). El gateway `AuditLogRepository` solo tiene `append`, no hay endpoint y un trigger rechaza `UPDATE`, `DELETE` y `TRUNCATE` ([ADR-001, sección 4](../adr/ADR-001-arquitectura-base.md#4-datos-postgresql-con-r2dbc), [plan](../planes/NFR-SEC-004-backend.md)). El actor llega en el comando hasta que exista la sesión. Los eventos de cada acción sensible llegan con su requisito y con [FR-ACC-008](01-acceso-sedes.md#fr-acc-008--auditoría-de-cambios-sensibles).
 
 **Frontend:** No aplica
 
