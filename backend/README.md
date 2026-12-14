@@ -220,8 +220,10 @@ java -jar build\libs\hielos-gm-backend-0.0.1-SNAPSHOT.jar
 | Flyway | 12.11.0 |
 | Controlador JDBC de PostgreSQL (solo Flyway) | 42.7.14 |
 | Testcontainers (solo pruebas) | 2.0.5 |
+| Spring Security Crypto | 7.2.0 |
+| BouncyCastle (`bcprov-jdk18on`) | 1.87 |
 
-R2DBC, Flyway, los controladores y Testcontainers no tienen versión en `build.gradle.kts`: la fija Spring Boot 4.2.0.
+R2DBC, Flyway, los controladores, Testcontainers y Spring Security Crypto no tienen versión en `build.gradle.kts`: la fija Spring Boot 4.2.0. BouncyCastle sí la tiene, porque Spring Boot no la administra.
 
 ## Pruebas y cobertura
 
@@ -366,6 +368,17 @@ Una solicitud repetida con la misma clave de idempotencia produce un solo efecto
 - **Las claves no vencen** en el MVP. `created_at` permite limpiarlas después si hace falta.
 
 **Cómo se verifica:** `ApplyIdempotencyUseCaseTests` (con dobles, sin base), `IdempotencyRecordTests`, `JsonRequestFingerprintAdapterTests`, `IdempotencyContractTests` (OpenAPI) e `IdempotencyTests`. Esta última corre contra PostgreSQL real con un módulo de ejemplo, `sales`, en `src/test/java/idempotencyfixture/`, y su tabla de la migración de prueba `src/test/resources/db/idempotencyfixture/`, en el esquema `sales_idempotency_fixture` con su propio historial de Flyway. Comprueba dos envíos simultáneos de la misma venta, el reintento, la misma clave con otra venta, el fallo a mitad de la venta, claves distintas, otra organización y el encabezado ausente o inválido.
+
+## Contraseñas y logs
+
+Las contraseñas se guardan solo como hash Argon2id y nunca aparecen en los logs (`NFR-SEC-001`, [ADR-003](../docs/adr/ADR-003-almacenamiento-contrasenas.md)).
+
+- **Hash.** Los casos de uso del módulo `access` usan `PasswordHasherPort`: `hash(RawPassword)` devuelve algo como `$argon2id$v=19$m=19456,t=2,p=1$<sal>$<hash>`, y `matches(RawPassword, hash)` lo comprueba. `Argon2PasswordHasherAdapter` lo calcula en `boundedElastic`, nunca en el event loop. Un hash ausente o dañado devuelve `false`.
+- **`RawPassword`.** Toda contraseña recibida se envuelve en `RawPassword.of(texto)` apenas entra al modelo. Su `toString()` es `***`, así que un comando o un error que la contenga no la muestra. No se guarda nunca.
+- **Filtro de logs.** `src/main/resources/logback-spring.xml` repite la consola de Spring Boot, pero el mensaje pasa por `SensitiveDataMaskingConverter`, que reemplaza por `***` el valor de todo campo cuyo nombre contiene "password" (`password=…`, `newPassword: …`, `"password":"…"`). Es una red de seguridad: igual no se debe escribir una contraseña en el log. No cubre las trazas de excepciones.
+- **Log a archivo.** Si algún entorno usa `logging.file.name`, hay que agregar su appender en `logback-spring.xml`.
+
+**Cómo se verifica:** `RawPasswordTests`, `Argon2PasswordHasherAdapterTests` (formato y parámetros, sal, contraseñas incorrectas, hashes inválidos, sin bloqueos y tiempo), `SensitiveDataMaskingConverterTests` y `SensitiveDataLoggingTests`, que carga `logback-spring.xml` con el sistema de logs de Spring Boot y revisa la consola.
 
 ## Verificación automática
 

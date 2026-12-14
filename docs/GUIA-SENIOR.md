@@ -19,6 +19,7 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
    - [Spring Boot con WebFlux (programación reactiva)](#21-spring-boot-con-webflux-programación-reactiva)
    - [BlockHound](#22-blockhound)
    - [Gradle y el wrapper](#23-gradle-y-el-wrapper)
+   - [Contraseñas: Argon2id y logs sin secretos](#24-contraseñas-argon2id-y-logs-sin-secretos)
 3. [Datos](#3-datos)
    - [PostgreSQL](#31-postgresql)
    - [R2DBC](#32-r2dbc)
@@ -197,6 +198,31 @@ La clave es la **inversión de dependencias**: el caso de uso no depende del ada
 > **Dilo así:** "Un solo comando, `./gradlew build`, compila y ejecuta todas las verificaciones: estilo, arquitectura, bloqueos y pruebas. El wrapper con suma verificada garantiza que todos usamos exactamente la misma versión de Gradle, en local y en CI."
 
 **Conceptos clave:** build reproducible, wrapper, *toolchain*, *quality gate*, conflicto de dependencias transitivas.
+
+---
+
+### 2.4 Contraseñas: Argon2id y logs sin secretos
+
+**Estado:** implementado en el backend (`NFR-SEC-001`, [ADR-003](adr/ADR-003-almacenamiento-contrasenas.md)): [`RawPassword`](../backend/src/main/java/co/hielosgm/access/model/RawPassword.java), [`PasswordHasherPort`](../backend/src/main/java/co/hielosgm/access/port/out/PasswordHasherPort.java), [`Argon2PasswordHasherAdapter`](../backend/src/main/java/co/hielosgm/access/adapter/security/Argon2PasswordHasherAdapter.java), [`SensitiveDataMaskingConverter`](../backend/src/main/java/co/hielosgm/SensitiveDataMaskingConverter.java) y `logback-spring.xml`. Lo prueban `RawPasswordTests`, `Argon2PasswordHasherAdapterTests`, `SensitiveDataMaskingConverterTests` y `SensitiveDataLoggingTests` ([plan](planes/NFR-SEC-001-backend.md)). La tabla `users` llega con `FR-ACC-009`.
+
+**Qué es.** Un [hash de contraseña](GLOSARIO-TECNICO.md) es el resultado de una función de un solo sentido, lenta a propósito y con [sal](GLOSARIO-TECNICO.md). Se guarda el hash y nunca la contraseña: al iniciar sesión, se calcula de nuevo con la contraseña escrita y se compara. A diferencia de cifrar, no hay llave que permita volver atrás.
+
+**Para qué se usa.** Si alguien roba la base de datos o una copia, no obtiene las contraseñas. Y como muchas personas repiten contraseña, eso protege también sus otras cuentas.
+
+**Cómo funciona aquí.**
+- **Argon2id** con los mínimos de OWASP: 19 MiB de memoria, 2 iteraciones, 1 hilo, sal de 16 bytes y hash de 32. El resultado se ve así: `$argon2id$v=19$m=19456,t=2,p=1$<sal>$<hash>`. Como guarda sus parámetros, se pueden subir mañana y los hashes viejos se siguen comprobando.
+- Los casos de uso usan el puerto `PasswordHasherPort` (`hash` y `matches`); solo el adaptador conoce Argon2 (`Argon2PasswordEncoder` de Spring Security Crypto con BouncyCastle).
+- El cálculo corre en `Schedulers.boundedElastic()`. Se comprobó quitándolo: BlockHound falla con `FileInputStream#readBytes`, porque la sal sale de `SecureRandom`, que lee la fuente de aleatoriedad del sistema. Además, cada cálculo toma de 30 a 130 ms de CPU (medido en las pruebas, ya en caliente), que en el event loop frenarían a todos los usuarios.
+- Un hash ausente, dañado o de otro algoritmo (por ejemplo, bcrypt) devuelve `false`, nunca un error.
+- **Logs:** la contraseña viaja como `RawPassword`, cuyo `toString()` es `***`, así que un `record` que la contenga se imprime enmascarado. Como red de seguridad, `logback-spring.xml` cambia el conversor de `%m` por `SensitiveDataMaskingConverter`, que oculta el valor de cualquier campo cuyo nombre contiene "password" (`password=…`, `newPassword: …`, `"password":"…"`).
+
+**Por qué Argon2id y no bcrypt.** bcrypt sigue siendo aceptable, pero solo usa los primeros 72 bytes y no exige memoria; una tarjeta gráfica prueba muchos más intentos por segundo. Argon2id obliga a cada intento a reservar 19 MiB, lo que encarece el ataque en paralelo. SHA-256 no sirve aunque lleve sal: es rápido a propósito.
+
+**Por qué no Spring Security completo.** Hoy solo hace falta el codificador. El inicio de sesión, la sesión y los filtros web se deciden en el ADR de autenticación y sesión; traer toda la configuración ahora activaría una seguridad por defecto que nadie decidió.
+
+> **Dilo así:** "Guardamos solo hashes Argon2id con los parámetros de OWASP, y cada hash lleva su sal y sus parámetros, así que podemos endurecerlos sin pedir contraseñas nuevas. El cálculo va en `boundedElastic` para no bloquear el event loop. La contraseña viaja en un objeto que se imprime como `***`, y el log tiene un filtro de respaldo que oculta cualquier campo `password`."
+
+**Conceptos clave:** hash frente a cifrado, sal, función de derivación con costo de memoria (*memory-hard*), ataque por diccionario y con GPU, formato PHC del hash, rehash al subir parámetros, enmascaramiento en logs, defensa en profundidad.
 
 ---
 

@@ -10,10 +10,11 @@ Los términos técnicos se definen en el [glosario técnico](../GLOSARIO-TECNICO
 |---|---|---|---|
 | [ADR-001](ADR-001-arquitectura-base.md) | Arquitectura base: monolito modular, Clean Architecture y PostgreSQL | aceptado | 2026-12-07 |
 | [ADR-002](ADR-002-verificacion-automatica.md) | Verificación automática con GitHub Actions | aceptado | 2026-12-07 |
+| [ADR-003](ADR-003-almacenamiento-contrasenas.md) | Almacenamiento de contraseñas con Argon2id | aceptado | 2026-12-10 |
 
 ADR pendientes:
 
-- Autenticación y sesión (antes de `FR-ACC-001`).
+- Autenticación y sesión (antes de `FR-ACC-001`). El almacenamiento de contraseñas ya está decidido en [ADR-003](ADR-003-almacenamiento-contrasenas.md).
 - Despliegue en AWS: alojamiento, copias, monitoreo, proveedor de correo y tarea programada de cotizaciones (antes de `NFR-OPS-002`).
 
 ## Estados
