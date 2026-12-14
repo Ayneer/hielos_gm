@@ -1,5 +1,5 @@
 # Local PostgreSQL for the backend (ADR-001, section 5). Start it with: docker compose up -d
-# The values match backend/src/main/resources/application-local.yml. Local use only.
+# The values match backend/applications/app-service/src/main/resources/application-local.yml. Local use only.
 name: hielos-gm
 
 services:

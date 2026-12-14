@@ -12,7 +12,7 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
 
 1. [Arquitectura](#1-arquitectura)
    - [Monolito modular](#11-monolito-modular)
-   - [Clean Architecture en el backend](#12-clean-architecture-en-el-backend)
+   - [Clean Architecture en el backend: scaffold de Bancolombia](#12-clean-architecture-en-el-backend-scaffold-de-bancolombia)
    - [Nombres por sufijo de capa](#13-nombres-por-sufijo-de-capa)
    - [ADR y flujo SDD](#14-adr-y-flujo-sdd)
 2. [Backend](#2-backend)
@@ -56,15 +56,15 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
 
 **Estado:** decidido en [ADR-001, sección 1](adr/ADR-001-arquitectura-base.md#1-topología-monolito-modular); los paquetes de módulo se crean con el primer requisito funcional.
 
-**Qué es.** Una sola aplicación que se despliega como una unidad, pero dividida por dentro en módulos de dominio con fronteras estrictas: `sales`, `inventory`, `finance`, `access`, etc. Cada módulo es un paquete bajo `co.hielosgm` en el backend y una carpeta bajo `src/app/features/` en el frontend.
+**Qué es.** Una sola aplicación que se despliega como una unidad, pero dividida por dentro en módulos de dominio con fronteras estrictas: `sales`, `inventory`, `finance`, `access`, etc. En el backend cada módulo es un subpaquete dentro de cada capa del scaffold (`model.sales`, `usecase.sales`, `drivenadapter.r2dbc.sales`, ver [1.2](#12-clean-architecture-en-el-backend-scaffold-de-bancolombia)); en el frontend, una carpeta bajo `src/app/features/`.
 
 **Para qué se usa.** Para tener la simplicidad de un monolito (un despliegue, una base, una transacción) sin el desorden de un monolito sin límites, donde cualquier clase usa cualquier otra.
 
 **Cómo funciona aquí.**
-- Un módulo solo puede llamar a otro a través de sus puertos de entrada (`port.in`). Esa es su API pública; el resto de sus paquetes es privado.
+- Un módulo solo puede llamar a otro a través de sus casos de uso (`usecase.<module>`) y leer las entidades que esos casos de uso devuelven. Esa es su API pública; sus gateways y adaptadores son privados ([ADR-003](adr/ADR-003-estructura-scaffold-backend.md)).
 - Cada módulo es dueño de sus tablas (en un esquema de PostgreSQL propio). Otro módulo no las escribe directamente.
-- Una operación que cruza módulos, como una venta que mueve inventario, caja y auditoría, se hace en una sola transacción local, llamando a los `port.in` de cada módulo.
-- Una prueba de arquitectura verificará estas reglas (`NFR-MNT-002`).
+- Una operación que cruza módulos, como una venta que mueve inventario, caja y auditoría, se hace en una sola transacción local, llamando a los casos de uso de cada módulo.
+- Una prueba de arquitectura (`ModuleBoundaryRules`) verifica estas reglas (`NFR-MNT-002`).
 
 **Por qué no microservicios.** Una venta toca inventario, caja, cartera y auditoría, y todo debe confirmarse junto o no registrarse (`NFR-DATA-002`). Con microservicios, esa operación se reparte entre servicios y bases distintos, y hay que coordinarla con sagas y aceptar consistencia eventual. Para 10 a 30 usuarios y un equipo pequeño, ese costo no se justifica. Y como los límites ya existen dentro del monolito, separar un módulo más adelante es posible.
 
@@ -74,48 +74,55 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
 
 **Conceptos clave:** *modular monolith*, *bounded context* (contexto delimitado), API pública de un módulo, consistencia fuerte frente a consistencia eventual, *saga*, costo operativo de los microservicios.
 
-### 1.2 Clean Architecture en el backend
+### 1.2 Clean Architecture en el backend: scaffold de Bancolombia
 
-**Estado:** decidido en [ADR-001, sección 2](adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture); los nombres ya se verifican con ArchUnit ([5.1](#51-convenciones-como-código-en-el-backend-checkstyle-y-archunit)).
+**Estado:** implementado desde el 2026-12-14 ([ADR-003](adr/ADR-003-estructura-scaffold-backend.md), [plan](planes/REFACTOR-backend-scaffold.md)); reemplaza los puertos y adaptadores por módulo de ADR-001, sección 2. Las reglas se verifican con Gradle y ArchUnit ([5.1](#51-convenciones-como-código-en-el-backend-checkstyle-y-archunit)).
 
-**Qué es.** Una forma de organizar el código en capas donde las reglas del negocio están en el centro y no dependen de nada técnico: ni de Spring, ni de la base de datos, ni del formato de la API. Las dependencias siempre apuntan hacia adentro, hacia el modelo. La variante que usamos se conoce también como **puertos y adaptadores** (arquitectura hexagonal).
+**Qué es.** Una forma de organizar el código en capas donde las reglas del negocio están en el centro y no dependen de nada técnico: ni de Spring, ni de la base de datos, ni del formato de la API. Las dependencias siempre apuntan hacia adentro, hacia el modelo. Usamos la variante del [scaffold de Clean Architecture de Bancolombia](https://bancolombia.github.io/scaffold-clean-architecture/docs/intro): tres carpetas de primer nivel, `domain`, `infrastructure` y `applications`, cada una dividida en subproyectos de Gradle.
 
-**Para qué se usa.** Para poder probar el negocio rápido y a fondo sin levantar base de datos ni servidor, y para que cambiar una tecnología (R2DBC, el proveedor de correo, la forma de la API) afecte solo a una clase en el borde.
+**Para qué se usa.** Para poder probar el negocio rápido y a fondo sin levantar base de datos ni servidor, y para que cambiar una tecnología (R2DBC, el proveedor de correo, la forma de la API) afecte solo a un subproyecto del borde.
 
-**Cómo funciona aquí.** Cada módulo tiene los mismos paquetes. Siguiendo una venta de punta a punta:
+**Cómo funciona aquí.** Siguiendo una venta de punta a punta:
 
-1. `controller/SaleController` recibe el HTTP con un `RegisterSaleRequest`, lo convierte en un `RegisterSaleCommand` y llama al puerto de entrada.
-2. `port/in/RegisterSaleInPort` es una interfaz con un solo método, `execute`: "registrar una venta". Es lo único que el controlador (y otros módulos) conocen.
-3. `usecase/RegisterSaleUseCase` implementa ese puerto. Coordina el modelo, define la transacción y usa puertos de salida para lo externo.
-4. `port/out/SaleRepositoryPort` es otra interfaz: "guardar una venta". El caso de uso la usa sin saber cómo se guarda.
-5. `adapter/persistence/SaleR2dbcAdapter` implementa ese puerto con R2DBC. Convierte la entidad `Sale` del modelo en una fila `SaleRow` de la base.
-6. `model/Sale` tiene las reglas del negocio y no importa nada de Spring.
+1. `entrypoint.api.sales.SalesRouterRest` declara la ruta `POST /api/sales` con `RouterFunction` y se la entrega a `SalesHandler`.
+2. `SalesHandler` lee el `RegisterSaleRequest`, lo convierte en un `RegisterSaleCommand` y llama a `RegisterSaleUseCase.execute`.
+3. `usecase.sales.RegisterSaleUseCase` es una clase con un solo método público, `execute`: "registrar una venta". Coordina el modelo, define la transacción y usa gateways para lo externo. Es la API pública del módulo: otro módulo que necesite registrar una venta la llama igual.
+4. `model.sales.gateways.SaleRepository` es una interfaz: "guardar una venta". El caso de uso la usa sin saber cómo se guarda.
+5. `drivenadapter.r2dbc.sales.SaleR2dbcAdapter` implementa ese gateway con R2DBC. Convierte la entidad `Sale` del modelo en una fila `SaleRow` de la base.
+6. `model.sales.Sale` tiene las reglas del negocio y no importa nada de Spring.
+7. En `app-service`, `UseCasesConfig` registra cada `*UseCase` como bean; los adaptadores y handlers son `@Component` normales.
 
-La clave es la **inversión de dependencias**: el caso de uso no depende del adaptador, sino de una interfaz que él mismo define (`port.out`). Spring inyecta el adaptador concreto al arrancar. En las pruebas, se inyecta un doble.
+Cada carpeta es un subproyecto de Gradle con sus dependencias declaradas: `usecase` solo conoce `model`, los adaptadores solo `model`, los puntos de entrada `model` y `usecase`, y solo `app-service` conoce todo. Si alguien importa R2DBC en un caso de uso, **no compila**, antes de que corra cualquier prueba.
 
-**Por qué no capas simples (controlador → servicio → repositorio de Spring Data).** Es más rápido de escribir, pero el negocio queda atado a Spring y a R2DBC, y probarlo a fondo exige base de datos. Tampoco usamos capas técnicas globales (`controllers/`, `services/` para todo el sistema), porque mezclan dominios y contradicen los módulos.
+La clave sigue siendo la **inversión de dependencias**: el caso de uso no depende del adaptador, sino de una interfaz del modelo (el gateway). Spring inyecta el adaptador concreto al arrancar. En las pruebas, se inyecta un doble.
 
-**El costo, dicho con honestidad.** Hay más archivos y más conversiones (DTO ↔ modelo ↔ fila), y hasta un caso de uso trivial pasa por puerto, caso de uso y adaptador. Se acepta porque el sistema maneja dinero e inventario, y ahí la facilidad de prueba pesa más.
+**Por qué el scaffold y no los puertos por módulo de ADR-001.** Es la estructura que se usa en el entorno profesional del responsable, separa físicamente dominio e infraestructura en subproyectos y elimina un archivo por caso de uso (la interfaz de entrada). A cambio, el `Handler` y los otros módulos dependen de la clase concreta del caso de uso.
 
-> **Dilo así:** "Cada módulo sigue puertos y adaptadores. El negocio vive en `model` y `usecase`, que solo dependen de interfaces: los puertos de entrada son la API del módulo y los de salida describen lo que el caso de uso necesita del mundo. R2DBC, el correo o HTTP son adaptadores en el borde. Eso nos permite probar la lógica al 100 % con dobles, sin base ni servidor, y cambiar una tecnología tocando una sola clase."
+**Por qué no capas simples (controlador → servicio → repositorio de Spring Data).** Es más rápido de escribir, pero el negocio queda atado a Spring y a R2DBC, y probarlo a fondo exige base de datos. Tampoco usamos capas técnicas globales sin módulos de negocio, porque mezclan dominios: por eso cada capa se divide por módulo.
 
-**Conceptos clave:** regla de dependencias, inversión de dependencias (la D de SOLID), puerto de entrada y de salida, adaptador, doble de prueba, separación entre entidad de dominio, fila de base y DTO.
+**El costo, dicho con honestidad.** Hay más archivos de build y más conversiones (DTO ↔ modelo ↔ fila), y hasta un caso de uso trivial pasa por router, handler, caso de uso, gateway y adaptador. Se acepta porque el sistema maneja dinero e inventario, y ahí la facilidad de prueba pesa más.
+
+> **Dilo así:** "Usamos el scaffold de Clean Architecture de Bancolombia: `domain` con el modelo, los gateways y los casos de uso; `infrastructure` con los adaptadores de salida y los puntos de entrada; y `applications` para arrancar. Cada carpeta es un subproyecto de Gradle, así que el dominio no puede depender de la infraestructura ni aunque alguien lo intente: no compila. Dentro de cada capa, el código se divide por módulo de negocio, y entre módulos solo se llaman los casos de uso."
+
+**Conceptos clave:** regla de dependencias, inversión de dependencias (la D de SOLID), gateway, adaptador de salida (*driven adapter*), punto de entrada (*entry point*), proyecto multimódulo de Gradle, doble de prueba, separación entre entidad de dominio, fila de base y DTO.
 
 ### 1.3 Nombres por sufijo de capa
 
-**Estado:** implementado y verificado en el build (backend con ArchUnit, frontend con ESLint).
+**Estado:** implementado y verificado en el build (backend con ArchUnit, frontend con ESLint). Los nombres del backend son los de [ADR-003](adr/ADR-003-estructura-scaffold-backend.md) desde el 2026-12-14.
 
-**Qué es.** Cada clase lleva un sufijo que dice en qué capa está: `RegisterSaleInPort`, `RegisterSaleUseCase`, `SaleR2dbcAdapter`, `SaleController`, `RegisterSaleRequest`, `SaleRow`. La tabla completa está en [ADR-001, Nombres](adr/ADR-001-arquitectura-base.md#nombres).
+**Qué es.** Cada clase lleva un sufijo que dice en qué capa está: `SaleRepository`, `RegisterSaleUseCase`, `SaleR2dbcAdapter`, `SalesRouterRest`, `SalesHandler`, `RegisterSaleRequest`, `SaleRow`. La tabla completa está en [ADR-003, Nombres](adr/ADR-003-estructura-scaffold-backend.md#4-nombres).
 
 **Para qué se usa.** Para que al leer un nombre sepas su rol sin abrir el archivo, y para que una herramienta pueda comprobar automáticamente que cada cosa está donde debe.
 
-**Por qué no el sufijo `Service`.** "Servicio" no dice nada: en muchos proyectos una clase `SaleService` termina siendo caso de uso, repositorio y utilidades a la vez. Prohibirlo obliga a decidir si algo es un caso de uso (`UseCase`) o un adaptador (`Adapter`). Los puertos de entrada terminan en `InPort` y los de salida en `Port`.
+**Por qué no el sufijo `Service`.** "Servicio" no dice nada: en muchos proyectos una clase `SaleService` termina siendo caso de uso, repositorio y utilidades a la vez. Prohibirlo obliga a decidir si algo es un caso de uso (`UseCase`) o un adaptador (`Adapter`).
 
-**Puertos de entrada: `InPort` y un solo `execute`.** Un puerto de entrada es una sola acción del negocio y su nombre ya la dice, así que su único método se llama `execute`: `registerSale.execute(command)` y no `registerSale.register(command)`, que repite el nombre. El sufijo `InPort` los distingue de los de salida dentro del caso de uso, que usa los dos. Un puerto de salida, en cambio, puede tener varios métodos (`save`, `findById`) y conserva `Port`, porque su nombre ya dice qué representa (`SaleRepositoryPort`, `MailSenderPort`).
+**Gateways: `Repository` o `Gateway`.** Un gateway es una interfaz del modelo. Si guarda y consulta entidades se llama `Repository` (`SaleRepository`); si habla con otro servicio externo, `Gateway` (`MailSenderGateway`). Puede tener varios métodos (`save`, `findById`).
 
-**Por qué existe el puerto de entrada si solo tiene una implementación.** No es para cambiar de implementación, sino para marcar la frontera del módulo. Cuando ventas necesita reservar inventario, importa `inventory.port.in.ReserveStockInPort` y nunca `inventory.usecase.ReserveStockUseCase`. Así ventas solo conoce el contrato ("reserva esto y te devuelvo esto") y no el constructor, los puertos de salida ni la transacción de la clase concreta. Inventario puede reorganizarse por dentro sin romper a ventas, la prueba de ventas usa un doble del puerto, y la regla de límites queda simple: desde otro módulo solo se importa `port.in`. Para los casos de uso que solo llama el controlador, la ganancia es menor y se mantiene por consistencia.
+**Casos de uso: una clase y un solo `execute`.** Un caso de uso es una sola acción del negocio y su nombre ya la dice, así que su único método público se llama `execute`: `registerSale.execute(command)` y no `registerSale.register(command)`, que repite el nombre. Hasta el 2026-12-14 cada caso de uso tenía además una interfaz `InPort`; el scaffold no la usa, y la frontera del módulo la vigila ahora la regla de API pública de `ModuleBoundaryRules`. Cuando ventas necesita reservar inventario, llama a `usecase.inventory.ReserveStockUseCase`, nunca a `model.inventory.gateways.StockRepository` ni a su adaptador.
 
-**`Command`, `Query` y `Result`.** Son los datos del puerto de entrada, nombrados por su papel y no por cómo están hechos (todos son `record`). Un `Command` es una orden que cambia datos ("registra esta venta"); un `Query` es una pregunta que solo lee ("¿qué ventas hubo esta semana?"), y un `Result` es lo que se devuelve. La idea viene de CQRS. Con solo leer la firma se sabe si una operación escribe o solo consulta. No se llaman `Request` ni `Response`, porque esos nombres son de los DTO HTTP del `controller`, que siguen el contrato OpenAPI.
+**`RouterRest` y `Handler` en lugar de `@RestController`.** Las rutas se declaran como datos (`route(POST("/api/sales"), handler::register)`) en una clase `@Configuration`, y el `Handler` solo atiende la solicitud. Cada módulo tiene los suyos, con el nombre del módulo delante (`SalesRouterRest`), porque dos clases llamadas `RouterRest` chocarían como beans de Spring.
+
+**`Command`, `Query` y `Result`.** Son los datos del caso de uso, nombrados por su papel y no por cómo están hechos (todos son `record`), y viven junto al caso de uso. Un `Command` es una orden que cambia datos ("registra esta venta"); un `Query` es una pregunta que solo lee ("¿qué ventas hubo esta semana?"), y un `Result` es lo que se devuelve. La idea viene de CQRS. Con solo leer la firma se sabe si una operación escribe o solo consulta. No se llaman `Request` ni `Response`, porque esos nombres son de los DTO HTTP del `entrypoint`, que siguen el contrato OpenAPI.
 
 > **Dilo así:** "Los sufijos son parte del contrato de la arquitectura, no una preferencia de estilo: dicen la capa de cada clase y una prueba los verifica. Evitamos `Service` a propósito, porque es el nombre donde suele terminar todo lo que no se decidió dónde va."
 
@@ -167,10 +174,10 @@ La clave es la **inversión de dependencias**: el caso de uso no depende del ada
 **Para qué se usa.** Un bloqueo en WebFlux no da error: simplemente congela uno de los pocos hilos y la aplicación se vuelve lenta bajo carga, sin pista clara. BlockHound convierte ese problema silencioso en una prueba roja.
 
 **Cómo funciona aquí.**
-- Se instala automáticamente en **todas** las pruebas con `blockhound-junit-platform`, así que cualquier prueba futura también lo vigila.
-- `build.gradle.kts` agrega `-XX:+AllowRedefinitionToAddDeleteMethods`, que BlockHound necesita desde Java 13.
+- Se instala automáticamente en **todas** las pruebas de `app-service` con `blockhound-junit-platform`, así que cualquier prueba futura de integración también lo vigila. Los subproyectos de `domain` no lo necesitan: no usan hilos de Netty.
+- `applications/app-service/build.gradle.kts` agrega `-XX:+AllowRedefinitionToAddDeleteMethods`, que BlockHound necesita desde Java 13.
 - `BlockingCallDetectionTests` prueba la propia herramienta, como se hace con las reglas de convenciones: un bloqueo en un hilo reactivo **debe** fallar, un flujo sin bloqueos **debe** pasar, y un bloqueo movido a `boundedElastic` (el pool pensado para eso) **debe** permitirse.
-- **Una sola excepción, desde `NFR-DATA-002`:** [`ScramBlockHoundIntegration`](../backend/src/test/java/co/hielosgm/ScramBlockHoundIntegration.java), registrada en `src/test/resources/META-INF/services/`, permite bloquear solo dentro de `ScramFunctions.nonce`. Al abrir una conexión nueva, `r2dbc-postgresql` inicia sesión con **SCRAM-SHA-256** en un hilo de Netty, y el nonce sale de `SecureRandom`. En Linux, `SecureRandom` lee unos bytes de `/dev/urandom` con `FileInputStream.readBytes`, y BlockHound lo marca. Leer `/dev/urandom` nunca espera, así que no es un bloqueo real, y pasa una vez por conexión nueva. En Windows no se lee un archivo; por eso las pruebas pasaban en el equipo y fallaban en GitHub Actions. `BlockHoundAllowancesTests` prueba que la excepción está registrada, que dentro del nonce se permite y que la misma llamada fuera de él se sigue rechazando.
+- **Una sola excepción, desde `NFR-DATA-002`:** [`ScramBlockHoundIntegration`](../backend/applications/app-service/src/test/java/co/hielosgm/ScramBlockHoundIntegration.java), registrada en `applications/app-service/src/test/resources/META-INF/services/`, permite bloquear solo dentro de `ScramFunctions.nonce`. Al abrir una conexión nueva, `r2dbc-postgresql` inicia sesión con **SCRAM-SHA-256** en un hilo de Netty, y el nonce sale de `SecureRandom`. En Linux, `SecureRandom` lee unos bytes de `/dev/urandom` con `FileInputStream.readBytes`, y BlockHound lo marca. Leer `/dev/urandom` nunca espera, así que no es un bloqueo real, y pasa una vez por conexión nueva. En Windows no se lee un archivo; por eso las pruebas pasaban en el equipo y fallaban en GitHub Actions. `BlockHoundAllowancesTests` prueba que la excepción está registrada, que dentro del nonce se permite y que la misma llamada fuera de él se sigue rechazando.
 
 **Por qué una excepción tan estrecha.** Permitir `SecureRandom` o `FileInputStream` en general escondería bloqueos reales de nuestro código; permitir solo el método de la biblioteca que lo necesita mantiene la red de seguridad. Desactivar BlockHound no es una opción.
 
@@ -190,13 +197,15 @@ La clave es la **inversión de dependencias**: el caso de uso no depende del ada
 
 **Cómo funciona aquí.**
 - Script en Kotlin DSL (`build.gradle.kts`), elegido por el tipado y el autocompletado en el IDE.
+- **Multimódulo** desde el 2026-12-14 ([ADR-003](adr/ADR-003-estructura-scaffold-backend.md)): `settings.gradle.kts` incluye un subproyecto por carpeta del scaffold (`:model`, `:usecase`, `:r2dbc-postgresql`, `:request-fingerprint`, `:reactive-web`, `:app-service`). El `build.gradle.kts` de la raíz aplica a todos Java 25, Checkstyle, JaCoCo y las versiones del BOM de Spring Boot; cada subproyecto declara solo sus dependencias. Las pruebas corren con `backend/` como carpeta de trabajo, así que las rutas relativas son las mismas en todos.
+- La cobertura se mide con un **reporte agregado** (`jacoco-report-aggregation`) en `app-service`, que depende de todos los demás: el 80 % se calcula sobre el código de todo el backend junto.
 - La *toolchain* fija Java 25.
 - `build` no solo compila: corre Checkstyle (`maxWarnings = 0`), todas las pruebas, BlockHound y ArchUnit. Si algo falla, el build falla.
 - Checkstyle trae su propio binding de SLF4J que choca con Logback de Spring Boot; por eso se excluye `slf4j-simple` en la dependencia de pruebas.
 
 > **Dilo así:** "Un solo comando, `./gradlew build`, compila y ejecuta todas las verificaciones: estilo, arquitectura, bloqueos y pruebas. El wrapper con suma verificada garantiza que todos usamos exactamente la misma versión de Gradle, en local y en CI."
 
-**Conceptos clave:** build reproducible, wrapper, *toolchain*, *quality gate*, conflicto de dependencias transitivas.
+**Conceptos clave:** build reproducible, wrapper, *toolchain*, *quality gate*, conflicto de dependencias transitivas, proyecto multimódulo, BOM, reporte de cobertura agregado.
 
 ---
 
@@ -204,7 +213,7 @@ La clave es la **inversión de dependencias**: el caso de uso no depende del ada
 
 ### 3.1 PostgreSQL
 
-**Estado:** implementado desde `NFR-DATA-002` ([ADR-001, sección 4](adr/ADR-001-arquitectura-base.md#4-datos-postgresql-con-r2dbc)): la aplicación se conecta a PostgreSQL con [`application.yml`](../backend/src/main/resources/application.yml), en local con [`compose.yaml`](../compose.yaml) y en las pruebas con Testcontainers (`PostgresTestConfiguration`, imagen `postgres:18-alpine`). Aún no hay tablas reales: cada una llega con el requisito que la necesita.
+**Estado:** implementado desde `NFR-DATA-002` ([ADR-001, sección 4](adr/ADR-001-arquitectura-base.md#4-datos-postgresql-con-r2dbc)): la aplicación se conecta a PostgreSQL con [`application.yml`](../backend/applications/app-service/src/main/resources/application.yml), en local con [`compose.yaml`](../compose.yaml) y en las pruebas con Testcontainers (`PostgresTestConfiguration`, imagen `postgres:18-alpine`). Aún no hay tablas reales: cada una llega con el requisito que la necesita.
 
 **Qué es.** Una base de datos relacional de código abierto.
 
@@ -220,12 +229,12 @@ La clave es la **inversión de dependencias**: el caso de uso no depende del ada
 
 ### 3.2 R2DBC
 
-**Estado:** implementado desde `NFR-DATA-002`: `spring-boot-starter-data-r2dbc` y el controlador `r2dbc-postgresql` en [`build.gradle.kts`](../backend/build.gradle.kts). Los adaptadores de ejemplo de `src/test/java/transactionfixture/` muestran el uso de `R2dbcEntityTemplate` y `DatabaseClient`.
+**Estado:** implementado desde `NFR-DATA-002`: `spring-boot-starter-data-r2dbc` y el controlador `r2dbc-postgresql` en [`build.gradle.kts`](../backend/applications/app-service/build.gradle.kts). Los adaptadores de ejemplo de `applications/app-service/src/test/java/transactionfixture/` muestran el uso de `R2dbcEntityTemplate` y `DatabaseClient`.
 
 **Qué es.** La especificación de acceso **reactivo** a bases relacionales; es el equivalente no bloqueante de JDBC. Usamos Spring Data R2DBC con el controlador `r2dbc-postgresql`.
 
 **Cómo funciona aquí.**
-- Las filas son clases `*Row` del `adapter.persistence`, separadas del `model`; el adaptador convierte entre ambas.
+- Las filas son clases `*Row` de `drivenadapter.r2dbc.<module>` (subproyecto `r2dbc-postgresql`), separadas del `model`; el adaptador convierte entre ambas.
 - `R2dbcEntityTemplate` inserta y actualiza filas; con `@Version` aplica el bloqueo optimista. `DatabaseClient` ejecuta SQL escrito a mano, como un `SELECT ... FOR UPDATE`.
 - Los dos usan la transacción abierta del flujo, que llega por el contexto de Reactor (ver [3.5](#35-transacciones-y-concurrencia)).
 
@@ -239,7 +248,7 @@ La clave es la **inversión de dependencias**: el caso de uso no depende del ada
 
 ### 3.3 Flyway
 
-**Estado:** implementado desde `NFR-DATA-002`: `spring-boot-starter-flyway`, `flyway-database-postgresql` y el controlador JDBC de PostgreSQL (solo en ejecución) en [`build.gradle.kts`](../backend/build.gradle.kts), con su conexión en [`application.yml`](../backend/src/main/resources/application.yml). Las migraciones de la aplicación irán en `src/main/resources/db/migration` y aún no hay ninguna. La única migración existente es de prueba: `src/test/resources/db/transactionfixture/V1__create_transaction_fixture_tables.sql`.
+**Estado:** implementado desde `NFR-DATA-002`: `spring-boot-starter-flyway`, `flyway-database-postgresql` y el controlador JDBC de PostgreSQL (solo en ejecución) en [`build.gradle.kts`](../backend/applications/app-service/build.gradle.kts), con su conexión en [`application.yml`](../backend/applications/app-service/src/main/resources/application.yml). Las migraciones de la aplicación irán en `applications/app-service/src/main/resources/db/migration` y aún no hay ninguna. La única migración existente es de prueba: `src/test/resources/db/transactionfixture/V1__create_transaction_fixture_tables.sql`.
 
 **Qué es.** Una herramienta de **migraciones versionadas**: cada cambio del esquema es un archivo SQL numerado (`V1__create_sales.sql`, `V2__...`) que se aplica una sola vez y en orden. Flyway registra en una tabla qué migraciones ya aplicó.
 
@@ -255,7 +264,7 @@ La clave es la **inversión de dependencias**: el caso de uso no depende del ada
 
 ### 3.4 Dinero exacto: `Money`
 
-**Estado:** implementado en backend y frontend (`NFR-DATA-001`), con el esquema `Money` del contrato [OpenAPI](openapi/hielos-gm.yaml). Backend: [`co.hielosgm.shared.Money`](../backend/src/main/java/co/hielosgm/shared/Money.java), probado en `MoneyTests`. Frontend: [`Money`](../frontend/src/app/shared/model/money.model.ts) (sus auxiliares son miembros `private static`), [`InvalidMoneyError`](../frontend/src/app/shared/model/invalid-money-error.model.ts), [`formatCop`](../frontend/src/app/shared/helpers/format-cop.helper.ts) y [`parseCop`](../frontend/src/app/shared/helpers/parse-cop.helper.ts), probados en sus `*.spec.ts` y en `src/checks/contracts/money-contract.spec.ts`. La columna `NUMERIC` llega con la primera migración con importes (`FR-COST-001`).
+**Estado:** implementado en backend y frontend (`NFR-DATA-001`), con el esquema `Money` del contrato [OpenAPI](openapi/hielos-gm.yaml). Backend: [`co.hielosgm.model.shared.Money`](../backend/domain/model/src/main/java/co/hielosgm/model/shared/Money.java), probado en `MoneyTests`. Frontend: [`Money`](../frontend/src/app/shared/model/money.model.ts) (sus auxiliares son miembros `private static`), [`InvalidMoneyError`](../frontend/src/app/shared/model/invalid-money-error.model.ts), [`formatCop`](../frontend/src/app/shared/helpers/format-cop.helper.ts) y [`parseCop`](../frontend/src/app/shared/helpers/parse-cop.helper.ts), probados en sus `*.spec.ts` y en `src/checks/contracts/money-contract.spec.ts`. La columna `NUMERIC` llega con la primera migración con importes (`FR-COST-001`).
 
 **Qué es.** El dinero nunca se guarda como `double`, `float` ni `number` de JavaScript. Cada importe es un **objeto de valor** `Money`: en Java envuelve un `BigDecimal` con **escala** fija 2; en el frontend guarda los centavos en un `bigint`. En PostgreSQL se usará `NUMERIC` con escala fija, y en JSON viaja como cadena decimal (`"12500.00"`).
 
@@ -278,13 +287,13 @@ La clave es la **inversión de dependencias**: el caso de uso no depende del ada
 
 ### 3.5 Transacciones y concurrencia
 
-**Estado:** implementado (`NFR-DATA-002`, [plan](planes/NFR-DATA-002-backend.md)). La regla [`TransactionRules`](../backend/src/test/java/co/hielosgm/conventions/TransactionRules.java) se prueba en `TransactionRulesTests`, y el criterio en [`TransactionalConsistencyTests`](../backend/src/test/java/co/hielosgm/TransactionalConsistencyTests.java), contra PostgreSQL real con los módulos de ejemplo `sales` y `finance` de `src/test/java/transactionfixture/`. La carga con 30 usuarios es de `NFR-OPS-003`.
+**Estado:** implementado (`NFR-DATA-002`, [plan](planes/NFR-DATA-002-backend.md)). La regla [`TransactionRules`](../backend/applications/app-service/src/test/java/co/hielosgm/conventions/TransactionRules.java) se prueba en `TransactionRulesTests`, y el criterio en [`TransactionalConsistencyTests`](../backend/applications/app-service/src/test/java/co/hielosgm/TransactionalConsistencyTests.java), contra PostgreSQL real con los módulos de ejemplo `sales` y `finance` de `src/test/java/transactionfixture/`. La carga con 30 usuarios es de `NFR-OPS-003`.
 
 **Qué es.** Una transacción agrupa varios cambios para que se confirmen todos (commit) o ninguno (rollback): es la **atomicidad**. La concurrencia trata qué pasa cuando dos usuarios cambian lo mismo a la vez.
 
 **Cómo funciona aquí.**
-- **El caso de uso define la transacción:** cada clase `*UseCase` lleva `@Transactional` en la clase; `adapter` y `controller` nunca. Una venta, su movimiento de inventario, su caja y su auditoría se confirman juntos. Spring Boot configura el `R2dbcTransactionManager` y el `TransactionalOperator`.
-- **Entre módulos, una sola transacción:** la transacción reactiva no vive en el hilo, sino en el **contexto de Reactor** del flujo. Cuando `RegisterSaleUseCase` llama al `port.in` de `finance`, ese caso de uso se une a la transacción abierta; si `finance` falla, también se deshace lo de `sales`.
+- **El caso de uso define la transacción:** cada clase `*UseCase` lleva `@Transactional` en la clase; `drivenadapter` y `entrypoint` nunca. Una venta, su movimiento de inventario, su caja y su auditoría se confirman juntos. Spring Boot configura el `R2dbcTransactionManager` y el `TransactionalOperator`.
+- **Entre módulos, una sola transacción:** la transacción reactiva no vive en el hilo, sino en el **contexto de Reactor** del flujo. Cuando `RegisterSaleUseCase` llama al caso de uso de `finance`, ese caso de uso se une a la transacción abierta; si `finance` falla, también se deshace lo de `sales`.
 - **Nadie se suscribe por su cuenta:** un `Mono` es un publicador frío, no hace nada hasta la suscripción. Si un código hiciera `subscribe()` o `block()` en medio del flujo, esa parte correría con otro contexto, **fuera de la transacción**, y no se desharía con un fallo. Por eso `src/main` no llama a `subscribe`, `block`, `blockOptional`, `blockFirst`, `blockLast`, `toFuture`, `toStream` ni `toIterable`; quien se suscribe es WebFlux. `TransactionRules` lo revisa también dentro de lambdas y referencias a métodos.
 - **Cancelación:** si el cliente se va a mitad del flujo, Spring deshace la transacción. La prueba lo comprueba esperando a que ninguna conexión quede `idle in transaction` en `pg_stat_activity`.
 - **Bloqueo optimista** (columna `version`, `@Version`): si otro usuario cambió el registro mientras tanto, el guardado falla con `OptimisticLockingFailureException` y se deshace todo. Traducirlo a un código de error estable es de `NFR-UX-001`.
@@ -302,13 +311,13 @@ La clave es la **inversión de dependencias**: el caso de uso no depende del ada
 
 ### 3.6 Idempotencia
 
-**Estado:** implementado en el backend (`NFR-DATA-003`): módulo `co.hielosgm.idempotency`, con `ApplyIdempotencyInPort`, `ApplyIdempotencyUseCase`, `IdempotencyRecordR2dbcAdapter`, `JsonRequestFingerprintAdapter` y la migración `V1__create_idempotency_records.sql`. Lo prueban `IdempotencyTests`, `ApplyIdempotencyUseCaseTests`, `IdempotencyRecordTests`, `JsonRequestFingerprintAdapterTests` e `IdempotencyContractTests` ([plan](planes/NFR-DATA-003-backend.md)). Implementado en el frontend: [`IdempotencyKey`](../frontend/src/app/shared/model/idempotency-key.model.ts), [`SaveAttempt`](../frontend/src/app/shared/model/save-attempt.model.ts), [`sameData`](../frontend/src/app/shared/model/same-data.model.ts) e [`idempotencyInterceptor`](../frontend/src/app/core/interceptors/idempotency.interceptor.ts), registrado en `app.config.ts`. Lo prueban `idempotency-key.model.spec.ts`, `save-attempt.model.spec.ts`, `same-data.model.spec.ts`, `idempotency.interceptor.spec.ts` (con un caso de uso de ejemplo: doble toque y reintento por red), `app.config.spec.ts` e `idempotency-contract.spec.ts` ([plan](planes/NFR-DATA-003-frontend.md)).
+**Estado:** implementado en el backend (`NFR-DATA-003`): módulo `idempotency` (`co.hielosgm.model.idempotency`, `usecase.idempotency` y sus adaptadores), con `ApplyIdempotencyUseCase`, `IdempotencyRecordR2dbcAdapter`, `JsonRequestFingerprintAdapter` y la migración `V1__create_idempotency_records.sql`. Lo prueban `IdempotencyTests`, `ApplyIdempotencyUseCaseTests`, `IdempotencyRecordTests`, `JsonRequestFingerprintAdapterTests` e `IdempotencyContractTests` ([plan](planes/NFR-DATA-003-backend.md)). Implementado en el frontend: [`IdempotencyKey`](../frontend/src/app/shared/model/idempotency-key.model.ts), [`SaveAttempt`](../frontend/src/app/shared/model/save-attempt.model.ts), [`sameData`](../frontend/src/app/shared/model/same-data.model.ts) e [`idempotencyInterceptor`](../frontend/src/app/core/interceptors/idempotency.interceptor.ts), registrado en `app.config.ts`. Lo prueban `idempotency-key.model.spec.ts`, `save-attempt.model.spec.ts`, `same-data.model.spec.ts`, `idempotency.interceptor.spec.ts` (con un caso de uso de ejemplo: doble toque y reintento por red), `app.config.spec.ts` e `idempotency-contract.spec.ts` ([plan](planes/NFR-DATA-003-frontend.md)).
 
 **Qué es.** Una operación es idempotente si repetirla da el mismo resultado que hacerla una vez. El frontend envía un encabezado `Idempotency-Key` único con cada intento de guardado; si la misma solicitud llega dos veces, el backend la aplica una sola vez y devuelve el resultado original.
 
 **Para qué se usa.** El usuario pulsa "Guardar" con mala señal, la respuesta no llega y vuelve a pulsar. Sin idempotencia, se registrarían dos ventas y dos movimientos de caja.
 
-**Cómo funciona aquí.** El caso de uso del frontend genera la clave. En el backend, el caso de uso que crea efectos envuelve su operación con `ApplyIdempotencyInPort`, que se une a su transacción:
+**Cómo funciona aquí.** El caso de uso del frontend genera la clave. En el backend, el caso de uso que crea efectos envuelve su operación con `ApplyIdempotencyUseCase`, que se une a su transacción:
 
 1. Calcula la **huella** de los datos de la solicitud: el SHA-256 de su JSON con los campos ordenados.
 2. **Reclama la clave** con `INSERT ... ON CONFLICT DO NOTHING` sobre la clave primaria `(organization_id, idempotency_key)`.
@@ -330,7 +339,7 @@ El servicio HTTP pasa la clave en el `HttpContext` con `withIdempotencyKey(key)`
 
 **Por qué en el caso de uso y no en un filtro HTTP.** Un `WebFilter` guardaría la respuesta después de que el caso de uso confirmara su transacción. Si el servidor cae entre los dos pasos, la venta queda sin clave y el reintento la duplica. Dentro de la transacción, la venta y la clave son una sola cosa.
 
-**Por qué un módulo propio.** La necesitan ventas, pagos, entregas y compras. Con un módulo `idempotency`, la lógica se escribe una vez y hay una sola tabla, y cada módulo entra por su `port.in`, como pide ADR-001.
+**Por qué un módulo propio.** La necesitan ventas, pagos, entregas y compras. Con un módulo `idempotency`, la lógica se escribe una vez y hay una sola tabla, y cada módulo entra por su caso de uso, como pide ADR-003.
 
 > **Dilo así:** "Toda operación que crea efectos acepta `Idempotency-Key`. Un reintento por red lenta no duplica la venta: la base rechaza la segunda clave por restricción única y devolvemos el resultado original. En el frontend, cada intento de guardado tiene su clave: se repite al reintentar los mismos datos, cambia si cambian los datos, y un doble toque no envía nada mientras la primera solicitud sigue en curso."
 
@@ -338,7 +347,7 @@ El servicio HTTP pasa la clave en el `HttpContext` con `withIdempotencyKey(key)`
 
 ### 3.7 Fechas de negocio en `America/Bogota`
 
-**Estado:** implementado en backend y frontend (`NFR-DATA-005`), con los esquemas `BusinessDate` e `Instant` del contrato [OpenAPI](openapi/hielos-gm.yaml). Backend: [`BusinessTime`](../backend/src/main/java/co/hielosgm/shared/BusinessTime.java), [`EventTime`](../backend/src/main/java/co/hielosgm/shared/EventTime.java) y [`TimeConfiguration`](../backend/src/main/java/co/hielosgm/TimeConfiguration.java). Frontend: [`business-date.helper.ts`](../frontend/src/app/shared/helpers/business-date.helper.ts) y `src/checks/contracts/business-date-contract.spec.ts`. Las columnas `timestamptz` y `date` llegan con la primera migración.
+**Estado:** implementado en backend y frontend (`NFR-DATA-005`), con los esquemas `BusinessDate` e `Instant` del contrato [OpenAPI](openapi/hielos-gm.yaml). Backend: [`BusinessTime`](../backend/domain/model/src/main/java/co/hielosgm/model/shared/BusinessTime.java), [`EventTime`](../backend/domain/model/src/main/java/co/hielosgm/model/shared/EventTime.java) y [`TimeConfiguration`](../backend/applications/app-service/src/main/java/co/hielosgm/config/TimeConfiguration.java). Frontend: [`business-date.helper.ts`](../frontend/src/app/shared/helpers/business-date.helper.ts) y `src/checks/contracts/business-date-contract.spec.ts`. Las columnas `timestamptz` y `date` llegan con la primera migración.
 
 **Qué es.** Un **instante** es un momento único en el tiempo, igual en todo el mundo; una **fecha de negocio** es el día del calendario en que ese instante cae en Bogotá. Cada dato guarda dos instantes: la **fecha efectiva** (`effectiveAt`, cuándo ocurrió) y la **fecha de captura** (`recordedAt`, cuándo se registró).
 
@@ -452,23 +461,25 @@ El servicio HTTP pasa la clave en el `HttpContext` con `withIdempotencyKey(key)`
 
 **Las dos herramientas.**
 - **Checkstyle** ([configuración](../backend/config/checkstyle/checkstyle.xml)) lee el código fuente como texto y revisa estilo e idioma: sin tildes ni `ñ` en los nombres, sin palabras comunes en español como `venta` o `cliente`, sangría de 4 espacios, sin `import *` y líneas de hasta 120 caracteres. Los textos entre comillas no se revisan, porque ahí van los mensajes en español para el usuario.
-- **ArchUnit** analiza las clases ya compiladas y revisa la arquitectura: en qué paquete está cada clase y cómo se llama. Por ejemplo, que todo lo de `port.in` termine en `InPort` y tenga un solo método `execute`, o que una clase con `@RestController` esté en `controller` y termine en `Controller`. Checkstyle no puede hacer esto porque no entiende paquetes ni anotaciones.
+- **ArchUnit** analiza las clases ya compiladas y revisa la arquitectura: en qué paquete está cada clase y cómo se llama. Por ejemplo, que todo caso de uso esté en `usecase`, termine en `UseCase` y tenga un solo método público `execute`, o que en `entrypoint` solo haya `RouterRest`, `Handler`, `Request` y `Response`, y nunca `@RestController`. Checkstyle no puede hacer esto porque no entiende paquetes ni anotaciones.
 
 **¿Por qué hay tantos archivos en `test/`?** Porque **una regla también hay que probarla**. Si solo corres la regla sobre el código actual y no encuentra nada, no sabes si el código está bien o si la regla no funciona. Hoy casi no hay código, así que pasaría siempre. Por eso se usan **fixtures**, código de ejemplo creado solo para las pruebas:
-- `conventionsfixture/` es un mini módulo de ventas inventado, con clases **correctas** (`RegisterSaleInPort`, `RegisterSaleUseCase`, `SaleR2dbcAdapter`) y clases **incorrectas a propósito** (un `RegisterSaleService`, un paquete `service`).
+- `conventionsfixture/` es un mini módulo de ventas inventado, con la estructura del scaffold y clases **correctas** (`SaleRepository`, `RegisterSaleUseCase`, `SaleR2dbcAdapter`, `SalesHandler`) y clases **incorrectas a propósito** (un `RegisterSaleService`, un paquete `service`).
 - `resources/nfr-mnt-001/checkstyle/` tiene archivos con un error cada uno (un identificador en español, una `ñ`, un comentario con tilde).
 
 Cada prueba hace esto: "le paso este ejemplo malo a la regla y espero que falle", y "le paso el bueno y espero que pase". Si alguien rompe la regla, por ejemplo al borrar una línea del XML de Checkstyle, la prueba se pone en rojo.
 
 **Las pruebas.**
 - `LanguageAndStyleRulesTests` (15 pruebas): ejecuta Checkstyle sobre cada archivo de ejemplo.
-- `LayerNamingRulesTests` (17 pruebas): ejecuta ArchUnit sobre el módulo inventado.
+- `LayerNamingRulesTests` (22 pruebas desde el 2026-12-14): ejecuta ArchUnit sobre el módulo inventado.
+- `ModuleBoundaryRulesTests` (24 pruebas, `NFR-MNT-002`): aplica `ModuleBoundaryRules` a `modulesfixture/`, con dos módulos (`sales` e `inventory`) que solo se hablan por sus casos de uso y ejemplos de cada dependencia prohibida.
+- `ScaffoldLocation`: lee del paquete de cada clase su capa, su tecnología y su módulo; lo usan las tres reglas.
 - `LayerNamingRules`: define las reglas de ArchUnit; se reutilizan en las pruebas y contra el código real.
-- Desde `NFR-DATA-002`, `TransactionRulesTests` (18 pruebas) aplica `TransactionRules` con el mismo patrón y los ejemplos de `transactionrulesfixture/`: `@Transactional` en cada caso de uso, nunca en `adapter` ni `controller`, y sin suscripciones propias en `src/main` (ver [3.5](#35-transacciones-y-concurrencia)).
+- Desde `NFR-DATA-002`, `TransactionRulesTests` (18 pruebas) aplica `TransactionRules` con el mismo patrón y los ejemplos de `transactionrulesfixture/`: `@Transactional` en cada caso de uso, nunca en `drivenadapter` ni `entrypoint`, y sin suscripciones propias en el código de producción (ver [3.5](#35-transacciones-y-concurrencia)).
 
-**Límite honesto.** La lista de palabras en español es una heurística: no reemplaza la revisión de código. Las reglas de **dependencias** entre capas (quién puede importar a quién) son de `NFR-MNT-002`, no de este requisito.
+**Límite honesto.** La lista de palabras en español es una heurística: no reemplaza la revisión de código. Las reglas de **dependencias** entre capas (quién puede importar a quién) son de `NFR-MNT-002`, no de este requisito; desde el scaffold, Gradle las impone al compilar y `ModuleBoundaryRules` las repite para los ejemplos y para los límites entre módulos.
 
-> **Dilo así:** "Las convenciones no dependen de la disciplina del equipo: están codificadas como pruebas. Checkstyle cubre estilo e idioma, y ArchUnit cubre capas y nombres de Clean Architecture. Además, las reglas tienen sus propias pruebas con fixtures positivos y negativos, así que sabemos que detectan violaciones y no solo que el código actual pasa. Todo corre en el build, entonces una violación nunca llega a producción."
+> **Dilo así:** "Las convenciones no dependen de la disciplina del equipo: están codificadas como pruebas. Checkstyle cubre estilo e idioma, y ArchUnit cubre capas y nombres de la arquitectura. Además, las reglas tienen sus propias pruebas con fixtures positivos y negativos, así que sabemos que detectan violaciones y no solo que el código actual pasa. Todo corre en el build, entonces una violación nunca llega a producción."
 
 **Conceptos clave:** *fitness functions*, fixtures, pruebas positivas y negativas, *shift-left*, análisis estático del texto (Checkstyle) frente a análisis del bytecode (ArchUnit).
 
@@ -518,7 +529,7 @@ Cada prueba hace esto: "le paso este ejemplo malo a la regla y espero que falle"
 
 **Trazabilidad.** El criterio también pide que cada criterio de aceptación tenga al menos una prueba. `TestTraceabilityRules`, con ArchUnit, exige que el nombre visible de cada prueba empiece con un ID que exista en `docs/requisitos/`, por ejemplo `NFR-TST-001: ...`. Así la tabla "criterio → prueba" de cada plan se puede revisar en los reportes de pruebas, y un ID mal escrito rompe el build.
 
-**`main` también se prueba.** Con la cobertura sobre todo el código, el `main` de `HielosGmApplication` dejaba el backend en 33 % de líneas. `ApplicationMainTests` arranca la aplicación por `main`, guarda el contexto con un *hook* de `SpringApplication` y lo cierra al terminar.
+**`main` también se prueba.** Con la cobertura sobre todo el código, el `main` de la clase principal (hoy `MainApplication`) dejaba el backend en 33 % de líneas. `ApplicationMainTests` arranca la aplicación por `main`, guarda el contexto con un *hook* de `SpringApplication` y lo cierra al terminar.
 
 **En el frontend.** Jest aplica la misma regla con `coverageThreshold` en `frontend/jest.config.js`: 80 % de líneas y de ramas de todo el proyecto. Dos detalles importan:
 
@@ -533,14 +544,14 @@ La regla se prueba como en el backend: `coverage-gate.spec.ts` ejecuta Jest en o
 
 ### 5.5 Testcontainers en lugar de H2
 
-**Estado:** implementado desde `NFR-DATA-002`: [`PostgresTestConfiguration`](../backend/src/test/java/co/hielosgm/PostgresTestConfiguration.java) levanta un solo contenedor `postgres:18-alpine` para toda la ejecución y lo conecta con `@ServiceConnection`. Lo usan `BackendStartupTests`, `TimeConfigurationTests`, `TransactionalConsistencyTests` y `ApplicationMainTests`. Este último arranca la aplicación con `main` y le pasa la dirección del contenedor en `DB_URL`, `DB_USER` y `DB_PASSWORD`, como en producción.
+**Estado:** implementado desde `NFR-DATA-002`: [`PostgresTestConfiguration`](../backend/applications/app-service/src/test/java/co/hielosgm/PostgresTestConfiguration.java) levanta un solo contenedor `postgres:18-alpine` para toda la ejecución y lo conecta con `@ServiceConnection`. Lo usan `BackendStartupTests`, `TimeConfigurationTests`, `TransactionalConsistencyTests` y `ApplicationMainTests`. Este último arranca la aplicación con `main` y le pasa la dirección del contenedor en `DB_URL`, `DB_USER` y `DB_PASSWORD`, como en producción.
 
 **Qué es.** Testcontainers levanta un PostgreSQL real en un contenedor Docker durante las pruebas de integración y lo destruye al terminar.
 
 **Cómo funciona aquí.**
 - Cada prueba de Spring agrega `@Import(PostgresTestConfiguration.class)`. `@ServiceConnection` da la dirección, el usuario y la contraseña a R2DBC y a Flyway sin escribir propiedades.
 - El contenedor es uno solo para todos los contextos de Spring: arranca una vez (unos segundos) y no se detiene cuando un contexto se cierra.
-- `src/test/resources/config/application.yml` da a las variables una dirección que no existe, solo para que la configuración cargue: si una prueba la usara por error, fallaría en lugar de pasar en silencio.
+- `applications/app-service/src/test/resources/config/application.yml` da a las variables una dirección que no existe, solo para que la configuración cargue: si una prueba la usara por error, fallaría en lugar de pasar en silencio.
 - Las tablas de ejemplo de `NFR-DATA-002` se crean con una migración de prueba y en sus propios esquemas, así no se mezclan con las migraciones reales.
 
 **Por qué no H2 u otra base en memoria.** H2 difiere de PostgreSQL en tipos, bloqueos y restricciones. Una prueba de concurrencia o de `SELECT ... FOR UPDATE` que pasa en H2 no garantiza nada en producción.
@@ -611,7 +622,7 @@ La regla se prueba como en el backend: `coverage-gate.spec.ts` ejecuta Jest en o
 
 ### 6.2 Perfil `local` y variables de entorno
 
-**Estado:** implementado desde `NFR-DATA-002`: [`application.yml`](../backend/src/main/resources/application.yml) exige `DB_URL`, `DB_USER` y `DB_PASSWORD`, y [`application-local.yml`](../backend/src/main/resources/application-local.yml) les da los valores de `compose.yaml`. `DatabaseConfigurationTests` comprueba que coinciden y que las variables tienen prioridad.
+**Estado:** implementado desde `NFR-DATA-002`: [`application.yml`](../backend/applications/app-service/src/main/resources/application.yml) exige `DB_URL`, `DB_USER` y `DB_PASSWORD`, y [`application-local.yml`](../backend/applications/app-service/src/main/resources/application-local.yml) les da los valores de `compose.yaml`. `DatabaseConfigurationTests` comprueba que coinciden y que las variables tienen prioridad.
 
 **Qué es.** Un perfil de Spring es un conjunto de configuración que se activa por nombre. Sin perfil, la aplicación lee la conexión de variables de entorno y no arranca si falta alguna. El perfil `local` agrega valores por defecto que coinciden con `compose.yaml`. Se arranca con `./gradlew bootRun --args='--spring.profiles.active=local'`.
 

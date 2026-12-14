@@ -1,0 +1,19 @@
+package modulesfixture.invalid.crossmodulegateway.usecase.sales;
+
+import modulesfixture.invalid.crossmodulegateway.model.inventory.gateways.StockRepository;
+
+/**
+ * Uses the gateway of another module instead of its use case.
+ */
+public class RegisterSaleUseCase {
+
+    private final StockRepository stock;
+
+    public RegisterSaleUseCase(StockRepository stock) {
+        this.stock = stock;
+    }
+
+    public String execute(String code) {
+        return code;
+    }
+}

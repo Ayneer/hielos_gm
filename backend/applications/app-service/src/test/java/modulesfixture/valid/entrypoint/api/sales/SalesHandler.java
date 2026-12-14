@@ -1,0 +1,36 @@
+package modulesfixture.valid.entrypoint.api.sales;
+
+import modulesfixture.valid.model.inventory.Stock;
+import modulesfixture.valid.usecase.inventory.ReserveStockCommand;
+import modulesfixture.valid.usecase.inventory.ReserveStockUseCase;
+import modulesfixture.valid.usecase.sales.RegisterSaleCommand;
+import modulesfixture.valid.usecase.sales.RegisterSaleUseCase;
+import org.springframework.web.reactive.function.server.ServerRequest;
+import org.springframework.web.reactive.function.server.ServerResponse;
+import reactor.core.publisher.Mono;
+
+/**
+ * Calls the use cases of its own module and of other modules.
+ */
+public class SalesHandler {
+
+    private final RegisterSaleUseCase registerSale;
+    private final ReserveStockUseCase reserveStock;
+
+    public SalesHandler(RegisterSaleUseCase registerSale, ReserveStockUseCase reserveStock) {
+        this.registerSale = registerSale;
+        this.reserveStock = reserveStock;
+    }
+
+    public Mono<ServerResponse> register(ServerRequest request) {
+        return request.bodyToMono(RegisterSaleRequest.class)
+                .flatMap(body -> registerSale.execute(new RegisterSaleCommand(body.productId(), body.quantity())))
+                .flatMap(sale -> ServerResponse.ok().bodyValue(new SaleResponse(sale.saleId())));
+    }
+
+    public Mono<ServerResponse> reserve(ServerRequest request) {
+        return reserveStock.execute(new ReserveStockCommand(request.pathVariable("productId"), 1))
+                .map(Stock::productId)
+                .flatMap(productId -> ServerResponse.ok().bodyValue(productId));
+    }
+}

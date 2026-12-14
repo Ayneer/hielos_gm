@@ -1,9 +1,9 @@
-# Plan propuesto — Estructura del backend según el scaffold de Bancolombia
+# Plan ejecutado — Estructura del backend según el scaffold de Bancolombia
 
 **Requisito:** [NFR-MNT-002](../requisitos/00-no-funcionales.md#nfr-mnt-002--módulos-con-límites-de-dominio-claros) (módulos y capas) y [NFR-MNT-001](../requisitos/00-no-funcionales.md#nfr-mnt-001--idioma-técnico-y-de-documentación) (sufijos por capa)  
 **Parte:** backend  
 **Fecha:** 2026-12-14  
-**Estado:** propuesto; espera la aprobación del responsable.
+**Estado:** terminado; todas las pruebas pasan.
 
 ## Objetivo
 
@@ -20,9 +20,7 @@ Reorganizar el backend con la estructura del [scaffold de Clean Architecture de 
 | Nombres | `XxxRepository` o `XxxGateway` en `gateways`, `XxxAdapter` en `driven-adapters`, `XxxRouterRest` + `XxxHandler` con DTO `Request`/`Response` en `entry-points`. | Nombres del scaffold. |
 | Documentación | ADR-003 nuevo que reemplaza la sección 2 (backend) de ADR-001; este plan registra la ejecución. | Un ADR aceptado no se edita para revertir su decisión. |
 
-## Decisiones de detalle que propone este plan
-
-Se aplican si el responsable no indica otra cosa al aprobar el plan.
+## Decisiones de detalle (aprobadas con el plan, 2026-12-14)
 
 | Tema | Propuesta | Motivo |
 |---|---|---|
@@ -108,17 +106,17 @@ El módulo `idempotency` queda así:
 
 ## Tareas
 
-1. [ ] Registrar este plan y obtener la aprobación.
-2. [ ] Ejecutar `./gradlew clean build` antes del cambio y anotar el número de pruebas.
-3. [ ] Escribir ADR-003 en estado propuesto y marcar la sección 2 (backend) de ADR-001 como reemplazada por él.
-4. [ ] Crear `settings.gradle.kts`, el build raíz y los `build.gradle.kts` de cada subproyecto, con el reporte de cobertura agregado.
-5. [ ] Mover el código de producción con `git mv` y renombrar puertos, adaptadores y paquetes según la tabla de `idempotency`.
-6. [ ] Rehacer los fixtures (`conventionsfixture`, `modulesfixture`, `transactionrulesfixture`, `idempotencyfixture`, `transactionfixture`) con la nueva estructura y `RouterRest` + `Handler` en lugar de `@RestController`.
-7. [ ] Escribir primero los casos de `LayerNamingRulesTests`, `ModuleBoundaryRulesTests` y `TransactionRulesTests` para las reglas nuevas y comprobar que fallan.
-8. [ ] Cambiar las tres reglas hasta que pasen.
-9. [ ] Ajustar las rutas relativas de las pruebas que leen archivos (`CoverageGateTests`, `LanguageAndStyleRulesTests`, `ContinuousVerificationRulesTests`, `DatabaseConfigurationTests`, contratos OpenAPI).
-10. [ ] Actualizar la documentación: ADR README, guía senior, glosario, `PROJECT_RULES.md`, `00-no-funcionales.md` (`NFR-MNT-001` y `NFR-MNT-002`) y README del backend.
-11. [ ] Ejecutar `./gradlew clean build` completo y registrar los resultados aquí.
+1. [x] Registrar este plan y obtener la aprobación.
+2. [x] Ejecutar `./gradlew clean build` antes del cambio y anotar el número de pruebas.
+3. [x] Escribir ADR-003 en estado propuesto y marcar la sección 2 (backend) de ADR-001 como reemplazada por él.
+4. [x] Crear `settings.gradle.kts`, el build raíz y los `build.gradle.kts` de cada subproyecto, con el reporte de cobertura agregado.
+5. [x] Mover el código de producción con `git mv` y renombrar puertos, adaptadores y paquetes según la tabla de `idempotency`.
+6. [x] Rehacer los fixtures (`conventionsfixture`, `modulesfixture`, `transactionrulesfixture`, `idempotencyfixture`, `transactionfixture`) con la nueva estructura y `RouterRest` + `Handler` en lugar de `@RestController`.
+7. [x] Escribir primero los casos de `LayerNamingRulesTests`, `ModuleBoundaryRulesTests` y `TransactionRulesTests` para las reglas nuevas y comprobar que fallan.
+8. [x] Cambiar las tres reglas hasta que pasen.
+9. [x] Ajustar las rutas relativas de las pruebas que leen archivos (`CoverageGateTests`, `LanguageAndStyleRulesTests`, `ContinuousVerificationRulesTests`, `DatabaseConfigurationTests`, contratos OpenAPI).
+10. [x] Actualizar la documentación: ADR README, guía senior, glosario, `PROJECT_RULES.md`, `00-no-funcionales.md` (`NFR-MNT-001` y `NFR-MNT-002`) y README del backend.
+11. [x] Ejecutar `./gradlew clean build` completo y registrar los resultados aquí.
 
 ## Pruebas
 
@@ -139,9 +137,39 @@ El módulo `idempotency` queda así:
 
 Las pruebas de idempotencia y de consistencia transaccional se mantienen y deben seguir pasando sin cambiar lo que verifican.
 
+## Resultados
+
+En un contenedor Linux con Java 25 (OpenJDK 25.0.5) y Docker, desde `backend/`:
+
+- Antes del cambio: `./gradlew clean build`, 270 pruebas, 270 aprobadas; cobertura de líneas y ramas 100 %.
+- Rojo: con los ejemplos y las tablas de casos nuevas y las reglas viejas, `LayerNamingRulesTests`, `ModuleBoundaryRulesTests` y `TransactionRulesTests` daban 64 pruebas y 46 fallos.
+- Verde: `./gradlew clean build`, BUILD SUCCESSFUL; Checkstyle sin violaciones en todos los subproyectos; 274 pruebas, 274 aprobadas, 0 fallos, 0 omitidas (`:model` 109, `:usecase` 8, `:request-fingerprint` 3, `:app-service` 154); cobertura agregada de líneas 100 % (167 de 167) y de ramas 100 %.
+- La diferencia de 4 pruebas: `LayerNamingRulesTests` pasa de 23 a 22 casos y `ModuleBoundaryRulesTests` de 19 a 24.
+
+Ajustes hechos durante la ejecución:
+
+- `ScaffoldLocation` (nuevo, en `co.hielosgm.conventions`) lee la capa, la tecnología y el módulo del paquete; lo usan `LayerNamingRules`, `ModuleBoundaryRules` y `TransactionRules`.
+- `moduleCycles` agrupa por módulo con un `SliceAssignment`, porque el módulo ya no es el primer segmento del paquete.
+- `layerLibraries` es más estricta para `usecase`: solo Java, Reactor y `org.springframework.transaction.annotation` (ejemplo `usecasewithcomponent`).
+- `knownModules` rechaza `shared` fuera de `model` (ejemplo `sharedoutsidemodel`).
+- Todas las pruebas corren con `backend/` como carpeta de trabajo (`workingDir`), así que las rutas a `docs/`, `compose.yaml`, `config/` y `gradle/` no cambiaron; solo las de los recursos de prueba, que ahora están en `applications/app-service/src/test/resources`.
+- `TestTraceabilityRulesTests` lee las pruebas compiladas de todos los subproyectos; `app-service:test` depende de `testClasses` de los demás.
+- `ContinuousVerificationRulesTests` revisa con `git ls-files` la carpeta `src` de cada subproyecto.
+- `CoverageGateTests` comprueba que `app-service` aplica el script de cobertura y depende de todos los subproyectos, y que el script no excluye clases.
+- El JAR ejecutable conserva el nombre `hielos-gm-backend-0.0.1-SNAPSHOT.jar`, ahora en `applications/app-service/build/libs/`.
+- En `idempotencyfixture`, `SaleController` se reemplazó por `SalesRouterRest` + `SalesHandler`; el `Handler` responde 400 con `ServerWebInputException` cuando falta el encabezado o no es un UUID.
+
 ## Riesgos y pendientes
 
 - Es el cambio más grande del backend hasta ahora en número de archivos movidos; el historial se conserva con `git mv`.
-- `CoverageGateTests` crea un proyecto Gradle de ejemplo para probar el umbral; con el reporte agregado puede necesitar otro script de ejemplo.
+- El build se ejecutó en Linux y no en el equipo con Windows; la verificación automática de GitHub también corre en Linux.
+- `reactive-web` todavía no tiene clases: recibe el primer `RouterRest` con el primer requisito funcional.
 - Los planes ya ejecutados mencionan `port.in`, `InPort` y `controller`, y no se cambian, porque registran lo que se hizo entonces.
 - El frontend no cambia.
+
+## Commit sugerido
+
+```
+git add -A backend compose.yaml README.md docs
+git commit -m "refactor(NFR-MNT-002): restructure the backend after the Bancolombia clean architecture scaffold"
+```
