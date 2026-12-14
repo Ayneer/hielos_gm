@@ -34,6 +34,7 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
    - [Jest en lugar de Vitest](#43-jest-en-lugar-de-vitest)
    - [Versiones exactas y Node fijado](#44-versiones-exactas-y-node-fijado)
    - [Español y región `es-CO`](#45-español-y-región-es-co)
+   - [Contraseñas en el navegador](#46-contraseñas-en-el-navegador)
 5. [Calidad y pruebas](#5-calidad-y-pruebas)
    - [Convenciones como código en el backend: Checkstyle y ArchUnit](#51-convenciones-como-código-en-el-backend-checkstyle-y-archunit)
    - [Convenciones como código en el frontend: ESLint, cspell y Prettier](#52-convenciones-como-código-en-el-frontend-eslint-cspell-y-prettier)
@@ -212,7 +213,7 @@ La clave sigue siendo la **inversión de dependencias**: el caso de uso no depen
 
 ### 2.4 Contraseñas: Argon2id y logs sin secretos
 
-**Estado:** implementado en el backend (`NFR-SEC-001`, [ADR-003](adr/ADR-003-almacenamiento-contrasenas.md)): [`RawPassword`](../backend/domain/model/src/main/java/co/hielosgm/model/access/RawPassword.java), [`PasswordHasherGateway`](../backend/domain/model/src/main/java/co/hielosgm/model/access/gateways/PasswordHasherGateway.java), [`Argon2PasswordHasherAdapter`](../backend/infrastructure/driven-adapters/password-hasher/src/main/java/co/hielosgm/drivenadapter/argon2/access/Argon2PasswordHasherAdapter.java) (subproyecto `:password-hasher`), [`SensitiveDataMaskingConverter`](../backend/applications/app-service/src/main/java/co/hielosgm/config/SensitiveDataMaskingConverter.java) y `logback-spring.xml`. Lo prueban `RawPasswordTests`, `Argon2PasswordHasherAdapterTests`, `SensitiveDataMaskingConverterTests` y `SensitiveDataLoggingTests` ([plan](planes/NFR-SEC-001-backend.md)). La tabla `users` llega con `FR-ACC-009`.
+**Estado:** implementado en el backend (`NFR-SEC-001`, [ADR-003](adr/ADR-003-almacenamiento-contrasenas.md)): [`RawPassword`](../backend/domain/model/src/main/java/co/hielosgm/model/access/RawPassword.java), [`PasswordHasherGateway`](../backend/domain/model/src/main/java/co/hielosgm/model/access/gateways/PasswordHasherGateway.java), [`Argon2PasswordHasherAdapter`](../backend/infrastructure/driven-adapters/password-hasher/src/main/java/co/hielosgm/drivenadapter/argon2/access/Argon2PasswordHasherAdapter.java) (subproyecto `:password-hasher`), [`SensitiveDataMaskingConverter`](../backend/applications/app-service/src/main/java/co/hielosgm/config/SensitiveDataMaskingConverter.java) y `logback-spring.xml`. Lo prueban `RawPasswordTests`, `Argon2PasswordHasherAdapterTests`, `SensitiveDataMaskingConverterTests` y `SensitiveDataLoggingTests` ([plan](planes/NFR-SEC-001-backend.md)). La tabla `users` llega con `FR-ACC-009`. La parte del navegador está en [4.6](#46-contraseñas-en-el-navegador).
 
 **Qué es.** Un [hash de contraseña](GLOSARIO-TECNICO.md) es el resultado de una función de un solo sentido, lenta a propósito y con [sal](GLOSARIO-TECNICO.md). Se guarda el hash y nunca la contraseña: al iniciar sesión, se calcula de nuevo con la contraseña escrita y se compara. A diferencia de cifrar, no hay llave que permita volver atrás.
 
@@ -474,6 +475,27 @@ El servicio HTTP pasa la clave en el `HttpContext` con `withIdempotencyKey(key)`
 > **Dilo así:** "Separamos el idioma técnico del idioma del usuario: identificadores, API y enums en inglés; textos visibles en español con locale `es-CO`. Así el contrato es estable y la traducción vive solo en la presentación."
 
 **Conceptos clave:** i18n, locale, separación entre valor técnico y etiqueta visible.
+
+### 4.6 Contraseñas en el navegador
+
+**Estado:** implementado (`NFR-SEC-001`, [plan](planes/NFR-SEC-001-frontend.md)): [`RawPassword`](../frontend/src/app/features/access/model/raw-password.model.ts), las reglas `no-console`, `no-restricted-globals` y `no-restricted-properties` de [`eslint.config.js`](../frontend/eslint.config.js) y el ayudante [`e2e/support/browser-storage.ts`](../frontend/e2e/support/browser-storage.ts). Lo prueban `raw-password.model.spec.ts`, `src/checks/security/password-handling.spec.ts` y `e2e/browser-storage.e2e.ts`. Las pantallas con contraseña llegan con `FR-ACC-001` y `FR-ACC-002`.
+
+**Qué es.** El backend nunca guarda la contraseña ([2.4](#24-contraseñas-argon2id-y-logs-sin-secretos)), pero antes de llegar allá pasa por el navegador. Ahí hay dos fugas típicas: dejarla en el [almacenamiento del navegador](GLOSARIO-TECNICO.md) y escribirla en la consola.
+
+**Por qué importa.** Lo que queda en `localStorage` lo puede leer cualquier script de la página, también uno inyectado, y sigue ahí en un celular compartido por varios vendedores. La consola termina en capturas de pantalla y reportes de errores.
+
+**Cómo funciona aquí.**
+- **`RawPassword`**, igual que en el backend: el formulario la envuelve apenas se escribe. `String`, `JSON.stringify` y la consola de Node muestran `***`; solo `reveal()` da el valor, y solo el servicio HTTP lo llama al armar el cuerpo de la solicitud.
+- El valor vive en un [`WeakMap`](GLOSARIO-TECNICO.md) del archivo y no en un campo privado (`#value`), porque las herramientas de desarrollo de Chrome sí muestran los campos privados de un objeto impreso en la consola.
+- **Consola:** `no-console` en `src/app`. Las pruebas y `main.ts`, que informa un fallo al arrancar, quedan fuera.
+- **Almacenamiento:** se puede usar para datos no sensibles (por ejemplo, la última sede elegida), pero solo desde `core/storage/`, con una lista cerrada de claves. ESLint rechaza `localStorage`, `sessionStorage`, `indexedDB`, `caches`, `cookieStore` y `document.cookie` en cualquier otro archivo, también como `window.localStorage` o `globalThis.localStorage`. El servicio aún no existe: lo crea la primera funcionalidad que lo necesite.
+- **Prueba de principio a fin:** `readBrowserStorage(page)` devuelve todo lo que la página dejó en `localStorage`, `sessionStorage`, cookies, IndexedDB y Cache Storage. Una prueba siembra un valor en cada uno y comprueba que lo encuentra, para que el ayudante no dé un falso "vacío". Otra comprueba que la aplicación deja todo vacío. `FR-ACC-001` lo reutilizará: escribe una contraseña, inicia sesión y comprueba que no aparece.
+
+**Por qué no buscar la palabra "password".** Un filtro por nombre se esquiva con un campo llamado `clave` o `pwd`. Es mejor cerrar la puerta (un solo lugar que guarda, con claves declaradas) que revisar lo que entra por todas.
+
+> **Dilo así:** "En el navegador la contraseña viaja en un objeto que se imprime como `***` y solo se revela al armar la solicitud. La aplicación no escribe en la consola, y el almacenamiento del navegador solo se usa desde un servicio de `core` con claves declaradas, así que ninguna pantalla puede dejar una contraseña guardada. ESLint lo impide y una prueba en un navegador real revisa todo el almacenamiento."
+
+**Conceptos clave:** XSS y almacenamiento accesible por scripts, `localStorage` frente a `sessionStorage` frente a cookies `HttpOnly`, lista blanca frente a lista negra, objeto que se protege a sí mismo al imprimirse, prueba de la prueba (valor sembrado).
 
 ---
 

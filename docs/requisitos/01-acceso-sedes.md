@@ -29,6 +29,7 @@ Orden: 17 · Depende de: FR-ACC-009
 **Frontend** · [ ] pendiente
 - Solicitud de recuperación y nueva contraseña.
 - Pruebas: Mensajes de enlace vencido y validaciones.
+- Nota: la contraseña escrita viaja como `RawPassword`, y la prueba de principio a fin comprueba con `e2e/support/browser-storage.ts` que no queda en el almacenamiento del navegador ([NFR-SEC-001](00-no-funcionales.md#nfr-sec-001--almacenamiento-seguro-de-contraseñas)).
 
 ## FR-ACC-001 · Inicio de sesión
 
@@ -43,6 +44,7 @@ Orden: 18 · Depende de: FR-ACC-009, FR-ACC-002
 **Frontend** · [ ] pendiente
 - Pantalla de ingreso.
 - Pruebas: Ingreso correcto y rechazado.
+- Nota: la contraseña escrita viaja como `RawPassword`, y la prueba de principio a fin comprueba con `e2e/support/browser-storage.ts` que no queda en el almacenamiento del navegador ([NFR-SEC-001](00-no-funcionales.md#nfr-sec-001--almacenamiento-seguro-de-contraseñas)).
 
 ## FR-ACC-003 · Sesión y cierre
 

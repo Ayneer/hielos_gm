@@ -24,7 +24,7 @@ describe('NFR-MNT-001 layout of the source root', () => {
   });
 
   it('NFR-MNT-001 groups the checks of the project by topic', () => {
-    expect(entries('checks')).toEqual(['contracts', 'conventions', 'quality', 'setup']);
+    expect(entries('checks')).toEqual(['contracts', 'conventions', 'quality', 'security', 'setup']);
   });
 
   it('NFR-MNT-001 keeps only tests in the checks folders', () => {
