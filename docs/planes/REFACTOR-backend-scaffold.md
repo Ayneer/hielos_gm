@@ -18,7 +18,7 @@ Reorganizar el backend con la estructura del [scaffold de Clean Architecture de 
 | Puertos de entrada | Se eliminan los `InPort`. El `Handler` llama directamente al `UseCase`, y la API pública de un módulo pasa a ser sus `UseCase`. | El scaffold no tiene puertos de entrada. |
 | Transacción | `@Transactional` sigue en la clase de cada `UseCase`; `domain/usecase` solo depende de `spring-tx`. | Ya lo permite ADR-001; `TransactionRules` casi no cambia. |
 | Nombres | `XxxRepository` o `XxxGateway` en `gateways`, `XxxAdapter` en `driven-adapters`, `XxxRouterRest` + `XxxHandler` con DTO `Request`/`Response` en `entry-points`. | Nombres del scaffold. |
-| Documentación | ADR-003 nuevo que reemplaza la sección 2 (backend) de ADR-001; este plan registra la ejecución. | Un ADR aceptado no se edita para revertir su decisión. |
+| Documentación | ADR-004 nuevo que reemplaza la sección 2 (backend) de ADR-001; este plan registra la ejecución. | Un ADR aceptado no se edita para revertir su decisión. |
 
 ## Decisiones de detalle (aprobadas con el plan, 2026-12-14)
 
@@ -108,7 +108,7 @@ El módulo `idempotency` queda así:
 
 1. [x] Registrar este plan y obtener la aprobación.
 2. [x] Ejecutar `./gradlew clean build` antes del cambio y anotar el número de pruebas.
-3. [x] Escribir ADR-003 en estado propuesto y marcar la sección 2 (backend) de ADR-001 como reemplazada por él.
+3. [x] Escribir ADR-004 en estado propuesto y marcar la sección 2 (backend) de ADR-001 como reemplazada por él.
 4. [x] Crear `settings.gradle.kts`, el build raíz y los `build.gradle.kts` de cada subproyecto, con el reporte de cobertura agregado.
 5. [x] Mover el código de producción con `git mv` y renombrar puertos, adaptadores y paquetes según la tabla de `idempotency`.
 6. [x] Rehacer los fixtures (`conventionsfixture`, `modulesfixture`, `transactionrulesfixture`, `idempotencyfixture`, `transactionfixture`) con la nueva estructura y `RouterRest` + `Handler` en lugar de `@RestController`.
@@ -173,3 +173,13 @@ Ajustes hechos durante la ejecución:
 git add -A backend compose.yaml README.md docs
 git commit -m "refactor(NFR-MNT-002): restructure the backend after the Bancolombia clean architecture scaffold"
 ```
+
+## Integración con NFR-SEC-001 (2026-12-14)
+
+Mientras el refactor estaba en revisión, `main` recibió `NFR-SEC-001` con la estructura anterior y su propio ADR-003 (almacenamiento de contraseñas). Al integrarlo:
+
+- El ADR del scaffold pasa a ser [ADR-004](../adr/ADR-004-estructura-scaffold-backend.md); ADR-003 queda para las contraseñas.
+- `RawPassword` → `co.hielosgm.model.access`; `PasswordHasherPort` → `co.hielosgm.model.access.gateways.PasswordHasherGateway`.
+- `Argon2PasswordHasherAdapter` → nuevo subproyecto `:password-hasher` (`infrastructure/driven-adapters/password-hasher`), paquete `co.hielosgm.drivenadapter.argon2.access`.
+- `SensitiveDataMaskingConverter` → `co.hielosgm.config` en `:app-service`; `logback-spring.xml` en sus recursos.
+- `./gradlew clean build`: 300 pruebas (`:app-service` 169, `:model` 113, `:password-hasher` 7, `:request-fingerprint` 3, `:usecase` 8), cobertura 100 % de líneas y ramas.

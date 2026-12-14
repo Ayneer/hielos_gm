@@ -23,14 +23,14 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 /**
- * NFR-MNT-002: dependency rules between business modules and between the layers of ADR-003.
+ * NFR-MNT-002: dependency rules between business modules and between the layers of ADR-004.
  *
  * <p>The business module is the package below each layer ({@code model.sales}, {@code usecase.sales},
  * {@code drivenadapter.r2dbc.sales}). Modules must be listed in ADR-001, section 1, and never form
  * cycles. The public API of a module is its use cases with their data, plus the entities of its model
  * that those use cases return; only use cases and entry points of another module may use them. The
  * module {@code shared} lives in the model and only depends on Java. Inside the project, each layer
- * only depends on the layers and libraries that ADR-003 allows; the Gradle subprojects enforce the
+ * only depends on the layers and libraries that ADR-004 allows; the Gradle subprojects enforce the
  * same direction when compiling, and this rule also covers the samples, which share one source set.
  */
 final class ModuleBoundaryRules {
@@ -75,9 +75,9 @@ final class ModuleBoundaryRules {
                         SlicesRuleDefinition.slices().assignedFrom(modulesOf(root))
                                 .should().beFreeOfCycles()
                                 .allowEmptyShould(true)),
-                dependencyRule("layerDependencies", root, "only use the layers that ADR-003 allows",
+                dependencyRule("layerDependencies", root, "only use the layers that ADR-004 allows",
                         ModuleBoundaryRules::layerAllowed),
-                dependencyRule("layerLibraries", root, "only use the libraries that ADR-003 allows",
+                dependencyRule("layerLibraries", root, "only use the libraries that ADR-004 allows",
                         ModuleBoundaryRules::libraryAllowed),
                 dependencyRule("sharedIndependence", root, "keep the module shared free of business modules",
                         (source, target) -> !source.isShared() || !target.inProject() || target.isShared()));

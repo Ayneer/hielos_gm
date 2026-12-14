@@ -65,7 +65,7 @@ class LanguageAndStyleRulesTests {
         assertThat(rulesOf(violations)).containsExactly(expectedRule);
     }
 
-    /** Folders of the Gradle subprojects of ADR-003; a missing source folder is skipped. */
+    /** Folders of the Gradle subprojects of ADR-004; a missing source folder is skipped. */
     private static final List<Path> SUBPROJECTS = List.of(Path.of("domain", "model"), Path.of("domain", "usecase"),
             Path.of("infrastructure", "driven-adapters", "r2dbc-postgresql"),
             Path.of("infrastructure", "driven-adapters", "request-fingerprint"),

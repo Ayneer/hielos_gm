@@ -61,7 +61,7 @@ class TestTraceabilityRulesTests {
     @Test
     @DisplayName("NFR-TST-001: every test of the backend names a documented requirement")
     void backendTestsPass() throws IOException {
-        // The tests of every subproject (ADR-003); app-service compiles them before running its own.
+        // The tests of every subproject (ADR-004); app-service compiles them before running its own.
         List<Path> testOutputs;
         try (Stream<Path> paths = Files.walk(Path.of("."), 8)) {
             testOutputs = paths.filter(path -> path.endsWith(Path.of("build", "classes", "java", "test")))

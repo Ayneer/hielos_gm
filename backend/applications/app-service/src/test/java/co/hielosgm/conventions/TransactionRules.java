@@ -17,7 +17,7 @@ import java.util.Set;
  * NFR-DATA-002: transaction rules of ADR-001, sections 2 and 4.
  *
  * <p>The use case defines the transaction: every class {@code *UseCase} of the layer {@code usecase}
- * (ADR-003) is annotated with {@code @Transactional}, and driven adapters and entry points never are. The transaction
+ * (ADR-004) is annotated with {@code @Transactional}, and driven adapters and entry points never are. The transaction
  * travels in the Reactor context of the flow, so nothing may subscribe to a {@code Mono} or a
  * {@code Flux} on its own: such a subscription would run outside the transaction. WebFlux is the one
  * that subscribes.

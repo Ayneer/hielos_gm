@@ -5,7 +5,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Position of a class in the packages of the scaffold (ADR-003), relative to a root package.
+ * Position of a class in the packages of the scaffold (ADR-004), relative to a root package.
  *
  * <p>The packages are {@code <root>.model.<module>}, {@code <root>.model.<module>.gateways},
  * {@code <root>.usecase.<module>}, {@code <root>.drivenadapter.<technology>.<module>},

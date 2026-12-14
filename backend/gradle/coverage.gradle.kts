@@ -1,6 +1,6 @@
 // NFR-TST-001: line and branch coverage of all production code, measured with JaCoCo.
 // The build fails below the minimum (80 %) and warns below the target (100 %). No class is left out.
-// The report aggregates the project that applies this script and every project it depends on (ADR-003):
+// The report aggregates the project that applies this script and every project it depends on (ADR-004):
 // in the real build that is app-service, so the rule covers the code of every subproject together.
 
 import java.math.BigDecimal

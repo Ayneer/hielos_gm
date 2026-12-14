@@ -7,13 +7,14 @@ base {
     archivesName = "hielos-gm-backend"
 }
 
-// ADR-003: assembles the application. It is the only subproject that knows every other one; it holds
+// ADR-004: assembles the application. It is the only subproject that knows every other one; it holds
 // the main class, the Spring configuration, the properties and the Flyway migrations.
 dependencies {
     "implementation"(project(":model"))
     "implementation"(project(":usecase"))
     "implementation"(project(":r2dbc-postgresql"))
     "implementation"(project(":request-fingerprint"))
+    "implementation"(project(":password-hasher"))
     "implementation"(project(":reactive-web"))
 
     "implementation"("org.springframework.boot:spring-boot-starter-webflux")

@@ -13,7 +13,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * NFR-MNT-002: business modules and the layers of the scaffold only depend on what ADR-003 allows.
+ * NFR-MNT-002: business modules and the layers of the scaffold only depend on what ADR-004 allows.
  *
  * <p>The sample modules under {@code modulesfixture} are evaluated with the same rules as the
  * production code, and the test asserts exactly which rules report each sample. The samples live

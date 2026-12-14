@@ -1,4 +1,4 @@
-// ADR-003: the HTTP API with WebFlux: one RouterRest and one Handler per business module.
+// ADR-004: the HTTP API with WebFlux: one RouterRest and one Handler per business module.
 dependencies {
     "implementation"(project(":model"))
     "implementation"(project(":usecase"))

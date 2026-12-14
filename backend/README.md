@@ -1,6 +1,6 @@
 # Backend — Hielos G&M
 
-Aplicación reactiva Spring Boot (WebFlux) del sistema de Hielos G&M. La arquitectura está en [ADR-001](../docs/adr/ADR-001-arquitectura-base.md) y la estructura del backend, según el scaffold de Bancolombia, en [ADR-003](../docs/adr/ADR-003-estructura-scaffold-backend.md); las convenciones del repositorio en [PROJECT_RULES](../docs/PROJECT_RULES.md). El índice general del repositorio está en el [README de la raíz](../README.md).
+Aplicación reactiva Spring Boot (WebFlux) del sistema de Hielos G&M. La arquitectura está en [ADR-001](../docs/adr/ADR-001-arquitectura-base.md) y la estructura del backend, según el scaffold de Bancolombia, en [ADR-004](../docs/adr/ADR-004-estructura-scaffold-backend.md); las convenciones del repositorio en [PROJECT_RULES](../docs/PROJECT_RULES.md). El índice general del repositorio está en el [README de la raíz](../README.md).
 
 ## Requisitos
 
@@ -31,7 +31,7 @@ En Linux y macOS se usa `./gradlew`; en Windows (PowerShell o `cmd`), `.\gradlew
 
 ## Estructura
 
-El backend es un proyecto Gradle multimódulo con las carpetas del [scaffold de Clean Architecture de Bancolombia](https://bancolombia.github.io/scaffold-clean-architecture/docs/intro) ([ADR-003](../docs/adr/ADR-003-estructura-scaffold-backend.md)). Los comandos de este README se ejecutan desde `backend/` y alcanzan a todos los subproyectos.
+El backend es un proyecto Gradle multimódulo con las carpetas del [scaffold de Clean Architecture de Bancolombia](https://bancolombia.github.io/scaffold-clean-architecture/docs/intro) ([ADR-004](../docs/adr/ADR-004-estructura-scaffold-backend.md)). Los comandos de este README se ejecutan desde `backend/` y alcanzan a todos los subproyectos.
 
 | Carpeta | Subproyecto | Paquetes | Contiene |
 |---|---|---|---|
@@ -39,10 +39,11 @@ El backend es un proyecto Gradle multimódulo con las carpetas del [scaffold de 
 | `domain/usecase` | `:usecase` | `co.hielosgm.usecase.<module>` | Casos de uso con `execute`, y sus `Command`, `Query` y `Result` |
 | `infrastructure/driven-adapters/r2dbc-postgresql` | `:r2dbc-postgresql` | `co.hielosgm.drivenadapter.r2dbc.<module>` | Gateways de repositorio con R2DBC y sus filas `*Row` |
 | `infrastructure/driven-adapters/request-fingerprint` | `:request-fingerprint` | `co.hielosgm.drivenadapter.fingerprint.<module>` | Huella de las solicitudes (`NFR-DATA-003`) |
+| `infrastructure/driven-adapters/password-hasher` | `:password-hasher` | `co.hielosgm.drivenadapter.argon2.<module>` | Hash Argon2id de las contraseñas (`NFR-SEC-001`) |
 | `infrastructure/entry-points/reactive-web` | `:reactive-web` | `co.hielosgm.entrypoint.api.<module>` | `<Module>RouterRest` y `<Module>Handler` con sus DTO; vacío hasta el primer requisito funcional |
 | `applications/app-service` | `:app-service` | `co.hielosgm`, `co.hielosgm.config` | `MainApplication`, `UseCasesConfig`, `TimeConfiguration`, `application*.yml`, migraciones y las pruebas de integración y de convenciones |
 
-`domain` no depende de `infrastructure`: Gradle no compila una dependencia que [ADR-003](../docs/adr/ADR-003-estructura-scaffold-backend.md#1-proyecto-gradle-multimódulo) no permite. Los casos de uso no llevan `@Component`; `UseCasesConfig` los registra como beans.
+`domain` no depende de `infrastructure`: Gradle no compila una dependencia que [ADR-004](../docs/adr/ADR-004-estructura-scaffold-backend.md#1-proyecto-gradle-multimódulo) no permite. Los casos de uso no llevan `@Component`; `UseCasesConfig` los registra como beans.
 
 ## Comandos
 
@@ -237,8 +238,10 @@ java -jar applications\app-service\build\libs\hielos-gm-backend-0.0.1-SNAPSHOT.j
 | Flyway | 12.11.0 |
 | Controlador JDBC de PostgreSQL (solo Flyway) | 42.7.14 |
 | Testcontainers (solo pruebas) | 2.0.5 |
+| Spring Security Crypto | 7.2.0 |
+| BouncyCastle (`bcprov-jdk18on`) | 1.87 |
 
-R2DBC, Flyway, los controladores y Testcontainers no tienen versión en `build.gradle.kts`: la fija Spring Boot 4.2.0.
+R2DBC, Flyway, los controladores, Testcontainers y Spring Security Crypto no tienen versión en `build.gradle.kts`: la fija Spring Boot 4.2.0. BouncyCastle sí la tiene, porque Spring Boot no la administra.
 
 ## Pruebas y cobertura
 
@@ -274,8 +277,8 @@ No hace falta pasarlas a mano: Gradle las aplica a toda tarea de pruebas. Si una
 `./gradlew build` y `./gradlew check` también revisan el código de `main` y `test`, y fallan ante cualquier violación (`NFR-MNT-001` y `NFR-MNT-002`):
 
 - **Checkstyle** ([configuración](config/checkstyle/checkstyle.xml)): identificadores con las convenciones de Java y solo caracteres ASCII; comentarios sin tildes, `ñ`, `¿` ni `¡`; una lista de palabras comunes en español prohibida en identificadores y comentarios; sangría en múltiplos de 4 espacios sin tabuladores, sin `import *` ni imports sin usar, llaves obligatorias y líneas de hasta 120 caracteres. Los textos entre comillas no se revisan: ahí van los mensajes en español para el usuario. La lista de palabras es una heurística y no reemplaza la revisión de código. Reportes en `<subproyecto>/build/reports/checkstyle/main.html` y `test.html`.
-- **ArchUnit** (`LayerNamingRulesTests`): paquetes y sufijos de clase de [ADR-003](../docs/adr/ADR-003-estructura-scaffold-backend.md#4-nombres): interfaces `Repository` o `Gateway` en `model.<module>.gateways`; clases `UseCase` con un único método público `execute`, y sus `Command`, `Query` o `Result`, en `usecase`; `Adapter` en `drivenadapter` (y solo `Adapter` o `Row` en `drivenadapter.r2dbc`); `RouterRest`, `Handler`, `Request` o `Response` en `entrypoint`. No se usan `@RestController`, `Controller` ni `Service`.
-- **Límites entre módulos** (`ModuleBoundaryRulesTests`): solo se permiten las dependencias entre capas y módulos de [ADR-003, secciones 2 y 3](../docs/adr/ADR-003-estructura-scaffold-backend.md#2-paquetes-y-módulos-de-negocio). De otro módulo solo se usan sus casos de uso y las entidades que devuelven, y solo desde `usecase` o `entrypoint`. Gradle ya impide, al compilar, que `domain` dependa de `infrastructure`.
+- **ArchUnit** (`LayerNamingRulesTests`): paquetes y sufijos de clase de [ADR-004](../docs/adr/ADR-004-estructura-scaffold-backend.md#4-nombres): interfaces `Repository` o `Gateway` en `model.<module>.gateways`; clases `UseCase` con un único método público `execute`, y sus `Command`, `Query` o `Result`, en `usecase`; `Adapter` en `drivenadapter` (y solo `Adapter` o `Row` en `drivenadapter.r2dbc`); `RouterRest`, `Handler`, `Request` o `Response` en `entrypoint`. No se usan `@RestController`, `Controller` ni `Service`.
+- **Límites entre módulos** (`ModuleBoundaryRulesTests`): solo se permiten las dependencias entre capas y módulos de [ADR-004, secciones 2 y 3](../docs/adr/ADR-004-estructura-scaffold-backend.md#2-paquetes-y-módulos-de-negocio). De otro módulo solo se usan sus casos de uso y las entidades que devuelven, y solo desde `usecase` o `entrypoint`. Gradle ya impide, al compilar, que `domain` dependa de `infrastructure`.
 
 Para revisar solo el estilo, sin ejecutar las pruebas: `./gradlew checkstyleMain checkstyleTest` (en Windows, `.\gradlew.bat checkstyleMain checkstyleTest`).
 
@@ -383,6 +386,17 @@ Una solicitud repetida con la misma clave de idempotencia produce un solo efecto
 - **Las claves no vencen** en el MVP. `created_at` permite limpiarlas después si hace falta.
 
 **Cómo se verifica:** `ApplyIdempotencyUseCaseTests` (con dobles, sin base), `IdempotencyRecordTests`, `JsonRequestFingerprintAdapterTests`, `IdempotencyContractTests` (OpenAPI) e `IdempotencyTests`. Esta última corre contra PostgreSQL real con un módulo de ejemplo, `sales`, en `src/test/java/idempotencyfixture/`, y su tabla de la migración de prueba `src/test/resources/db/idempotencyfixture/`, en el esquema `sales_idempotency_fixture` con su propio historial de Flyway. Comprueba dos envíos simultáneos de la misma venta, el reintento, la misma clave con otra venta, el fallo a mitad de la venta, claves distintas, otra organización y el encabezado ausente o inválido.
+
+## Contraseñas y logs
+
+Las contraseñas se guardan solo como hash Argon2id y nunca aparecen en los logs (`NFR-SEC-001`, [ADR-003](../docs/adr/ADR-003-almacenamiento-contrasenas.md)).
+
+- **Hash.** Los casos de uso del módulo `access` usan `PasswordHasherGateway` (`model.access.gateways`): `hash(RawPassword)` devuelve algo como `$argon2id$v=19$m=19456,t=2,p=1$<sal>$<hash>`, y `matches(RawPassword, hash)` lo comprueba. `Argon2PasswordHasherAdapter` (subproyecto `:password-hasher`, paquete `drivenadapter.argon2.access`) lo calcula en `boundedElastic`, nunca en el event loop. Un hash ausente o dañado devuelve `false`.
+- **`RawPassword`.** Toda contraseña recibida se envuelve en `RawPassword.of(texto)` apenas entra al modelo. Su `toString()` es `***`, así que un comando o un error que la contenga no la muestra. No se guarda nunca.
+- **Filtro de logs.** `applications/app-service/src/main/resources/logback-spring.xml` repite la consola de Spring Boot, pero el mensaje pasa por `SensitiveDataMaskingConverter`, que reemplaza por `***` el valor de todo campo cuyo nombre contiene "password" (`password=…`, `newPassword: …`, `"password":"…"`). Es una red de seguridad: igual no se debe escribir una contraseña en el log. No cubre las trazas de excepciones.
+- **Log a archivo.** Si algún entorno usa `logging.file.name`, hay que agregar su appender en `logback-spring.xml`.
+
+**Cómo se verifica:** `RawPasswordTests`, `Argon2PasswordHasherAdapterTests` (formato y parámetros, sal, contraseñas incorrectas, hashes inválidos, sin bloqueos y tiempo), `SensitiveDataMaskingConverterTests` y `SensitiveDataLoggingTests`, que carga `logback-spring.xml` con el sistema de logs de Spring Boot y revisa la consola.
 
 ## Verificación automática
 

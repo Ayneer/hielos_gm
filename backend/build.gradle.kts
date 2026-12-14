@@ -8,7 +8,7 @@ plugins {
     id("io.spring.dependency-management") version "1.1.7" apply false
 }
 
-// ADR-003: every subproject of the scaffold shares the language, the style, the versions and the test setup.
+// ADR-004: every subproject of the scaffold shares the language, the style, the versions and the test setup.
 subprojects {
     apply(plugin = "java")
     apply(plugin = "checkstyle")

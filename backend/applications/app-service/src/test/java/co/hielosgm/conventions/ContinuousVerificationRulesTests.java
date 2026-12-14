@@ -89,7 +89,7 @@ class ContinuousVerificationRulesTests {
     @Test
     @DisplayName("NFR-TST-003: keeps every source file tracked by git")
     void everySourceFileIsTracked() throws IOException, InterruptedException {
-        // The source folders of the Gradle subprojects of ADR-003.
+        // The source folders of the Gradle subprojects of ADR-004.
         StringBuilder ignored = new StringBuilder();
         for (String subproject : List.of("domain/model", "domain/usecase",
                 "infrastructure/driven-adapters/r2dbc-postgresql", "infrastructure/driven-adapters/request-fingerprint",

@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * NFR-MNT-001: package and class name rules of ADR-003 (Bancolombia scaffold).
+ * NFR-MNT-001: package and class name rules of ADR-004 (Bancolombia scaffold).
  *
  * <p>Every class lives in {@code <root>.model.<module>}, {@code <root>.model.<module>.gateways},
  * {@code <root>.usecase.<module>}, {@code <root>.drivenadapter.<technology>.<module>},

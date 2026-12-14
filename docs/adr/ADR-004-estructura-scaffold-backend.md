@@ -1,4 +1,4 @@
-# ADR-003 · Estructura del backend según el scaffold de Bancolombia
+# ADR-004 · Estructura del backend según el scaffold de Bancolombia
 
 **Estado:** aceptado  
 **Fecha:** 2026-12-14  
@@ -27,7 +27,8 @@ backend/
 ├── infrastructure/
 │   ├── driven-adapters/
 │   │   ├── r2dbc-postgresql/  gateways de repositorio con R2DBC
-│   │   └── request-fingerprint/  huella de las solicitudes (NFR-DATA-003)
+│   │   ├── request-fingerprint/  huella de las solicitudes (NFR-DATA-003)
+│   │   └── password-hasher/      hash Argon2id de las contraseñas (NFR-SEC-001)
 │   └── entry-points/
 │       └── reactive-web/      RouterRest y Handler por módulo (WebFlux)
 └── applications/

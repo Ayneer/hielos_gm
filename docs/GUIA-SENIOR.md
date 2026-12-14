@@ -19,6 +19,7 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
    - [Spring Boot con WebFlux (programación reactiva)](#21-spring-boot-con-webflux-programación-reactiva)
    - [BlockHound](#22-blockhound)
    - [Gradle y el wrapper](#23-gradle-y-el-wrapper)
+   - [Contraseñas: Argon2id y logs sin secretos](#24-contraseñas-argon2id-y-logs-sin-secretos)
 3. [Datos](#3-datos)
    - [PostgreSQL](#31-postgresql)
    - [R2DBC](#32-r2dbc)
@@ -61,7 +62,7 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
 **Para qué se usa.** Para tener la simplicidad de un monolito (un despliegue, una base, una transacción) sin el desorden de un monolito sin límites, donde cualquier clase usa cualquier otra.
 
 **Cómo funciona aquí.**
-- Un módulo solo puede llamar a otro a través de sus casos de uso (`usecase.<module>`) y leer las entidades que esos casos de uso devuelven. Esa es su API pública; sus gateways y adaptadores son privados ([ADR-003](adr/ADR-003-estructura-scaffold-backend.md)).
+- Un módulo solo puede llamar a otro a través de sus casos de uso (`usecase.<module>`) y leer las entidades que esos casos de uso devuelven. Esa es su API pública; sus gateways y adaptadores son privados ([ADR-004](adr/ADR-004-estructura-scaffold-backend.md)).
 - Cada módulo es dueño de sus tablas (en un esquema de PostgreSQL propio). Otro módulo no las escribe directamente.
 - Una operación que cruza módulos, como una venta que mueve inventario, caja y auditoría, se hace en una sola transacción local, llamando a los casos de uso de cada módulo.
 - Una prueba de arquitectura (`ModuleBoundaryRules`) verifica estas reglas (`NFR-MNT-002`).
@@ -76,7 +77,7 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
 
 ### 1.2 Clean Architecture en el backend: scaffold de Bancolombia
 
-**Estado:** implementado desde el 2026-12-14 ([ADR-003](adr/ADR-003-estructura-scaffold-backend.md), [plan](planes/REFACTOR-backend-scaffold.md)); reemplaza los puertos y adaptadores por módulo de ADR-001, sección 2. Las reglas se verifican con Gradle y ArchUnit ([5.1](#51-convenciones-como-código-en-el-backend-checkstyle-y-archunit)).
+**Estado:** implementado desde el 2026-12-14 ([ADR-004](adr/ADR-004-estructura-scaffold-backend.md), [plan](planes/REFACTOR-backend-scaffold.md)); reemplaza los puertos y adaptadores por módulo de ADR-001, sección 2. Las reglas se verifican con Gradle y ArchUnit ([5.1](#51-convenciones-como-código-en-el-backend-checkstyle-y-archunit)).
 
 **Qué es.** Una forma de organizar el código en capas donde las reglas del negocio están en el centro y no dependen de nada técnico: ni de Spring, ni de la base de datos, ni del formato de la API. Las dependencias siempre apuntan hacia adentro, hacia el modelo. Usamos la variante del [scaffold de Clean Architecture de Bancolombia](https://bancolombia.github.io/scaffold-clean-architecture/docs/intro): tres carpetas de primer nivel, `domain`, `infrastructure` y `applications`, cada una dividida en subproyectos de Gradle.
 
@@ -108,9 +109,9 @@ La clave sigue siendo la **inversión de dependencias**: el caso de uso no depen
 
 ### 1.3 Nombres por sufijo de capa
 
-**Estado:** implementado y verificado en el build (backend con ArchUnit, frontend con ESLint). Los nombres del backend son los de [ADR-003](adr/ADR-003-estructura-scaffold-backend.md) desde el 2026-12-14.
+**Estado:** implementado y verificado en el build (backend con ArchUnit, frontend con ESLint). Los nombres del backend son los de [ADR-004](adr/ADR-004-estructura-scaffold-backend.md) desde el 2026-12-14.
 
-**Qué es.** Cada clase lleva un sufijo que dice en qué capa está: `SaleRepository`, `RegisterSaleUseCase`, `SaleR2dbcAdapter`, `SalesRouterRest`, `SalesHandler`, `RegisterSaleRequest`, `SaleRow`. La tabla completa está en [ADR-003, Nombres](adr/ADR-003-estructura-scaffold-backend.md#4-nombres).
+**Qué es.** Cada clase lleva un sufijo que dice en qué capa está: `SaleRepository`, `RegisterSaleUseCase`, `SaleR2dbcAdapter`, `SalesRouterRest`, `SalesHandler`, `RegisterSaleRequest`, `SaleRow`. La tabla completa está en [ADR-004, Nombres](adr/ADR-004-estructura-scaffold-backend.md#4-nombres).
 
 **Para qué se usa.** Para que al leer un nombre sepas su rol sin abrir el archivo, y para que una herramienta pueda comprobar automáticamente que cada cosa está donde debe.
 
@@ -197,7 +198,7 @@ La clave sigue siendo la **inversión de dependencias**: el caso de uso no depen
 
 **Cómo funciona aquí.**
 - Script en Kotlin DSL (`build.gradle.kts`), elegido por el tipado y el autocompletado en el IDE.
-- **Multimódulo** desde el 2026-12-14 ([ADR-003](adr/ADR-003-estructura-scaffold-backend.md)): `settings.gradle.kts` incluye un subproyecto por carpeta del scaffold (`:model`, `:usecase`, `:r2dbc-postgresql`, `:request-fingerprint`, `:reactive-web`, `:app-service`). El `build.gradle.kts` de la raíz aplica a todos Java 25, Checkstyle, JaCoCo y las versiones del BOM de Spring Boot; cada subproyecto declara solo sus dependencias. Las pruebas corren con `backend/` como carpeta de trabajo, así que las rutas relativas son las mismas en todos.
+- **Multimódulo** desde el 2026-12-14 ([ADR-004](adr/ADR-004-estructura-scaffold-backend.md)): `settings.gradle.kts` incluye un subproyecto por carpeta del scaffold (`:model`, `:usecase`, `:r2dbc-postgresql`, `:request-fingerprint`, `:password-hasher`, `:reactive-web`, `:app-service`). El `build.gradle.kts` de la raíz aplica a todos Java 25, Checkstyle, JaCoCo y las versiones del BOM de Spring Boot; cada subproyecto declara solo sus dependencias. Las pruebas corren con `backend/` como carpeta de trabajo, así que las rutas relativas son las mismas en todos.
 - La cobertura se mide con un **reporte agregado** (`jacoco-report-aggregation`) en `app-service`, que depende de todos los demás: el 80 % se calcula sobre el código de todo el backend junto.
 - La *toolchain* fija Java 25.
 - `build` no solo compila: corre Checkstyle (`maxWarnings = 0`), todas las pruebas, BlockHound y ArchUnit. Si algo falla, el build falla.
@@ -206,6 +207,31 @@ La clave sigue siendo la **inversión de dependencias**: el caso de uso no depen
 > **Dilo así:** "Un solo comando, `./gradlew build`, compila y ejecuta todas las verificaciones: estilo, arquitectura, bloqueos y pruebas. El wrapper con suma verificada garantiza que todos usamos exactamente la misma versión de Gradle, en local y en CI."
 
 **Conceptos clave:** build reproducible, wrapper, *toolchain*, *quality gate*, conflicto de dependencias transitivas, proyecto multimódulo, BOM, reporte de cobertura agregado.
+
+---
+
+### 2.4 Contraseñas: Argon2id y logs sin secretos
+
+**Estado:** implementado en el backend (`NFR-SEC-001`, [ADR-003](adr/ADR-003-almacenamiento-contrasenas.md)): [`RawPassword`](../backend/domain/model/src/main/java/co/hielosgm/model/access/RawPassword.java), [`PasswordHasherGateway`](../backend/domain/model/src/main/java/co/hielosgm/model/access/gateways/PasswordHasherGateway.java), [`Argon2PasswordHasherAdapter`](../backend/infrastructure/driven-adapters/password-hasher/src/main/java/co/hielosgm/drivenadapter/argon2/access/Argon2PasswordHasherAdapter.java) (subproyecto `:password-hasher`), [`SensitiveDataMaskingConverter`](../backend/applications/app-service/src/main/java/co/hielosgm/config/SensitiveDataMaskingConverter.java) y `logback-spring.xml`. Lo prueban `RawPasswordTests`, `Argon2PasswordHasherAdapterTests`, `SensitiveDataMaskingConverterTests` y `SensitiveDataLoggingTests` ([plan](planes/NFR-SEC-001-backend.md)). La tabla `users` llega con `FR-ACC-009`.
+
+**Qué es.** Un [hash de contraseña](GLOSARIO-TECNICO.md) es el resultado de una función de un solo sentido, lenta a propósito y con [sal](GLOSARIO-TECNICO.md). Se guarda el hash y nunca la contraseña: al iniciar sesión, se calcula de nuevo con la contraseña escrita y se compara. A diferencia de cifrar, no hay llave que permita volver atrás.
+
+**Para qué se usa.** Si alguien roba la base de datos o una copia, no obtiene las contraseñas. Y como muchas personas repiten contraseña, eso protege también sus otras cuentas.
+
+**Cómo funciona aquí.**
+- **Argon2id** con los mínimos de OWASP: 19 MiB de memoria, 2 iteraciones, 1 hilo, sal de 16 bytes y hash de 32. El resultado se ve así: `$argon2id$v=19$m=19456,t=2,p=1$<sal>$<hash>`. Como guarda sus parámetros, se pueden subir mañana y los hashes viejos se siguen comprobando.
+- Los casos de uso usan el gateway `PasswordHasherGateway` (`hash` y `matches`); solo el adaptador conoce Argon2 (`Argon2PasswordEncoder` de Spring Security Crypto con BouncyCastle).
+- El cálculo corre en `Schedulers.boundedElastic()`. Se comprobó quitándolo: BlockHound falla con `FileInputStream#readBytes`, porque la sal sale de `SecureRandom`, que lee la fuente de aleatoriedad del sistema. Además, cada cálculo toma de 30 a 130 ms de CPU (medido en las pruebas, ya en caliente), que en el event loop frenarían a todos los usuarios.
+- Un hash ausente, dañado o de otro algoritmo (por ejemplo, bcrypt) devuelve `false`, nunca un error.
+- **Logs:** la contraseña viaja como `RawPassword`, cuyo `toString()` es `***`, así que un `record` que la contenga se imprime enmascarado. Como red de seguridad, `logback-spring.xml` cambia el conversor de `%m` por `SensitiveDataMaskingConverter`, que oculta el valor de cualquier campo cuyo nombre contiene "password" (`password=…`, `newPassword: …`, `"password":"…"`).
+
+**Por qué Argon2id y no bcrypt.** bcrypt sigue siendo aceptable, pero solo usa los primeros 72 bytes y no exige memoria; una tarjeta gráfica prueba muchos más intentos por segundo. Argon2id obliga a cada intento a reservar 19 MiB, lo que encarece el ataque en paralelo. SHA-256 no sirve aunque lleve sal: es rápido a propósito.
+
+**Por qué no Spring Security completo.** Hoy solo hace falta el codificador. El inicio de sesión, la sesión y los filtros web se deciden en el ADR de autenticación y sesión; traer toda la configuración ahora activaría una seguridad por defecto que nadie decidió.
+
+> **Dilo así:** "Guardamos solo hashes Argon2id con los parámetros de OWASP, y cada hash lleva su sal y sus parámetros, así que podemos endurecerlos sin pedir contraseñas nuevas. El cálculo va en `boundedElastic` para no bloquear el event loop. La contraseña viaja en un objeto que se imprime como `***`, y el log tiene un filtro de respaldo que oculta cualquier campo `password`."
+
+**Conceptos clave:** hash frente a cifrado, sal, función de derivación con costo de memoria (*memory-hard*), ataque por diccionario y con GPU, formato PHC del hash, rehash al subir parámetros, enmascaramiento en logs, defensa en profundidad.
 
 ---
 
@@ -339,7 +365,7 @@ El servicio HTTP pasa la clave en el `HttpContext` con `withIdempotencyKey(key)`
 
 **Por qué en el caso de uso y no en un filtro HTTP.** Un `WebFilter` guardaría la respuesta después de que el caso de uso confirmara su transacción. Si el servidor cae entre los dos pasos, la venta queda sin clave y el reintento la duplica. Dentro de la transacción, la venta y la clave son una sola cosa.
 
-**Por qué un módulo propio.** La necesitan ventas, pagos, entregas y compras. Con un módulo `idempotency`, la lógica se escribe una vez y hay una sola tabla, y cada módulo entra por su caso de uso, como pide ADR-003.
+**Por qué un módulo propio.** La necesitan ventas, pagos, entregas y compras. Con un módulo `idempotency`, la lógica se escribe una vez y hay una sola tabla, y cada módulo entra por su caso de uso, como pide ADR-004.
 
 > **Dilo así:** "Toda operación que crea efectos acepta `Idempotency-Key`. Un reintento por red lenta no duplica la venta: la base rechaza la segunda clave por restricción única y devolvemos el resultado original. En el frontend, cada intento de guardado tiene su clave: se repite al reintentar los mismos datos, cambia si cambian los datos, y un doble toque no envía nada mientras la primera solicitud sigue en curso."
 

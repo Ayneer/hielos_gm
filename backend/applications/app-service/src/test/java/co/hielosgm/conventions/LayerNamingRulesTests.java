@@ -13,7 +13,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * NFR-MNT-001: packages and class names follow the layer suffixes of ADR-003 (Bancolombia scaffold).
+ * NFR-MNT-001: packages and class names follow the layer suffixes of ADR-004 (Bancolombia scaffold).
  *
  * <p>Gateways end with {@code Repository} or {@code Gateway}; each use case is a class with a single
  * public method {@code execute}, next to its {@code Command}, {@code Query} and {@code Result}; adapters

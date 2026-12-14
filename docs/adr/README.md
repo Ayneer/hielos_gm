@@ -8,13 +8,14 @@ Los términos técnicos se definen en el [glosario técnico](../GLOSARIO-TECNICO
 
 | ADR | Título | Estado | Fecha |
 |---|---|---|---|
-| [ADR-001](ADR-001-arquitectura-base.md) | Arquitectura base: monolito modular, Clean Architecture y PostgreSQL | aceptado; parte backend de la sección 2 reemplazada por ADR-003 | 2026-12-07 |
+| [ADR-001](ADR-001-arquitectura-base.md) | Arquitectura base: monolito modular, Clean Architecture y PostgreSQL | aceptado; parte backend de la sección 2 reemplazada por ADR-004 | 2026-12-07 |
 | [ADR-002](ADR-002-verificacion-automatica.md) | Verificación automática con GitHub Actions | aceptado | 2026-12-07 |
-| [ADR-003](ADR-003-estructura-scaffold-backend.md) | Estructura del backend según el scaffold de Bancolombia (reemplaza la parte backend de la sección 2 de ADR-001) | aceptado | 2026-12-14 |
+| [ADR-003](ADR-003-almacenamiento-contrasenas.md) | Almacenamiento de contraseñas con Argon2id | aceptado | 2026-12-10 |
+| [ADR-004](ADR-004-estructura-scaffold-backend.md) | Estructura del backend según el scaffold de Bancolombia (reemplaza la parte backend de la sección 2 de ADR-001) | aceptado | 2026-12-14 |
 
 ADR pendientes:
 
-- Autenticación y sesión (antes de `FR-ACC-001`).
+- Autenticación y sesión (antes de `FR-ACC-001`). El almacenamiento de contraseñas ya está decidido en [ADR-003](ADR-003-almacenamiento-contrasenas.md).
 - Despliegue en AWS: alojamiento, copias, monitoreo, proveedor de correo y tarea programada de cotizaciones (antes de `NFR-OPS-002`).
 
 ## Estados
