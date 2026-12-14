@@ -346,7 +346,7 @@ cd backend
 
 Quien prefiera un PostgreSQL instalado en Windows puede usarlo cambiando solo las variables. `DatabaseConfigurationTests` comprueba que el perfil `local` coincide con `compose.yaml` y que las variables tienen prioridad.
 
-**Migraciones.** Las migraciones de la aplicación están en `applications/app-service/src/main/resources/db/migration` (`V1__descripcion.sql`, ...), y Flyway las aplica al arrancar. Cada tabla llega con el requisito que la necesita. La primera es `V1__create_idempotency_records.sql` (`NFR-DATA-003`), con el esquema `idempotency`.
+**Migraciones.** Las migraciones de la aplicación están en `applications/app-service/src/main/resources/db/migration` (`V1__descripcion.sql`, ...), y Flyway las aplica al arrancar. Cada tabla llega con el requisito que la necesita. La primera es `V1__create_idempotency_records.sql` (`NFR-DATA-003`), con el esquema `idempotency`; la segunda, `V2__create_audit_log.sql` (`NFR-SEC-004`), con el esquema `audit`.
 
 ## Transacciones
 
@@ -386,6 +386,27 @@ Una solicitud repetida con la misma clave de idempotencia produce un solo efecto
 - **Las claves no vencen** en el MVP. `created_at` permite limpiarlas después si hace falta.
 
 **Cómo se verifica:** `ApplyIdempotencyUseCaseTests` (con dobles, sin base), `IdempotencyRecordTests`, `JsonRequestFingerprintAdapterTests`, `IdempotencyContractTests` (OpenAPI) e `IdempotencyTests`. Esta última corre contra PostgreSQL real con un módulo de ejemplo, `sales`, en `src/test/java/idempotencyfixture/`, y su tabla de la migración de prueba `src/test/resources/db/idempotencyfixture/`, en el esquema `sales_idempotency_fixture` con su propio historial de Flyway. Comprueba dos envíos simultáneos de la misma venta, el reintento, la misma clave con otra venta, el fallo a mitad de la venta, claves distintas, otra organización y el encabezado ausente o inválido.
+
+## Auditoría
+
+Las acciones financieras, de inventario, de roles y las correcciones guardan actor, fecha y cambios en un registro que no se edita ni se borra (`NFR-SEC-004`, [ADR-001, sección 4](../docs/adr/ADR-001-arquitectura-base.md#4-datos-postgresql-con-r2dbc), [guía senior](../docs/GUIA-SENIOR.md#38-auditoría-inmutable)). No son los logs técnicos de Logback.
+
+- **Módulo `audit`.** Es dueño de la tabla `audit.audit_log` (`AuditLog` de [MODELO-LOGICO](../docs/MODELO-LOGICO.md)). Su API pública es `RecordAuditUseCase` (`domain/usecase`); el evento `AuditEntry` y el gateway `AuditLogRepository` están en `co.hielosgm.model.audit`, y el adaptador en `drivenadapter.r2dbc.audit`.
+- **Cómo se usa.** El caso de uso de la acción, después de sus cambios y dentro de su transacción, registra solo los campos que cambiaron:
+
+  ```java
+  return payments.updateAmount(paymentId, newAmount)
+          .then(recordAudit.execute(new RecordAuditCommand("payment", String.valueOf(paymentId),
+                  "finance.correct-payment", Map.of("amount", oldAmount), Map.of("amount", newAmount),
+                  command.actorId(), command.reason())));
+  ```
+
+  La acción se nombra `<módulo>.<acción>`. `previousValue` queda vacío al crear un registro y `newValue` al quitarlo. El motivo es opcional; cada requisito decide cuándo es obligatorio. El actor llega en el comando hasta que exista la sesión.
+- **Qué rechaza `AuditEntry`.** Un evento sin cambios, un campo que conservó su valor y cualquier campo cuyo nombre contenga `password`, `token` o `secret`, también dentro de un valor anidado. El error llega como `IllegalArgumentException` y deshace la acción.
+- **Qué pasa por dentro.** `RecordAuditUseCase` se une a la transacción abierta, pone la fecha con el `Clock` inyectable y el adaptador inserta los cambios como `jsonb`. El `id` lo genera PostgreSQL con `gen_random_uuid()`, porque `UUID.randomUUID()` lee `/dev/urandom` y BlockHound lo rechaza en el hilo reactivo.
+- **Inmutable.** `AuditLogRepository` solo tiene `append`, no hay endpoint y un trigger rechaza `UPDATE`, `DELETE` y `TRUNCATE` en `audit.audit_log`. Por eso las pruebas no vacían esa tabla: cada una usa sus propios registros.
+
+**Cómo se verifica:** `AuditEntryTests`, `AuditLogRepositoryTests`, `RecordAuditUseCaseTests` (con dobles, sin base) y `AuditLogTests`. Esta última corre contra PostgreSQL real con un módulo de ejemplo, `finance`, en `src/test/java/auditfixture/`, y su tabla de la migración de prueba `src/test/resources/db/auditfixture/`, en el esquema `finance_audit_fixture` con su propio historial de Flyway. Comprueba el evento de una corrección con actor, fecha, cambios y motivo, que solo guarda los campos cambiados, un evento por acción, que una acción que falla no deja evento ni cambio, y que `UPDATE`, `DELETE` y `TRUNCATE` se rechazan.
 
 ## Contraseñas y logs
 
