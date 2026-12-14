@@ -183,6 +183,19 @@ const boundaryPolicies = [
   },
 ];
 
+// Browser storage that could keep a password after the page closes (NFR-SEC-001).
+const browserStorage = ['localStorage', 'sessionStorage', 'indexedDB', 'caches', 'cookieStore'];
+const storageMessage =
+  'Use the browser storage only from src/app/core/storage, and never for a password (NFR-SEC-001).';
+
+function restrictedGlobal(name) {
+  return { name, message: storageMessage };
+}
+
+function restrictedProperty(object, property) {
+  return { object, property, message: storageMessage };
+}
+
 module.exports = defineConfig([
   globalIgnores(['dist/', 'coverage/', '.angular/']),
   {
@@ -235,6 +248,29 @@ module.exports = defineConfig([
       '@typescript-eslint/no-require-imports': [
         'error',
         { allow: ['/eslint\\.config\\.js$', '/eslint-rules/[^/]+\\.js$'] },
+      ],
+    },
+  },
+  {
+    // NFR-SEC-001: the application does not log to the console, where a password could end up in
+    // a screenshot or a bug report. Tests may use it.
+    files: ['src/app/**/*.ts'],
+    ignores: ['src/**/*.spec.ts'],
+    rules: { 'no-console': 'error' },
+  },
+  {
+    // NFR-SEC-001: the browser storage is reached only from the single service in core/storage,
+    // with its keys declared one by one, and never holds a password (ADR-001, section 2).
+    files: ['src/app/**/*.ts'],
+    ignores: ['src/**/*.spec.ts', 'src/app/core/storage/**'],
+    rules: {
+      'no-restricted-globals': ['error', ...browserStorage.map(restrictedGlobal)],
+      'no-restricted-properties': [
+        'error',
+        ...['window', 'globalThis', 'self'].flatMap((object) =>
+          browserStorage.map((property) => restrictedProperty(object, property)),
+        ),
+        restrictedProperty('document', 'cookie'),
       ],
     },
   },

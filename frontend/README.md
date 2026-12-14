@@ -137,7 +137,7 @@ Ejecuta `playwright test` con [`playwright.config.ts`](playwright.config.ts):
 - Corre cada prueba en Chromium de escritorio (`desktop`) y en Chromium emulando un celular Pixel 7 (`mobile`).
 - Con la variable `CI` definida, por ejemplo en la verificación automática: no reutiliza el servidor, reintenta una vez una prueba fallida y rechaza las pruebas marcadas con `.only`.
 
-Hoy solo existe la prueba de humo `e2e/app-shell.e2e.ts`: la aplicación abre, muestra el encabezado y el texto en español sin errores en la consola, y vuelve al inicio desde una dirección desconocida. Las pruebas de los flujos críticos (vender, cobrar, producir y cerrar la migración) se agregan con cada requisito funcional.
+Hoy existen la prueba de humo `e2e/app-shell.e2e.ts` (la aplicación abre, muestra el encabezado y el texto en español sin errores en la consola, y vuelve al inicio desde una dirección desconocida) y `e2e/browser-storage.e2e.ts` (la aplicación no deja nada en el almacenamiento del navegador, `NFR-SEC-001`). Los ayudantes de las pruebas van en `e2e/support/`, que Playwright no ejecuta como pruebas. Las pruebas de los flujos críticos (vender, cobrar, producir y cerrar la migración) se agregan con cada requisito funcional.
 
 Variantes útiles:
 
@@ -269,6 +269,7 @@ En la raíz de `src/` solo están `main.ts`, `main.spec.ts` e `index.html` ([ADR
 | `src/checks/quality/` | Pruebas del umbral de cobertura, de la configuración de Playwright y de la verificación automática |
 | `src/checks/setup/` | Pruebas de la configuración del proyecto (Angular, TypeScript estricto, versiones fijadas, Bootstrap) |
 | `src/checks/contracts/` | Pruebas del código frente al contrato OpenAPI |
+| `src/checks/security/` | Pruebas de las reglas que protegen las contraseñas: consola y almacenamiento del navegador |
 
 Un archivo nuevo va en una de esas carpetas; `source-layout.spec.ts` falla si aparece algo suelto en `src/` o un archivo que no sea prueba en `src/checks/`.
 
@@ -357,3 +358,26 @@ register(sale: SaleInput, key: IdempotencyKey): Observable<SaleResponseDto> {
 - [`IdempotencyKey`](src/app/shared/model/idempotency-key.model.ts) arma un UUID v4 con `crypto.getRandomValues`, que, a diferencia de `crypto.randomUUID`, también funciona al probar desde un celular en la red local (sin HTTPS).
 
 `src/app/core/interceptors/idempotency.interceptor.spec.ts` prueba el doble toque y el reintento por red con un caso de uso de ejemplo, y `src/checks/contracts/idempotency-contract.spec.ts` comprueba el nombre del encabezado y el formato de la clave frente al contrato OpenAPI.
+
+## Contraseñas: `RawPassword`, consola y almacenamiento del navegador
+
+La aplicación no guarda ni registra contraseñas (`NFR-SEC-001`, [ADR-001, sección 2](../docs/adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture)):
+
+- La contraseña escrita viaja como [`RawPassword`](src/app/features/access/model/raw-password.model.ts). Se imprime y se convierte a JSON como `***`; solo el servicio HTTP llama a `reveal()` al armar el cuerpo de la solicitud.
+
+  ```ts
+  const password = RawPassword.of(form.password);
+  JSON.stringify({ email, password }); // '{"email":"ana@hielosgm.co","password":"***"}'
+  this.http.post(url, { email, password: password.reveal() });
+  ```
+
+- ESLint rechaza `console.*` en `src/app`, salvo en las pruebas.
+- ESLint rechaza `localStorage`, `sessionStorage`, `indexedDB`, `caches`, `cookieStore` y `document.cookie` fuera de `src/app/core/storage/`. Los datos no sensibles que haga falta guardar pasan por un servicio único en esa carpeta, con sus claves declaradas; nunca una contraseña.
+- [`e2e/support/browser-storage.ts`](e2e/support/browser-storage.ts) lee todo el almacenamiento del navegador. Las pruebas con formularios de contraseña lo usan así:
+
+  ```ts
+  const storage = await readBrowserStorage(page);
+  expect(JSON.stringify(storage)).not.toContain(password);
+  ```
+
+`src/checks/security/password-handling.spec.ts` prueba esas reglas de ESLint con archivos de ejemplo.

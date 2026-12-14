@@ -167,9 +167,10 @@ Orden: 12 · Depende de: NFR-MNT-002
 - Pruebas: Ninguna contraseña legible en datos ni logs.
 - Nota: Argon2id con 19 MiB, 2 iteraciones y 1 hilo ([ADR-003](../adr/ADR-003-almacenamiento-contrasenas.md)), con el gateway `PasswordHasherGateway` (`co.hielosgm.model.access.gateways`) y su adaptador `Argon2PasswordHasherAdapter` en el subproyecto `:password-hasher` ([ADR-004](../adr/ADR-004-estructura-scaffold-backend.md)), que calcula en `boundedElastic`. La contraseña viaja como `RawPassword`, que se imprime como `***`, y `logback-spring.xml` usa `SensitiveDataMaskingConverter` para ocultar el valor de todo campo cuyo nombre contiene "password" ([plan](../planes/NFR-SEC-001-backend.md)). La tabla `users` con `password_hash` y su prueba de que la base no guarda la contraseña llegan con [FR-ACC-009](01-acceso-sedes.md#fr-acc-009--administrador-inicial); el hash de los tokens, con [FR-ACC-002](01-acceso-sedes.md#fr-acc-002--crear-y-recuperar-contraseña-por-correo).
 
-**Frontend** · [ ] pendiente
+**Frontend** · [x] hecho
 - No guarda ni registra la contraseña.
 - Pruebas: La contraseña no queda en el almacenamiento del navegador.
+- Nota: la contraseña viaja como `RawPassword` (`features/access/model`), que se imprime y se convierte a JSON como `***`. ESLint prohíbe la consola en `src/app` y el almacenamiento del navegador fuera de `core/storage/` ([ADR-001, sección 2](../adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture)). El ayudante `e2e/support/browser-storage.ts` lee todo el almacenamiento del navegador; hoy prueba que la aplicación lo deja vacío, y [FR-ACC-001](01-acceso-sedes.md#fr-acc-001--inicio-de-sesión) y [FR-ACC-002](01-acceso-sedes.md#fr-acc-002--crear-y-recuperar-contraseña-por-correo) lo reutilizan con sus formularios ([plan](../planes/NFR-SEC-001-frontend.md)).
 
 ## NFR-SEC-004 · Trazabilidad de acciones
 

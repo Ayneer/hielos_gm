@@ -75,7 +75,7 @@ Son los mínimos de la [guía de OWASP para almacenar contraseñas](https://chea
 
 ## Seguimiento
 
-- Plan de implementación: [NFR-SEC-001, backend](../planes/NFR-SEC-001-backend.md).
+- Plan de implementación: [NFR-SEC-001, backend](../planes/NFR-SEC-001-backend.md) y [NFR-SEC-001, frontend](../planes/NFR-SEC-001-frontend.md). En el frontend la contraseña también viaja como `RawPassword` y no se guarda en el navegador ni se escribe en la consola ([ADR-001, sección 2](ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture)).
 - La tabla `users` con `password_hash` y la prueba de que la base no guarda la contraseña llegan con `FR-ACC-009`.
 - El hash de los tokens de recuperación (`PasswordResetToken.tokenHash`) y de sesión (`Session.refreshTokenHash`) se decide con `FR-ACC-002` y el ADR de autenticación y sesión.
 - Revisar los parámetros contra la guía de OWASP una vez al año, o si los inicios de sesión superan los tiempos de `NFR-PERF-001`.
