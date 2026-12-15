@@ -1,0 +1,73 @@
+<div class="app-connection" role="status">
+  @if (!online()) {
+    <app-offline-notice />
+  }
+</div>
+
+<header class="app-header text-white">
+  <div class="container-fluid d-flex align-items-center gap-2 py-2">
+    <button
+      type="button"
+      class="btn app-menu-button"
+      aria-controls="main-menu"
+      [attr.aria-expanded]="menuOpen()"
+      [attr.aria-label]="menuOpen() ? 'Cerrar menú' : 'Abrir menú'"
+      (click)="toggleMenu()"
+    >
+      <svg
+        class="app-icon"
+        viewBox="0 0 24 24"
+        width="24"
+        height="24"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path d="M4 6h16M4 12h16M4 18h16" />
+      </svg>
+    </button>
+    <h1 class="app-title mb-0">Hielos G&amp;M</h1>
+  </div>
+</header>
+
+<div class="app-body">
+  <nav
+    id="main-menu"
+    class="app-menu"
+    aria-label="Menú principal"
+    [class.app-menu-open]="menuOpen()"
+  >
+    <ul class="list-unstyled mb-0 p-3">
+      @for (item of menuItems; track item.path) {
+        <li>
+          <a
+            class="app-menu-link"
+            routerLinkActive="active"
+            [routerLink]="item.path"
+            [routerLinkActiveOptions]="{ exact: true }"
+            [attr.title]="menuOpen() ? null : item.label"
+            (click)="optionChosen()"
+          >
+            <svg
+              class="app-icon"
+              viewBox="0 0 24 24"
+              width="24"
+              height="24"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path [attr.d]="item.icon" />
+            </svg>
+            <span class="app-menu-label">{{ item.label }}</span>
+          </a>
+        </li>
+      }
+    </ul>
+  </nav>
+
+  <main class="app-content">
+    <div class="app-surface">
+      <p class="lead mb-0">Sistema de pedidos, ventas e inventario</p>
+      <router-outlet />
+    </div>
+  </main>
+</div>

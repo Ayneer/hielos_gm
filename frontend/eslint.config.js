@@ -102,6 +102,7 @@ function element(type, folder, capture) {
 const boundaryElements = [
   ...featureLayers.map((layer) => element(layer, `features/*/${layer}`, ['module'])),
   element('module', 'features/*', ['module']),
+  element('core-connection', 'core/connection'),
   element('core', 'core'),
   element('layouts', 'layouts'),
   element('shared-model', 'shared/model'),
@@ -117,6 +118,8 @@ const boundaryFiles = [
 
 const sameModule = { module: '{{ from.element.captured.module }}' };
 const shared = ['shared', 'shared-model', 'shared-interfaces'];
+// core/connection is part of core; it is its own element only because pages may use it.
+const core = ['core', 'core-connection'];
 const packages = { module: { origin: ['external', 'core'] } };
 
 function layer(type) {
@@ -147,10 +150,11 @@ const boundaryPolicies = [
   ),
   featureLayer('interfaces', ['model'], ['shared-model', 'shared-interfaces']),
   featureLayer('mappers', ['model', 'interfaces'], ['shared-model']),
-  featureLayer('services', ['interfaces', 'mappers', 'model'], ['shared-model', 'core']),
+  featureLayer('services', ['interfaces', 'mappers', 'model'], ['shared-model', ...core]),
   featureLayer('use-cases', ['interfaces', 'model'], ['shared-model']),
   featureLayer('presenters', ['use-cases', 'model', 'arguments'], ['shared-model']),
-  featureLayer('pages', ['presenters', 'components', 'arguments'], shared),
+  // NFR-UX-003: a page may read the connection status to disable its Save button.
+  featureLayer('pages', ['presenters', 'components', 'arguments'], [...shared, 'core-connection']),
   featureLayer('components', ['arguments', 'model'], shared),
   featureLayer('arguments', ['model'], ['shared-model']),
   featureLayer('config', ['interfaces', 'services', 'use-cases']),
@@ -162,11 +166,11 @@ const boundaryPolicies = [
   allow(layer('shared-model'), layer('shared-model')),
   allow(layer('shared-interfaces'), ...shared.map(layer), packages),
   allow(layer('shared'), ...shared.map(layer), packages),
-  allow(layer('core'), ...['core', ...shared].map(layer), packages),
-  allow(layer('layouts'), ...['layouts', 'core', ...shared].map(layer), packages),
+  ...core.map((type) => allow(layer(type), ...[...core, ...shared].map(layer), packages)),
+  allow(layer('layouts'), ...['layouts', ...core, ...shared].map(layer), packages),
   allow(
     { element: { type: 'app' }, file: { categories: 'root' } },
-    ...['app', 'core', 'layouts', ...shared].map(layer),
+    ...['app', ...core, 'layouts', ...shared].map(layer),
     packages,
   ),
   // The root files reach a module only by loading its routes file lazily.

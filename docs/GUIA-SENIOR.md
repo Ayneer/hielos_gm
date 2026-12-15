@@ -37,6 +37,7 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
    - [Versiones exactas y Node fijado](#44-versiones-exactas-y-node-fijado)
    - [Español y región `es-CO`](#45-español-y-región-es-co)
    - [Contraseñas en el navegador](#46-contraseñas-en-el-navegador)
+   - [Diseño para celular y estado de conexión](#47-diseño-para-celular-y-estado-de-conexión)
 5. [Calidad y pruebas](#5-calidad-y-pruebas)
    - [Convenciones como código en el backend: Checkstyle y ArchUnit](#51-convenciones-como-código-en-el-backend-checkstyle-y-archunit)
    - [Convenciones como código en el frontend: ESLint, cspell y Prettier](#52-convenciones-como-código-en-el-frontend-eslint-cspell-y-prettier)
@@ -550,6 +551,30 @@ El servicio HTTP pasa la clave en el `HttpContext` con `withIdempotencyKey(key)`
 > **Dilo así:** "En el navegador la contraseña viaja en un objeto que se imprime como `***` y solo se revela al armar la solicitud. La aplicación no escribe en la consola, y el almacenamiento del navegador solo se usa desde un servicio de `core` con claves declaradas, así que ninguna pantalla puede dejar una contraseña guardada. ESLint lo impide y una prueba en un navegador real revisa todo el almacenamiento."
 
 **Conceptos clave:** XSS y almacenamiento accesible por scripts, `localStorage` frente a `sessionStorage` frente a cookies `HttpOnly`, lista blanca frente a lista negra, objeto que se protege a sí mismo al imprimirse, prueba de la prueba (valor sembrado).
+
+### 4.7 Diseño para celular y estado de conexión
+
+**Estado:** implementado (`NFR-UX-003`, [plan](planes/NFR-UX-003-frontend.md)): [`MainLayout`](../frontend/src/app/layouts/main.layout.ts), [`ConnectionStatusService`](../frontend/src/app/core/connection/connection-status.service.ts) y [`OfflineNoticeComponent`](../frontend/src/app/shared/components/offline-notice.component.ts). Lo prueban sus `*.spec.ts`, `app.spec.ts`, `src/checks/ux/online-only.spec.ts` y `e2e/mobile-online.e2e.ts`. Las pantallas de venta, pago y consulta traen su propia prueba en celular con sus requisitos funcionales.
+
+**Qué es.** El negocio vende desde el celular y el MVP necesita conexión (SPEC). El [layout](GLOSARIO-TECNICO.md) es el marco de toda pantalla: encabezado, menú principal, franja sin conexión y el contenido de la ruta. Es un [diseño adaptable](GLOSARIO-TECNICO.md) que se piensa primero para el celular.
+
+**Cómo funciona aquí.**
+- **Menú.** Cada opción tiene un ícono SVG en línea y su nombre. Un botón de hamburguesa en el encabezado abre y cierra el menú en celular y en computador. Por debajo de 768 px, el [punto de quiebre](GLOSARIO-TECNICO.md) `md` de Bootstrap, el menú es una lista bajo el encabezado que empieza cerrada, aparece con una animación corta y se cierra al elegir una opción. Desde 768 px es una barra lateral que empieza abierta; contraída, queda angosta con solo los íconos, y el nombre de cada opción sigue en el árbol de accesibilidad y como texto emergente. El cambio de ancho dura 0,25 s, los nombres se desvanecen antes de que la barra se angoste y aparecen cuando ya hay espacio, y nada se anima si el sistema pide [menos movimiento](GLOSARIO-TECNICO.md). El botón y cada opción tienen un [área táctil](GLOSARIO-TECNICO.md) de al menos 48 px. Cada requisito agrega la opción de su pantalla con su ícono.
+- **Estilo.** Las opciones van en texto oscuro y seminegrita (no como enlaces azules), con fondo al pasar el puntero y la opción activa resaltada con una franja de color. Encabezado, menú y contenido se separan del fondo gris con sombras suaves; el contenido va en una tarjeta blanca con bordes redondeados.
+- **Estado de conexión.** `ConnectionStatusService` (`core/connection`) arranca con [`navigator.onLine`](GLOSARIO-TECNICO.md), escucha los eventos `online` y `offline` de la ventana y expone `online` como signal de solo lectura. Mientras es falso, el layout muestra arriba, fija al desplazarse, la franja "Sin conexión a internet. Nada se guardará hasta que vuelva la conexión.", dentro de una región `role="status"` que los lectores de pantalla anuncian.
+- **Botón Guardar.** Una página puede usar `core/connection`, y solo eso de `core`, para desactivar Guardar con `!online() || saving`. ESLint lo verifica.
+- **Nunca se da por guardado.** El navegador puede decir que hay conexión sin llegar al servidor. Por eso la defensa real es otra: una solicitud sin respuesta llega como `NETWORK_ERROR` ([2.5](#25-errores-de-la-api-problem-details-y-códigos-estables)), el formulario conserva lo escrito y el usuario decide reintentar con la misma clave de idempotencia ([3.6](#36-idempotencia)).
+- **Sin modo sin conexión.** No hay [service worker](GLOSARIO-TECNICO.md) ni manifiesto, y nada se guarda en el navegador para enviarlo después. `online-only.spec.ts` y la prueba de principio a fin lo comprueban.
+
+**Por qué no un modo sin conexión.** Guardar ventas en el teléfono y sincronizarlas después obliga a resolver conflictos de inventario, de caja y de numeración entre dispositivos. SPEC lo deja fuera del MVP; avisar y no dar nada por guardado es más simple y no engaña al usuario.
+
+**Por qué un menú con hamburguesa y no una barra inferior.** Una barra inferior cabe con 4 o 5 opciones, y el MVP tendrá unos 8 módulos. La lista desplegable crece sin achicar los botones. En computador, la barra angosta con íconos deja más espacio a tablas y formularios sin esconder la navegación.
+
+**Por qué íconos SVG en línea y no una biblioteca de íconos.** Hoy hay pocos íconos; dibujarlos como trazos de 24 × 24 evita una dependencia nueva y un archivo de fuente. Si llegan a ser muchos, se evalúa Bootstrap Icons.
+
+> **Dilo así:** "La interfaz se diseña primero para el celular: botón de hamburguesa que abre y cierra el menú, lista desplegable en celular y barra lateral desde 768 px, con áreas táctiles de 48 px. Un servicio expone el estado de conexión como signal, el layout avisa mientras no hay red y nada se da por guardado sin la respuesta del servidor. No hay modo sin conexión: es una decisión de alcance, no un olvido."
+
+**Conceptos clave:** diseño primero para celular, puntos de quiebre, área táctil mínima, barra lateral contraída a íconos, `prefers-reduced-motion`, `navigator.onLine` y sus límites, región viva (`aria-live`), por qué un modo sin conexión es un problema de sincronización.
 
 ---
 
