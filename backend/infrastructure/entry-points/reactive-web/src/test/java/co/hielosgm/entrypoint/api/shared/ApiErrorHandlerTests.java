@@ -2,10 +2,10 @@ package co.hielosgm.entrypoint.api.shared;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import co.hielosgm.model.idempotency.IdempotencyKey;
-import co.hielosgm.model.idempotency.IdempotencyKeyReusedException;
-import co.hielosgm.model.shared.BusinessRuleException;
-import co.hielosgm.model.shared.ErrorCode;
+import co.hielosgm.model.idempotency.value.IdempotencyKeyValue;
+import co.hielosgm.model.idempotency.exception.IdempotencyKeyReusedException;
+import co.hielosgm.model.shared.exception.BusinessRuleException;
+import co.hielosgm.model.shared.enums.ErrorCode;
 import com.jayway.jsonpath.JsonPath;
 import java.util.Arrays;
 import java.util.UUID;
@@ -38,7 +38,7 @@ class ApiErrorHandlerTests {
     private final ApiErrorHandler handler = new ApiErrorHandler(ServerCodecConfigurer.create());
 
     static Stream<Arguments> errors() {
-        IdempotencyKey key = new IdempotencyKey(UUID.fromString("7f3c2a9e-1b4d-4c8e-9a6f-2d5e8b1c0a73"));
+        IdempotencyKeyValue key = new IdempotencyKeyValue(UUID.fromString("7f3c2a9e-1b4d-4c8e-9a6f-2d5e8b1c0a73"));
         return Stream.of(
                 Arguments.of(new ServerWebInputException(INTERNAL_DETAIL), 400, "INVALID_REQUEST"),
                 Arguments.of(new ResponseStatusException(HttpStatus.NOT_FOUND, INTERNAL_DETAIL), 404,

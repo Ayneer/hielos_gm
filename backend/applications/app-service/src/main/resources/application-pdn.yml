@@ -1,0 +1,7 @@
+# FR-ACC-009: profile pdn, production (ADR-001, section 6). The database, the initial administrator
+# and the public address come only from variables, without defaults. Only pdn sends real emails; the
+# mode smtp is not implemented until the deployment ADR chooses the mail provider, so pdn does not
+# start yet (MailConfiguration).
+app:
+  mail:
+    mode: smtp

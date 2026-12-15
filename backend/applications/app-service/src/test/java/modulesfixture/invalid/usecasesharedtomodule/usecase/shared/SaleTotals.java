@@ -1,6 +1,6 @@
 package modulesfixture.invalid.usecasesharedtomodule.usecase.shared;
 
-import modulesfixture.invalid.usecasesharedtomodule.model.sales.Sale;
+import modulesfixture.invalid.usecasesharedtomodule.model.sales.entity.Sale;
 
 /**
  * The shared package of the use cases depends on a business module.

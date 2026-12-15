@@ -16,9 +16,9 @@ Cada README de proyecto tiene los requisitos del equipo, los comandos para ejecu
 
 ## Arquitectura
 
-Monolito modular con Clean Architecture dentro de cada módulo, PostgreSQL (R2DBC y Flyway), API JSON bajo `/api/v1` y correos reales solo en entornos productivos. Detalle y alternativas en [ADR-001](docs/adr/ADR-001-arquitectura-base.md); índice de decisiones en [docs/adr](docs/adr/README.md).
+Monolito modular con Clean Architecture dentro de cada módulo, PostgreSQL (R2DBC y Flyway), API JSON bajo `/api/v1` y correos reales solo en producción (perfiles `dev`, `qa` y `pdn`, [ADR-006](docs/adr/ADR-006-administrador-inicial-y-enlaces.md)). Detalle y alternativas en [ADR-001](docs/adr/ADR-001-arquitectura-base.md); índice de decisiones en [docs/adr](docs/adr/README.md).
 
-En local, el backend también usa un PostgreSQL real levantado con Docker Compose desde `compose.yaml` y el perfil `local` de Spring; los pasos están en el [README del backend](backend/README.md#base-de-datos-postgresql). Las pruebas del backend usan PostgreSQL con Testcontainers, así que necesitan Docker en ejecución.
+En local, el backend también usa un PostgreSQL real levantado con Docker Compose desde `compose.yaml` y el perfil `dev` de Spring; los pasos están en el [README del backend](backend/README.md#base-de-datos-postgresql). Las pruebas del backend usan PostgreSQL con Testcontainers, así que necesitan Docker en ejecución.
 
 ## Comandos principales
 
@@ -34,7 +34,7 @@ cd backend
 | Acción | Comando |
 |---|---|
 | Levantar PostgreSQL local (desde la raíz del repositorio) | `docker compose up -d` |
-| Ejecutar en local (http://localhost:8080) | `./gradlew bootRun --args='--spring.profiles.active=local'` |
+| Ejecutar en local (http://localhost:8080) | `./gradlew bootRun --args='--spring.profiles.active=dev'` |
 | Probar | `./gradlew test` |
 | Probar con cobertura y umbral de 80 % | `./gradlew check` |
 | Construir con todas las verificaciones | `./gradlew build` |

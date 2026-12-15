@@ -2,6 +2,7 @@
 
 **Estado:** aceptado  
 **Fecha:** 2026-12-14  
+**Cambios:** 2026-12-15, [ADR-007](ADR-007-modelo-por-tipo-de-pieza.md) ubica `ErrorCode` en `model.shared.enums` y `BusinessRuleException` en `model.shared.exception`; la decisión no cambia.  
 **Amplía:** [ADR-001, sección 3](ADR-001-arquitectura-base.md#3-comunicación-frontendbackend) (errores con código estable) y [ADR-004, secciones 2 y 3](ADR-004-estructura-scaffold-backend.md#2-paquetes-y-módulos-de-negocio) (el módulo `shared` ya no es solo del modelo).  
 **Requisitos relacionados:** [NFR-UX-001](../requisitos/00-no-funcionales.md#nfr-ux-001--interfaz-en-español-y-conceptos-separados), [NFR-MNT-001](../requisitos/00-no-funcionales.md#nfr-mnt-001--idioma-técnico-y-de-documentación), [NFR-MNT-002](../requisitos/00-no-funcionales.md#nfr-mnt-002--módulos-con-límites-de-dominio-claros), [NFR-DATA-002](../requisitos/00-no-funcionales.md#nfr-data-002--consistencia-transaccional), [NFR-DATA-003](../requisitos/00-no-funcionales.md#nfr-data-003--reintentos-sin-duplicados), [NFR-SEC-004](../requisitos/00-no-funcionales.md#nfr-sec-004--trazabilidad-de-acciones)
 
@@ -32,7 +33,7 @@ El contrato está en los esquemas `Problem` y `ErrorCode` y en las respuestas `I
 
 ### 2. Códigos
 
-Los códigos son el enum `ErrorCode` de `model.shared`, igual a la lista del esquema `ErrorCode` (una prueba lo verifica). Un código publicado no cambia de nombre ni de significado.
+Los códigos son el enum `ErrorCode` de `model.shared.enums`, igual a la lista del esquema `ErrorCode` (una prueba lo verifica). Un código publicado no cambia de nombre ni de significado.
 
 | Código | Estado | Cuándo |
 |---|---|---|
@@ -42,7 +43,7 @@ Los códigos son el enum `ErrorCode` de `model.shared`, igual a la lista del esq
 | `CONCURRENT_MODIFICATION` | 409 | Otra persona cambió el registro desde que se leyó (`OptimisticLockingFailureException`, `NFR-DATA-002`). |
 | `INTERNAL_ERROR` | 500 | Cualquier otro error. |
 
-- Cada regla de negocio que el usuario pueda romper es una subclase de `BusinessRuleException` (`model.shared`, solo Java) con su `ErrorCode`. Un requisito funcional que agregue una regla agrega su código al enum, al esquema y a la tabla de textos. Su estado HTTP se decide con ese requisito.
+- Cada regla de negocio que el usuario pueda romper es una subclase de `BusinessRuleException` (`model.shared.exception`, solo Java) con su `ErrorCode`. Un requisito funcional que agregue una regla agrega su código al enum, al esquema y a la tabla de textos. Su estado HTTP se decide con ese requisito.
 - Un argumento inválido que solo un error de programación puede producir sigue siendo `IllegalArgumentException` y responde `INTERNAL_ERROR`. Es el caso de un evento de auditoría inválido: lo arma el propio caso de uso, no el usuario, y la transacción se deshace. Lo que el usuario sí escribe, como el motivo de una corrección, lo valida antes el caso de uso funcional con su propio código.
 
 ### 3. Traductor global

@@ -13,11 +13,13 @@ Los términos técnicos se definen en el [glosario técnico](../GLOSARIO-TECNICO
 | [ADR-003](ADR-003-almacenamiento-contrasenas.md) | Almacenamiento de contraseñas con Argon2id | aceptado | 2026-12-10 |
 | [ADR-004](ADR-004-estructura-scaffold-backend.md) | Estructura del backend según el scaffold de Bancolombia (reemplaza la parte backend de la sección 2 de ADR-001) | aceptado; ampliado por ADR-005 (`shared` por capa) | 2026-12-14 |
 | [ADR-005](ADR-005-errores-api-y-shared-por-capa.md) | Errores de la API con código estable y `shared` por capa | aceptado | 2026-12-14 |
+| [ADR-006](ADR-006-administrador-inicial-y-enlaces.md) | Administrador inicial, enlaces de contraseña y ambientes `dev`, `qa` y `pdn` | aceptado | 2026-12-15 |
+| [ADR-007](ADR-007-modelo-por-tipo-de-pieza.md) | Modelo del backend segmentado por tipo de pieza (`entity`, `value`, `enums`, `exception`, `gateways/repository`, `gateways/service`) | aceptado | 2026-12-15 |
 
 ADR pendientes:
 
 - Autenticación y sesión (antes de `FR-ACC-001`). El almacenamiento de contraseñas ya está decidido en [ADR-003](ADR-003-almacenamiento-contrasenas.md).
-- Despliegue en AWS: alojamiento, copias, monitoreo, proveedor de correo y tarea programada de cotizaciones (antes de `NFR-OPS-002`).
+- Despliegue en AWS: alojamiento, copias, monitoreo, proveedor de correo y tarea programada de cotizaciones (antes de `NFR-OPS-002`). Hasta que elija el proveedor de correo, el perfil `pdn` no arranca ([ADR-006](ADR-006-administrador-inicial-y-enlaces.md#5-correo-por-modo)).
 
 ## Estados
 

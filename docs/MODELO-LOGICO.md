@@ -80,10 +80,10 @@ erDiagram
 
 | Entidad | Campos principales | Reglas |
 |---|---|---|
-| `Organization` | `id`, `name`, `settings` (perfil y datos adicionales de comprobantes), `status` | Una organización inicial; preparada para aislar futuros clientes si se decide ofrecer el producto como SaaS. |
+| `Organization` | `id`, `name?`, `settings` (perfil y datos adicionales de comprobantes), `status` | Una organización inicial; preparada para aislar futuros clientes si se decide ofrecer el producto como SaaS. La instalación la crea sin nombre; el nombre llega con el perfil del negocio. |
 | `Site` | `id`, `organizationId`, `name`, `status` | Cada operación y movimiento pertenece a una sede; los informes agregan sedes seleccionadas. Una sede puede tener varios almacenamientos configurables. |
 | `StorageLocation` | `id`, `siteId`, `name`, `inventoryUnit`, `capacity`, `status` | Almacenamiento físico dentro de una sede, con unidad y capacidad propias. Solo admite inventario de productos cuya unidad sea compatible; salvo en migración `OPEN` no se excede su capacidad; no se puede reducir su capacidad por debajo de las existencias asignadas. |
-| `User` | `id`, `organizationId`, `name`, `email`, `passwordHash?`, `status`, `createdAt` | El Administrador inicial se provisiona con nombre y correo obligatorios y crea su contraseña mediante un enlace enviado al correo. Nunca almacenar contraseñas en texto plano. La baja lógica conserva auditoría e historial. |
+| `User` | `id`, `organizationId`, `name`, `email`, `passwordHash?`, `status` (`PENDING_PASSWORD`/`ACTIVE`), `createdAt` | El Administrador inicial se provisiona con nombre y correo obligatorios y crea su contraseña mediante un enlace enviado al correo. Sin contraseña el usuario queda `PENDING_PASSWORD` y no puede iniciar sesión; al crearla pasa a `ACTIVE`. El correo es único. Nunca almacenar contraseñas en texto plano. La baja lógica conserva auditoría e historial. |
 | `Role` | `id`, `organizationId`, `name`, `scope` (`ORGANIZATION`/`SITE`), `status` | El rol Administrador tiene alcance de organización, incluidas sedes futuras; los roles adicionales son de sede. |
 | `Permission` | `code`, `name`, `description` | Catálogo fijo de la aplicación; no se crean permisos arbitrarios. |
 | `RolePermission` | `roleId`, `permissionCode` | Asigna permisos predefinidos a un rol; cambios auditados. |

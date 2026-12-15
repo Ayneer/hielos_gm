@@ -1,10 +1,10 @@
 package co.hielosgm.usecase.idempotency;
 
-import co.hielosgm.model.idempotency.IdempotencyKeyReusedException;
-import co.hielosgm.model.idempotency.IdempotencyRecord;
-import co.hielosgm.model.idempotency.StoredOutcome;
-import co.hielosgm.model.idempotency.gateways.IdempotencyRecordRepository;
-import co.hielosgm.model.idempotency.gateways.RequestFingerprintGateway;
+import co.hielosgm.model.idempotency.exception.IdempotencyKeyReusedException;
+import co.hielosgm.model.idempotency.entity.IdempotencyRecord;
+import co.hielosgm.model.idempotency.value.StoredOutcomeValue;
+import co.hielosgm.model.idempotency.gateways.repository.IdempotencyRecordRepository;
+import co.hielosgm.model.idempotency.gateways.service.RequestFingerprintService;
 import java.util.Optional;
 import java.util.function.Supplier;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,9 +25,9 @@ import reactor.core.publisher.Mono;
 public class ApplyIdempotencyUseCase {
 
     private final IdempotencyRecordRepository records;
-    private final RequestFingerprintGateway fingerprints;
+    private final RequestFingerprintService fingerprints;
 
-    public ApplyIdempotencyUseCase(IdempotencyRecordRepository records, RequestFingerprintGateway fingerprints) {
+    public ApplyIdempotencyUseCase(IdempotencyRecordRepository records, RequestFingerprintService fingerprints) {
         this.records = records;
         this.fingerprints = fingerprints;
     }
@@ -66,7 +66,7 @@ public class ApplyIdempotencyUseCase {
                         : Mono.error(new IdempotencyKeyReusedException(record.key())));
     }
 
-    private static boolean sameRequest(IdempotencyRecord record, StoredOutcome<?> stored) {
+    private static boolean sameRequest(IdempotencyRecord record, StoredOutcomeValue<?> stored) {
         return record.sameRequestAs(stored.record());
     }
 }

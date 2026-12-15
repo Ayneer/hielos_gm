@@ -20,7 +20,8 @@ import java.util.Set;
  * (ADR-004) is annotated with {@code @Transactional}, and driven adapters and entry points never are. The transaction
  * travels in the Reactor context of the flow, so nothing may subscribe to a {@code Mono} or a
  * {@code Flux} on its own: such a subscription would run outside the transaction. WebFlux is the one
- * that subscribes.
+ * that subscribes. The only exception is a startup task of the configuration ({@code ApplicationRunner}),
+ * which waits once for its flow before the server takes requests (FR-ACC-009, ADR-006).
  */
 final class TransactionRules {
 
@@ -30,6 +31,7 @@ final class TransactionRules {
             "reactor.core.publisher.Flux");
     private static final Set<String> SUBSCRIBING_METHODS = Set.of("subscribe", "block", "blockOptional",
             "blockFirst", "blockLast", "toFuture", "toStream", "toIterable");
+    private static final String STARTUP_RUNNER = "org.springframework.boot.ApplicationRunner";
     private static final Set<String> LAYERS_WITHOUT_TRANSACTION = Set.of(ScaffoldLocation.DRIVEN_ADAPTER,
             ScaffoldLocation.ENTRY_POINT);
 
@@ -47,7 +49,15 @@ final class TransactionRules {
                 rule("transactionOutsideUseCase", root, "keep @Transactional out of driven adapters and entry points",
                         TransactionRules::transactionalElements),
                 rule("noOwnSubscription", root, "leave the subscription to WebFlux",
-                        (type, layer) -> ownSubscriptions(type)));
+                        (type, layer) -> isStartupRunner(type, layer) ? List.of() : ownSubscriptions(type)));
+    }
+
+    /**
+     * FR-ACC-009 (ADR-006): a startup task of the configuration runs once, before the server takes
+     * requests, and may wait for its flow; nothing else may.
+     */
+    private static boolean isStartupRunner(JavaClass type, String layer) {
+        return ScaffoldLocation.CONFIG.equals(layer) && type.isAssignableTo(STARTUP_RUNNER);
     }
 
     private static boolean isUseCase(JavaClass type, String layer) {

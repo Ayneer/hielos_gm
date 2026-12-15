@@ -1,7 +1,7 @@
 package modulesfixture.invalid.entrypointtogateway.entrypoint.api.sales;
 
-import modulesfixture.invalid.entrypointtogateway.model.sales.Sale;
-import modulesfixture.invalid.entrypointtogateway.model.sales.gateways.SaleRepository;
+import modulesfixture.invalid.entrypointtogateway.model.sales.entity.Sale;
+import modulesfixture.invalid.entrypointtogateway.model.sales.gateways.repository.SaleRepository;
 
 /**
  * A handler that skips the use case and uses the gateway.

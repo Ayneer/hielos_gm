@@ -1,7 +1,7 @@
 package co.hielosgm.entrypoint.api.shared;
 
-import co.hielosgm.model.shared.BusinessRuleException;
-import co.hielosgm.model.shared.ErrorCode;
+import co.hielosgm.model.shared.exception.BusinessRuleException;
+import co.hielosgm.model.shared.enums.ErrorCode;
 import java.net.URI;
 import java.util.EnumMap;
 import java.util.List;

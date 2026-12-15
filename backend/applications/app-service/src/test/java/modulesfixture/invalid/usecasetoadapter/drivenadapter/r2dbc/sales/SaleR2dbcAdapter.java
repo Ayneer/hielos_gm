@@ -1,7 +1,7 @@
 package modulesfixture.invalid.usecasetoadapter.drivenadapter.r2dbc.sales;
 
-import modulesfixture.invalid.usecasetoadapter.model.sales.Sale;
-import modulesfixture.invalid.usecasetoadapter.model.sales.gateways.SaleRepository;
+import modulesfixture.invalid.usecasetoadapter.model.sales.entity.Sale;
+import modulesfixture.invalid.usecasetoadapter.model.sales.gateways.repository.SaleRepository;
 
 /**
  * Adapter of the module sales.

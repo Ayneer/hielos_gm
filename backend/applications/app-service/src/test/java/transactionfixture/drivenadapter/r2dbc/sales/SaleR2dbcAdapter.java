@@ -3,9 +3,9 @@ package transactionfixture.drivenadapter.r2dbc.sales;
 import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
-import transactionfixture.model.sales.Sale;
-import transactionfixture.model.sales.SaleStatus;
-import transactionfixture.model.sales.gateways.SaleRepository;
+import transactionfixture.model.sales.entity.Sale;
+import transactionfixture.model.sales.enums.SaleStatus;
+import transactionfixture.model.sales.gateways.repository.SaleRepository;
 
 /**
  * Sales with R2DBC; the column {@code version} protects the state from lost updates.

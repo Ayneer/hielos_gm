@@ -1,8 +1,8 @@
 package modulesfixture.valid.drivenadapter.r2dbc.sales;
 
-import modulesfixture.valid.model.sales.Sale;
-import modulesfixture.valid.model.sales.gateways.SaleRepository;
-import modulesfixture.valid.model.shared.Money;
+import modulesfixture.valid.model.sales.entity.Sale;
+import modulesfixture.valid.model.sales.gateways.repository.SaleRepository;
+import modulesfixture.valid.model.shared.value.MoneyValue;
 import org.springframework.r2dbc.core.DatabaseClient;
 import reactor.core.publisher.Mono;
 
@@ -21,6 +21,6 @@ public class SaleR2dbcAdapter implements SaleRepository {
     public Mono<Sale> save(Sale sale) {
         SaleRow row = new SaleRow(sale.id(), sale.total().amount());
         return client.sql("INSERT INTO sale VALUES (:id)").bind("id", row.id()).then()
-                .thenReturn(new Sale(row.id(), new Money(row.total())));
+                .thenReturn(new Sale(row.id(), new MoneyValue(row.total())));
     }
 }

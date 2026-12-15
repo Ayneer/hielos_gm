@@ -15,6 +15,8 @@ dependencies {
     "implementation"(project(":r2dbc-postgresql"))
     "implementation"(project(":request-fingerprint"))
     "implementation"(project(":password-hasher"))
+    "implementation"(project(":password-token"))
+    "implementation"(project(":mail-log"))
     "implementation"(project(":reactive-web"))
 
     "implementation"("org.springframework.boot:spring-boot-starter-webflux")

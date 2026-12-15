@@ -2,9 +2,9 @@ package idempotencyfixture.usecase.sales;
 
 import co.hielosgm.usecase.idempotency.ApplyIdempotencyCommand;
 import co.hielosgm.usecase.idempotency.ApplyIdempotencyUseCase;
-import idempotencyfixture.model.sales.Sale;
-import idempotencyfixture.model.sales.gateways.SaleCheckpointGateway;
-import idempotencyfixture.model.sales.gateways.SaleRepository;
+import idempotencyfixture.model.sales.entity.Sale;
+import idempotencyfixture.model.sales.gateways.service.SaleCheckpointService;
+import idempotencyfixture.model.sales.gateways.repository.SaleRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Map;
@@ -22,11 +22,11 @@ public class RegisterSaleUseCase {
 
     private final ApplyIdempotencyUseCase applyIdempotency;
     private final SaleRepository sales;
-    private final SaleCheckpointGateway checkpoints;
+    private final SaleCheckpointService checkpoints;
     private final Clock clock;
 
     public RegisterSaleUseCase(ApplyIdempotencyUseCase applyIdempotency, SaleRepository sales,
-            SaleCheckpointGateway checkpoints, Clock clock) {
+            SaleCheckpointService checkpoints, Clock clock) {
         this.applyIdempotency = applyIdempotency;
         this.sales = sales;
         this.checkpoints = checkpoints;
@@ -47,7 +47,7 @@ public class RegisterSaleUseCase {
     private Mono<SaleResult> register(RegisterSaleCommand command) {
         Sale sale = new Sale(null, command.organizationId(), command.customer(), command.amount(), Instant.now(clock));
         return sales.save(sale)
-                .flatMap(saved -> checkpoints.check(SaleCheckpointGateway.SALE_SAVED).thenReturn(saved))
+                .flatMap(saved -> checkpoints.check(SaleCheckpointService.SALE_SAVED).thenReturn(saved))
                 .map(saved -> new SaleResult("OP-%06d".formatted(saved.id()), saved.customer(), saved.amount(),
                         saved.createdAt()));
     }

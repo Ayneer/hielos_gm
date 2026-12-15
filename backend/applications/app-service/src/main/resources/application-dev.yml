@@ -1,0 +1,22 @@
+# FR-ACC-009: profile dev, the computer of each member of the team (ADR-001, sections 5 and 6). It
+# replaces the profile local of NFR-DATA-002. The defaults match compose.yaml at the root of the
+# repository; the variables DB_URL, DB_USER, DB_PASSWORD, INITIAL_ADMIN_NAME, INITIAL_ADMIN_EMAIL and
+# APP_PUBLIC_URL still take precedence.
+spring:
+  r2dbc:
+    url: r2dbc:postgresql:${DB_URL://localhost:5432/hielos_gm}
+    username: ${DB_USER:hielos_gm}
+    password: ${DB_PASSWORD:hielos_gm_local}
+  flyway:
+    url: jdbc:postgresql:${DB_URL://localhost:5432/hielos_gm}
+    user: ${DB_USER:hielos_gm}
+    password: ${DB_PASSWORD:hielos_gm_local}
+app:
+  # The address of the frontend of ng serve.
+  public-url: ${APP_PUBLIC_URL:http://localhost:4200}
+  initial-administrator:
+    name: ${INITIAL_ADMIN_NAME:Administrador local}
+    email: ${INITIAL_ADMIN_EMAIL:admin@hielosgm.local}
+  mail:
+    # dev never sends emails: they go to the log, where the link is copied by hand.
+    mode: log

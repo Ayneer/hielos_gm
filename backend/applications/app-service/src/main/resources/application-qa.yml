@@ -1,0 +1,6 @@
+# FR-ACC-009: profile qa, the test environment (ADR-001, section 6). The database, the initial
+# administrator and the public address come only from variables, without defaults. The emails go to
+# the log while there is no mail service; MAIL_MODE changes it when there is one.
+app:
+  mail:
+    mode: ${MAIL_MODE:log}

@@ -35,13 +35,15 @@ El backend es un proyecto Gradle multimódulo con las carpetas del [scaffold de 
 
 | Carpeta | Subproyecto | Paquetes | Contiene |
 |---|---|---|---|
-| `domain/model` | `:model` | `co.hielosgm.model.<module>`, `.gateways`, `co.hielosgm.model.shared` | Entidades, objetos de valor y gateways (interfaces) |
+| `domain/model` | `:model` | `co.hielosgm.model.<module>.{entity,value,enums,exception}`, `.gateways.{repository,service}`, y lo mismo en `co.hielosgm.model.shared` ([ADR-007](../docs/adr/ADR-007-modelo-por-tipo-de-pieza.md)) | Entidades y objetos de valor (`record`), enums, excepciones y gateways (interfaces) |
 | `domain/usecase` | `:usecase` | `co.hielosgm.usecase.<module>`, `co.hielosgm.usecase.shared` | Casos de uso con `execute`, y sus `Command`, `Query` y `Result` |
 | `infrastructure/driven-adapters/r2dbc-postgresql` | `:r2dbc-postgresql` | `co.hielosgm.drivenadapter.r2dbc.<module>` | Gateways de repositorio con R2DBC y sus filas `*Row` |
 | `infrastructure/driven-adapters/request-fingerprint` | `:request-fingerprint` | `co.hielosgm.drivenadapter.fingerprint.<module>` | Huella de las solicitudes (`NFR-DATA-003`) |
 | `infrastructure/driven-adapters/password-hasher` | `:password-hasher` | `co.hielosgm.drivenadapter.argon2.<module>` | Hash Argon2id de las contraseñas (`NFR-SEC-001`) |
+| `infrastructure/driven-adapters/password-token` | `:password-token` | `co.hielosgm.drivenadapter.securerandom.<module>` | Tokens de los enlaces de contraseña con su hash SHA-256 (`FR-ACC-009`) |
+| `infrastructure/driven-adapters/mail-log` | `:mail-log` | `co.hielosgm.drivenadapter.log.<module>` | Correo escrito en el log, sin enviarlo, para `dev` y `qa` (`FR-ACC-009`) |
 | `infrastructure/entry-points/reactive-web` | `:reactive-web` | `co.hielosgm.entrypoint.api.<module>`, `co.hielosgm.entrypoint.api.shared` | `<Module>RouterRest` y `<Module>Handler` con sus DTO, desde el primer requisito funcional; `ApiErrorHandler`, que traduce los errores (`NFR-UX-001`) |
-| `applications/app-service` | `:app-service` | `co.hielosgm`, `co.hielosgm.config` | `MainApplication`, `UseCasesConfig`, `TimeConfiguration`, `application*.yml`, migraciones y las pruebas de integración y de convenciones |
+| `applications/app-service` | `:app-service` | `co.hielosgm`, `co.hielosgm.config` | `MainApplication`, `UseCasesConfig`, `TimeConfiguration`, `MailConfiguration`, `InitialAdministratorRunner`, `application*.yml`, migraciones y las pruebas de integración y de convenciones |
 
 Cada capa puede tener su paquete `shared` (`model.shared`, `usecase.shared`, `drivenadapter.<technology>.shared`, `entrypoint.<technology>.shared`) para reutilizar piezas dentro de ella, sin usar ningún módulo de negocio ([ADR-005](../docs/adr/ADR-005-errores-api-y-shared-por-capa.md#4-un-shared-por-capa)).
 
@@ -56,7 +58,7 @@ Desde `backend/`:
 | Acción | Linux y macOS | Windows |
 |---|---|---|
 | Levantar PostgreSQL local (desde la raíz del repositorio) | `docker compose up -d` | `docker compose up -d` |
-| Ejecutar en local | `./gradlew bootRun --args='--spring.profiles.active=local'` | `.\gradlew.bat bootRun --args='--spring.profiles.active=local'` |
+| Ejecutar en local (perfil `dev`) | `./gradlew bootRun --args='--spring.profiles.active=dev'` | `.\gradlew.bat bootRun --args='--spring.profiles.active=dev'` |
 | Probar | `./gradlew test` | `.\gradlew.bat test` |
 | Probar otra vez aunque nada haya cambiado | `./gradlew test --rerun` | `.\gradlew.bat test --rerun` |
 | Probar con cobertura y umbral de 80 % | `./gradlew check` | `.\gradlew.bat check` |
@@ -67,19 +69,19 @@ Desde `backend/`:
 
 ### Ejecutar
 
-Primero hay que levantar PostgreSQL (ver [Base de datos](#base-de-datos-postgresql)). Después, desde `backend/`, con el perfil `local`:
+Primero hay que levantar PostgreSQL (ver [Base de datos](#base-de-datos-postgresql)). Después, desde `backend/`, con el perfil `dev`:
 
 ```bash
-./gradlew bootRun --args='--spring.profiles.active=local'
+./gradlew bootRun --args='--spring.profiles.active=dev'
 ```
 
 ```powershell
-.\gradlew.bat bootRun --args='--spring.profiles.active=local'
+.\gradlew.bat bootRun --args='--spring.profiles.active=dev'
 ```
 
 La aplicación queda en http://localhost:8080 (puerto por defecto de Spring Boot; `application.yml` no lo cambia). Se detiene con `Ctrl+C`.
 
-Sin el perfil `local`, la aplicación exige las variables `DB_URL`, `DB_USER` y `DB_PASSWORD` y no arranca si falta alguna.
+Sin el perfil `dev`, la aplicación exige las variables `DB_URL`, `DB_USER` y `DB_PASSWORD` y no arranca si falta alguna. La primera vez, sobre una base vacía, crea el administrador inicial y escribe en el log el enlace para crear su contraseña (ver [Ambientes y administrador inicial](#ambientes-y-administrador-inicial)).
 
 ### Probar
 
@@ -279,41 +281,41 @@ No hace falta pasarlas a mano: Gradle las aplica a toda tarea de pruebas. Si una
 `./gradlew build` y `./gradlew check` también revisan el código de `main` y `test`, y fallan ante cualquier violación (`NFR-MNT-001` y `NFR-MNT-002`):
 
 - **Checkstyle** ([configuración](config/checkstyle/checkstyle.xml)): identificadores con las convenciones de Java y solo caracteres ASCII; comentarios sin tildes, `ñ`, `¿` ni `¡`; una lista de palabras comunes en español prohibida en identificadores y comentarios; sangría en múltiplos de 4 espacios sin tabuladores, sin `import *` ni imports sin usar, llaves obligatorias y líneas de hasta 120 caracteres. Los textos entre comillas no se revisan: ahí van los mensajes en español para el usuario. La lista de palabras es una heurística y no reemplaza la revisión de código. Reportes en `<subproyecto>/build/reports/checkstyle/main.html` y `test.html`.
-- **ArchUnit** (`LayerNamingRulesTests`): paquetes y sufijos de clase de [ADR-004](../docs/adr/ADR-004-estructura-scaffold-backend.md#4-nombres): interfaces `Repository` o `Gateway` en `model.<module>.gateways`; clases `UseCase` con un único método público `execute`, y sus `Command`, `Query` o `Result`, en `usecase`; `Adapter` en `drivenadapter` (y solo `Adapter` o `Row` en `drivenadapter.r2dbc`); `RouterRest`, `Handler`, `Request` o `Response` en `entrypoint`. Las clases de un `shared` no necesitan el sufijo de su capa, pero nunca llevan el de otra. No se usan `@RestController`, `Controller` ni `Service`.
+- **ArchUnit** (`LayerNamingRulesTests`): paquetes y sufijos de clase de [ADR-004](../docs/adr/ADR-004-estructura-scaffold-backend.md#4-nombres): en el modelo, `record` en `entity` y en `value` (con sufijo `Value`), `enum` en `enums` y excepciones en `exception`, e interfaces `Repository` en `gateways.repository` y `Service` en `gateways.service` ([ADR-007](../docs/adr/ADR-007-modelo-por-tipo-de-pieza.md)); clases `UseCase` con un único método público `execute`, y sus `Command`, `Query` o `Result`, en `usecase`; `Adapter` en `drivenadapter` (y solo `Adapter` o `Row` en `drivenadapter.r2dbc`); `RouterRest`, `Handler`, `Request` o `Response` en `entrypoint`. Las clases de un `shared` no necesitan el sufijo de su capa, pero nunca llevan el de otra. No se usan `@RestController`, `Controller` ni `Gateway`, y `Service` solo en `gateways.service`.
 - **Límites entre módulos** (`ModuleBoundaryRulesTests`): solo se permiten las dependencias entre capas y módulos de [ADR-004, secciones 2 y 3](../docs/adr/ADR-004-estructura-scaffold-backend.md#2-paquetes-y-módulos-de-negocio). De otro módulo solo se usan sus casos de uso y las entidades que devuelven, y solo desde `usecase` o `entrypoint`. Un `shared` sigue la dirección de las capas y nunca usa un módulo de negocio. Gradle ya impide, al compilar, que `domain` dependa de `infrastructure`.
 
 Para revisar solo el estilo, sin ejecutar las pruebas: `./gradlew checkstyleMain checkstyleTest` (en Windows, `.\gradlew.bat checkstyleMain checkstyleTest`).
 
-## Dinero: `Money`
+## Dinero: `MoneyValue`
 
-Todo importe en pesos colombianos se maneja con [`co.hielosgm.model.shared.Money`](domain/model/src/main/java/co/hielosgm/model/shared/Money.java) (`NFR-DATA-001`), nunca con `double` ni `float`. Es un objeto de valor inmutable sobre `BigDecimal` con escala fija 2 (centavos), y sigue la política del esquema `Money` del contrato [OpenAPI](../docs/openapi/hielos-gm.yaml):
+Todo importe en pesos colombianos se maneja con [`co.hielosgm.model.shared.value.MoneyValue`](domain/model/src/main/java/co/hielosgm/model/shared/value/MoneyValue.java) (`NFR-DATA-001`), nunca con `double` ni `float`. Es un objeto de valor inmutable sobre `BigDecimal` con escala fija 2 (centavos), y sigue la política del esquema `Money` del contrato [OpenAPI](../docs/openapi/hielos-gm.yaml):
 
 ```java
-Money price = Money.parse("37000.00");           // formato de la API: exactamente 2 decimales
-Money third = price.dividedBy(new BigDecimal("3")); // 12333.33: al centavo con HALF_UP
-Money charged = Money.parse("12333.50").roundToPeso(); // 12334.00: mitades hacia arriba
+MoneyValue price = MoneyValue.parse("37000.00");           // formato de la API: exactamente 2 decimales
+MoneyValue third = price.dividedBy(new BigDecimal("3")); // 12333.33: al centavo con HALF_UP
+MoneyValue charged = MoneyValue.parse("12333.50").roundToPeso(); // 12334.00: mitades hacia arriba
 String json = charged.toApiString();             // "12334.00"; el cero siempre es "0.00"
 ```
 
 - `plus` y `minus` son exactos; `times` y `dividedBy` redondean al centavo con `HALF_UP`.
 - `roundToPeso()` redondea al peso con `HALF_UP` (la mitad se aleja de cero). Cuándo se aplica al cobrar lo decide `FR-COST-006`.
-- `Money.parse` y `Money.of(BigDecimal)` rechazan más de 2 decimales en lugar de redondearlos. Las entradas inválidas, los nulos y la división por cero lanzan `IllegalArgumentException`.
-- Pruebas: `MoneyTests`, que también lee el contrato OpenAPI y comprueba que su patrón acepta las salidas de `Money`.
+- `MoneyValue.parse` y `MoneyValue.of(BigDecimal)` rechazan más de 2 decimales en lugar de redondearlos. Las entradas inválidas, los nulos y la división por cero lanzan `IllegalArgumentException`.
+- Pruebas: `MoneyValueTests`, que también lee el contrato OpenAPI y comprueba que su patrón acepta las salidas de `MoneyValue`.
 
-## Fechas: `BusinessTime`
+## Fechas: `BusinessTimeValue`
 
-Las fechas de negocio se calculan en `America/Bogota` (`NFR-DATA-005`), nunca con la zona del servidor ni con `LocalDateTime.now()`. [`co.hielosgm.model.shared.BusinessTime`](domain/model/src/main/java/co/hielosgm/model/shared/BusinessTime.java) recibe el `java.time.Clock` que registra [`TimeConfiguration`](src/main/java/co/hielosgm/TimeConfiguration.java) (el reloj del sistema en UTC); en las pruebas se usa `Clock.fixed`:
+Las fechas de negocio se calculan en `America/Bogota` (`NFR-DATA-005`), nunca con la zona del servidor ni con `LocalDateTime.now()`. [`co.hielosgm.model.shared.value.BusinessTimeValue`](domain/model/src/main/java/co/hielosgm/model/shared/value/BusinessTimeValue.java) recibe el `java.time.Clock` que registra [`TimeConfiguration`](src/main/java/co/hielosgm/TimeConfiguration.java) (el reloj del sistema en UTC); en las pruebas se usa `Clock.fixed`:
 
 ```java
-BusinessTime time = new BusinessTime(Clock.fixed(Instant.parse("2026-12-08T04:59:59Z"), ZoneOffset.UTC));
+BusinessTimeValue time = new BusinessTimeValue(Clock.fixed(Instant.parse("2026-12-08T04:59:59Z"), ZoneOffset.UTC));
 time.today();                                          // 2026-12-07: aún es 7 de diciembre en Bogotá
-BusinessTime.toApiString(time.now());                  // "2026-12-07T23:59:59-05:00"
-BusinessTime.endOfDay(LocalDate.parse("2026-12-07")); // 2026-12-08T05:00:00Z, exclusivo
-EventTime event = time.capture(effectiveAt);           // fecha efectiva y fecha de captura
+BusinessTimeValue.toApiString(time.now());                  // "2026-12-07T23:59:59-05:00"
+BusinessTimeValue.endOfDay(LocalDate.parse("2026-12-07")); // 2026-12-08T05:00:00Z, exclusivo
+EventTimeValue event = time.capture(effectiveAt);           // fecha efectiva y fecha de captura
 ```
 
 - Los formatos siguen los esquemas `BusinessDate` e `Instant` del contrato [OpenAPI](../docs/openapi/hielos-gm.yaml): `parseInstant` exige desfase y `parseDate` exige `AAAA-MM-DD` con un día que exista. Las entradas inválidas y los nulos lanzan `IllegalArgumentException`.
-- [`EventTime`](domain/model/src/main/java/co/hielosgm/model/shared/EventTime.java) guarda `effectiveAt` y `recordedAt` tal como llegan; las reglas sobre fechas futuras o retroactivas son de cada requisito.
+- [`EventTimeValue`](domain/model/src/main/java/co/hielosgm/model/shared/value/EventTimeValue.java) guarda `effectiveAt` y `recordedAt` tal como llegan; las reglas sobre fechas futuras o retroactivas son de cada requisito.
 - Pruebas: `BusinessTimeTests` (medianoche, fin de mes y de año, JVM en otra zona y contrato OpenAPI), `EventTimeTests` y `TimeConfigurationTests`.
 
 ## Base de datos: PostgreSQL
@@ -339,16 +341,16 @@ docker compose stop       # lo detiene y conserva los datos
 docker compose down -v    # lo borra junto con sus datos (volumen incluido)
 ```
 
-**Perfil `local`.** [`application-local.yml`](applications/app-service/src/main/resources/application-local.yml) da a las tres variables los valores de `compose.yaml`; si una variable existe en el entorno, gana la variable. Así, con Docker Compose arriba, basta con:
+**Perfil `dev`.** [`application-dev.yml`](applications/app-service/src/main/resources/application-dev.yml) da a las tres variables los valores de `compose.yaml`; si una variable existe en el entorno, gana la variable. Reemplaza al perfil `local` desde `FR-ACC-009`. Así, con Docker Compose arriba, basta con:
 
 ```powershell
 cd backend
-.\gradlew.bat bootRun --args='--spring.profiles.active=local'
+.\gradlew.bat bootRun --args='--spring.profiles.active=dev'
 ```
 
-Quien prefiera un PostgreSQL instalado en Windows puede usarlo cambiando solo las variables. `DatabaseConfigurationTests` comprueba que el perfil `local` coincide con `compose.yaml` y que las variables tienen prioridad.
+Quien prefiera un PostgreSQL instalado en Windows puede usarlo cambiando solo las variables. `DatabaseConfigurationTests` comprueba que el perfil `dev` coincide con `compose.yaml` y que las variables tienen prioridad.
 
-**Migraciones.** Las migraciones de la aplicación están en `applications/app-service/src/main/resources/db/migration` (`V1__descripcion.sql`, ...), y Flyway las aplica al arrancar. Cada tabla llega con el requisito que la necesita. La primera es `V1__create_idempotency_records.sql` (`NFR-DATA-003`), con el esquema `idempotency`; la segunda, `V2__create_audit_log.sql` (`NFR-SEC-004`), con el esquema `audit`.
+**Migraciones.** Las migraciones de la aplicación están en `applications/app-service/src/main/resources/db/migration` (`V1__descripcion.sql`, ...), y Flyway las aplica al arrancar. Cada tabla llega con el requisito que la necesita. La primera es `V1__create_idempotency_records.sql` (`NFR-DATA-003`), con el esquema `idempotency`; la segunda, `V2__create_audit_log.sql` (`NFR-SEC-004`), con el esquema `audit`; la tercera, `V3__create_organization.sql`, con el esquema `organization`, y la cuarta, `V4__create_access.sql`, con el esquema `access` (las dos de `FR-ACC-009`).
 
 ## Transacciones
 
@@ -356,7 +358,7 @@ Caja, inventario, saldos, estado y auditoría se confirman juntos o no se regist
 
 - **El caso de uso define la transacción.** Cada clase `*UseCase` lleva `@Transactional` (de `org.springframework.transaction.annotation`) en la clase. `drivenadapter` y `entrypoint` nunca lo usan. Spring Boot configura solo el `R2dbcTransactionManager` y el `TransactionalOperator`.
 - **Entre módulos, una sola transacción.** Cuando un caso de uso llama al caso de uso de otro módulo, la transacción abierta viaja en el contexto de Reactor y el otro módulo se une a ella. Si algo falla en cualquiera de los dos, se deshace todo.
-- **Nadie se suscribe por su cuenta.** En el código de producción no se llama a `subscribe`, `block`, `blockOptional`, `blockFirst`, `blockLast`, `toFuture`, `toStream` ni `toIterable` de `Mono` o `Flux`: un flujo suscrito aparte corre fuera de la transacción. Los casos de uso devuelven el `Mono` o el `Flux` y WebFlux se suscribe.
+- **Nadie se suscribe por su cuenta.** En el código de producción no se llama a `subscribe`, `block`, `blockOptional`, `blockFirst`, `blockLast`, `toFuture`, `toStream` ni `toIterable` de `Mono` o `Flux`: un flujo suscrito aparte corre fuera de la transacción. Los casos de uso devuelven el `Mono` o el `Flux` y WebFlux se suscribe. La única excepción es un `ApplicationRunner` de `co.hielosgm.config`, que espera su flujo una vez al arrancar, como `InitialAdministratorRunner` ([ADR-006](../docs/adr/ADR-006-administrador-inicial-y-enlaces.md#2-única-excepción-a-no-suscribirse)).
 - **Ediciones simultáneas:** bloqueo optimista con una columna `version` (`@Version` en la fila). Si otro usuario cambió el registro, el guardado falla con `OptimisticLockingFailureException` y se deshace toda la transacción. La API lo responde con 409 y el código `CONCURRENT_MODIFICATION` (ver [Errores de la API](#errores-de-la-api)).
 - **Descuentos de inventario o caja:** se lee la fila con `SELECT ... FOR UPDATE`, que la bloquea hasta el fin de la transacción, y una restricción `CHECK` en la tabla impide el saldo negativo como última defensa.
 
@@ -371,7 +373,7 @@ Caja, inventario, saldos, estado y auditoría se confirman juntos o no se regist
 
 Una solicitud repetida con la misma clave de idempotencia produce un solo efecto y devuelve el resultado original (`NFR-DATA-003`, [ADR-001, secciones 1, 3 y 4](../docs/adr/ADR-001-arquitectura-base.md#3-comunicación-frontendbackend)).
 
-- **Módulo `idempotency`.** Es dueño de la tabla `idempotency.idempotency_record`, con clave primaria `(organization_id, idempotency_key)`. Su API pública es `ApplyIdempotencyUseCase` (`domain/usecase`); el modelo y los gateways están en `co.hielosgm.model.idempotency` y los adaptadores en `drivenadapter.r2dbc.idempotency` y `drivenadapter.fingerprint.idempotency`.
+- **Módulo `idempotency`.** Es dueño de la tabla `idempotency.idempotency_record`, con clave primaria `(organization_id, idempotency_key)`. Su API pública es `ApplyIdempotencyUseCase` (`domain/usecase`); el modelo y los gateways están en `co.hielosgm.model.idempotency` (`entity`, `value`, `exception`, `gateways`) y los adaptadores en `drivenadapter.r2dbc.idempotency` y `drivenadapter.fingerprint.idempotency`.
 - **Cómo se usa.** El caso de uso que crea efectos (por ejemplo, registrar una venta) envuelve su operación, dentro de su propia transacción:
 
   ```java
@@ -384,7 +386,7 @@ Una solicitud repetida con la misma clave de idempotencia produce un solo efecto
   `requestData` son los datos de la solicitud sin la clave; su huella SHA-256 distingue un reintento de otra solicitud. El nombre de la operación es `<módulo>.<acción>`.
 - **Qué pasa por dentro.** `ApplyIdempotencyUseCase` se une a la transacción del caso de uso y reclama la clave con `INSERT ... ON CONFLICT DO NOTHING`. Si la obtiene, ejecuta la operación y guarda el resultado como `jsonb`, en la misma transacción. Si la clave ya estaba confirmada con la misma huella, devuelve el resultado guardado sin ejecutar nada. Si estaba con otra huella u otra operación, lanza `IdempotencyKeyReusedException`, que la API responde con 409 y el código `IDEMPOTENCY_KEY_REUSED`. Si otra transacción tiene la misma clave abierta, PostgreSQL hace esperar a la segunda hasta que la primera termine.
 - **Si la operación falla,** se deshace todo, también la clave, y el reintento se ejecuta de nuevo.
-- **En el `Handler`,** el encabezado es obligatorio y es un UUID: se lee con `request.headers().firstHeader(IdempotencyKey.HEADER)` y, si falta o no es un UUID, se lanza `ServerWebInputException`, que la API responde con 400 y el código `INVALID_REQUEST` (ver `SalesHandler` del ejemplo `idempotencyfixture`). El contrato está en el parámetro `IdempotencyKey` de [OpenAPI](../docs/openapi/hielos-gm.yaml).
+- **En el `Handler`,** el encabezado es obligatorio y es un UUID: se lee con `request.headers().firstHeader(IdempotencyKeyValue.HEADER)` y, si falta o no es un UUID, se lanza `ServerWebInputException`, que la API responde con 400 y el código `INVALID_REQUEST` (ver `SalesHandler` del ejemplo `idempotencyfixture`). El contrato está en el parámetro `IdempotencyKey` de [OpenAPI](../docs/openapi/hielos-gm.yaml).
 - **Las claves no vencen** en el MVP. `created_at` permite limpiarlas después si hace falta.
 
 **Cómo se verifica:** `ApplyIdempotencyUseCaseTests` (con dobles, sin base), `IdempotencyRecordTests`, `JsonRequestFingerprintAdapterTests`, `IdempotencyContractTests` (OpenAPI) e `IdempotencyTests`. Esta última corre contra PostgreSQL real con un módulo de ejemplo, `sales`, en `src/test/java/idempotencyfixture/`, y su tabla de la migración de prueba `src/test/resources/db/idempotencyfixture/`, en el esquema `sales_idempotency_fixture` con su propio historial de Flyway. Comprueba dos envíos simultáneos de la misma venta, el reintento, la misma clave con otra venta, el fallo a mitad de la venta, claves distintas, otra organización y el encabezado ausente o inválido.
@@ -409,6 +411,39 @@ Las acciones financieras, de inventario, de roles y las correcciones guardan act
 - **Inmutable.** `AuditLogRepository` solo tiene `append`, no hay endpoint y un trigger rechaza `UPDATE`, `DELETE` y `TRUNCATE` en `audit.audit_log`. Por eso las pruebas no vacían esa tabla: cada una usa sus propios registros.
 
 **Cómo se verifica:** `AuditEntryTests`, `AuditLogRepositoryTests`, `RecordAuditUseCaseTests` (con dobles, sin base) y `AuditLogTests`. Esta última corre contra PostgreSQL real con un módulo de ejemplo, `finance`, en `src/test/java/auditfixture/`, y su tabla de la migración de prueba `src/test/resources/db/auditfixture/`, en el esquema `finance_audit_fixture` con su propio historial de Flyway. Comprueba el evento de una corrección con actor, fecha, cambios y motivo, que solo guarda los campos cambiados, un evento por acción, que una acción que falla no deja evento ni cambio, y que `UPDATE`, `DELETE` y `TRUNCATE` se rechazan.
+
+## Ambientes y administrador inicial
+
+Hay tres perfiles de Spring ([ADR-006](../docs/adr/ADR-006-administrador-inicial-y-enlaces.md#4-ambientes-dev-qa-y-pdn)): `dev` para el equipo, `qa` para pruebas y `pdn` para producción. Se elige con `--spring.profiles.active=<perfil>` o con la variable `SPRING_PROFILES_ACTIVE`.
+
+| Variable | Qué es | `dev` (valor por defecto) | `qa` y `pdn` |
+|---|---|---|---|
+| `DB_URL`, `DB_USER`, `DB_PASSWORD` | Conexión a PostgreSQL (ver [Base de datos](#base-de-datos-postgresql)) | Los de `compose.yaml` | Obligatorias |
+| `INITIAL_ADMIN_NAME` | Nombre del administrador inicial | `Administrador local` | Obligatoria en una instalación nueva |
+| `INITIAL_ADMIN_EMAIL` | Correo del administrador inicial, que recibe el enlace | `admin@hielosgm.local` | Obligatoria en una instalación nueva |
+| `APP_PUBLIC_URL` | Dirección del frontend, base del enlace | `http://localhost:4200` | Obligatoria en una instalación nueva |
+| `MAIL_MODE` | Cómo sale el correo: `log` o `smtp` | Siempre `log` (no se lee) | `qa`: `log` por defecto; `pdn`: siempre `smtp` |
+
+- **Administrador inicial (`FR-ACC-009`).** Al arrancar, `InitialAdministratorRunner` llama a `ProvisionInitialAdministratorUseCase`. Si ningún usuario tiene el rol `ADMINISTRATOR`, crea en una sola transacción la organización (sin nombre hasta el perfil del negocio), el usuario sin contraseña (`PENDING_PASSWORD`, no puede iniciar sesión), el rol `ADMINISTRATOR` de organización, su asignación, el enlace y el evento de auditoría, y al final envía el correo. Si ya hay un administrador, no hace nada y no necesita las variables del administrador. Una instalación nueva sin datos válidos no arranca y el error nombra las variables.
+- **Enlace.** `{APP_PUBLIC_URL}/auth/create-password?token=<token>`, con un token aleatorio de 256 bits. La base guarda solo su SHA-256 en `access.password_reset_token`, con vencimiento a los 30 minutos. Usarlo llega con `FR-ACC-002`.
+- **Correo en `dev` y `qa`.** Con `MAIL_MODE=log`, `LogMailSenderAdapter` no envía nada: escribe en el log una entrada `Email not sent (app.mail.mode=log)` con el destinatario, el asunto y el texto con el enlace. En `dev` se copia el enlace desde la consola de `bootRun`.
+- **Correo en `pdn`.** `smtp` no está implementado hasta que el ADR de despliegue elija el proveedor, así que hoy `pdn` no arranca, a propósito. `MAIL_MODE` vacío o desconocido también impide arrancar.
+- **Revisar el administrador en `dev`.** Desde la raíz, `docker compose exec postgres psql -U hielos_gm -d hielos_gm` abre una consola de PostgreSQL dentro del contenedor (se sale con `\q`). Esta consulta muestra el administrador, su estado y su rol, y la siguiente, su enlace; el estado es `PENDING_PASSWORD` hasta que cree la contraseña:
+
+  ```sql
+  SELECT u.name, u.email, u.status, r.name AS role
+  FROM access.users u
+  JOIN access.user_site_role a ON a.user_id = u.id
+  JOIN access.role r ON r.id = a.role_id;
+
+  SELECT t.expires_at, t.used_at
+  FROM access.password_reset_token t
+  JOIN access.users u ON u.id = t.user_id;
+  ```
+
+- **Volver a empezar en `dev`.** Para provisionar de nuevo, se borra la base con `docker compose down -v` (desde la raíz) y se arranca otra vez.
+
+**Cómo se verifica:** `UserTests`, `PersonNameValueTests`, `EmailAddressValueTests`, `PublicUrlValueTests`, `RoleTests`, `PasswordLinkTokenValueTests`, `PasswordResetTokenTests`, `MailMessageValueTests`, `OrganizationTests` y `SystemActorTests` (modelo); `ProvisionInitialAdministratorUseCaseTests` y `CreateOrganizationUseCaseTests` (con dobles); `SecureRandomPasswordTokenAdapterTests` y `LogMailSenderAdapterTests`; `MailConfigurationTests` y `EnvironmentProfilesTests`; e `InitialAdministratorTests`, que arranca la aplicación completa sobre una base vacía propia en el PostgreSQL de Testcontainers y revisa la instalación nueva, el acceso bloqueado sin contraseña, el enlace del log contra el hash guardado, la auditoría, un segundo arranque sin cambios, el arranque sin datos y que un correo fallido no deja nada.
 
 ## Errores de la API
 
@@ -436,12 +471,12 @@ Toda respuesta de error tiene la misma forma: Problem Details (RFC 9457, `applic
 
 Las contraseñas se guardan solo como hash Argon2id y nunca aparecen en los logs (`NFR-SEC-001`, [ADR-003](../docs/adr/ADR-003-almacenamiento-contrasenas.md)).
 
-- **Hash.** Los casos de uso del módulo `access` usan `PasswordHasherGateway` (`model.access.gateways`): `hash(RawPassword)` devuelve algo como `$argon2id$v=19$m=19456,t=2,p=1$<sal>$<hash>`, y `matches(RawPassword, hash)` lo comprueba. `Argon2PasswordHasherAdapter` (subproyecto `:password-hasher`, paquete `drivenadapter.argon2.access`) lo calcula en `boundedElastic`, nunca en el event loop. Un hash ausente o dañado devuelve `false`.
-- **`RawPassword`.** Toda contraseña recibida se envuelve en `RawPassword.of(texto)` apenas entra al modelo. Su `toString()` es `***`, así que un comando o un error que la contenga no la muestra. No se guarda nunca.
+- **Hash.** Los casos de uso del módulo `access` usan `PasswordHasherService` (`model.access.gateways.service`): `hash(RawPasswordValue)` devuelve algo como `$argon2id$v=19$m=19456,t=2,p=1$<sal>$<hash>`, y `matches(RawPasswordValue, hash)` lo comprueba. `Argon2PasswordHasherAdapter` (subproyecto `:password-hasher`, paquete `drivenadapter.argon2.access`) lo calcula en `boundedElastic`, nunca en el event loop. Un hash ausente o dañado devuelve `false`.
+- **`RawPasswordValue`.** Toda contraseña recibida se envuelve en `RawPasswordValue.of(texto)` apenas entra al modelo. Su `toString()` es `***`, así que un comando o un error que la contenga no la muestra. No se guarda nunca.
 - **Filtro de logs.** `applications/app-service/src/main/resources/logback-spring.xml` repite la consola de Spring Boot, pero el mensaje pasa por `SensitiveDataMaskingConverter`, que reemplaza por `***` el valor de todo campo cuyo nombre contiene "password" (`password=…`, `newPassword: …`, `"password":"…"`). Es una red de seguridad: igual no se debe escribir una contraseña en el log. No cubre las trazas de excepciones.
 - **Log a archivo.** Si algún entorno usa `logging.file.name`, hay que agregar su appender en `logback-spring.xml`.
 
-**Cómo se verifica:** `RawPasswordTests`, `Argon2PasswordHasherAdapterTests` (formato y parámetros, sal, contraseñas incorrectas, hashes inválidos, sin bloqueos y tiempo), `SensitiveDataMaskingConverterTests` y `SensitiveDataLoggingTests`, que carga `logback-spring.xml` con el sistema de logs de Spring Boot y revisa la consola.
+**Cómo se verifica:** `RawPasswordValueTests`, `Argon2PasswordHasherAdapterTests` (formato y parámetros, sal, contraseñas incorrectas, hashes inválidos, sin bloqueos y tiempo), `SensitiveDataMaskingConverterTests` y `SensitiveDataLoggingTests`, que carga `logback-spring.xml` con el sistema de logs de Spring Boot y revisa la consola.
 
 ## Verificación automática
 

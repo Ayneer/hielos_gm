@@ -2,12 +2,12 @@ package co.hielosgm.usecase.idempotency;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import co.hielosgm.model.idempotency.IdempotencyKey;
-import co.hielosgm.model.idempotency.IdempotencyKeyReusedException;
-import co.hielosgm.model.idempotency.IdempotencyRecord;
-import co.hielosgm.model.idempotency.StoredOutcome;
-import co.hielosgm.model.idempotency.gateways.IdempotencyRecordRepository;
-import co.hielosgm.model.idempotency.gateways.RequestFingerprintGateway;
+import co.hielosgm.model.idempotency.value.IdempotencyKeyValue;
+import co.hielosgm.model.idempotency.exception.IdempotencyKeyReusedException;
+import co.hielosgm.model.idempotency.entity.IdempotencyRecord;
+import co.hielosgm.model.idempotency.value.StoredOutcomeValue;
+import co.hielosgm.model.idempotency.gateways.repository.IdempotencyRecordRepository;
+import co.hielosgm.model.idempotency.gateways.service.RequestFingerprintService;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -27,8 +27,8 @@ import reactor.test.StepVerifier;
 class ApplyIdempotencyUseCaseTests {
 
     private static final UUID ORGANIZATION = UUID.fromString("00000000-0000-0000-0000-000000000001");
-    private static final IdempotencyKey KEY =
-            new IdempotencyKey(UUID.fromString("7f3c2a9e-1b4d-4c8e-9a6f-2d5e8b1c0a73"));
+    private static final IdempotencyKeyValue KEY =
+            new IdempotencyKeyValue(UUID.fromString("7f3c2a9e-1b4d-4c8e-9a6f-2d5e8b1c0a73"));
     private static final String OPERATION = "sales.register-sale";
 
     private final InMemoryRecords records = new InMemoryRecords();
@@ -124,7 +124,7 @@ class ApplyIdempotencyUseCaseTests {
                 return Mono.just(false);
             }
         };
-        RequestFingerprintGateway fingerprints = Object::toString;
+        RequestFingerprintService fingerprints = Object::toString;
 
         StepVerifier.create(new ApplyIdempotencyUseCase(lost, fingerprints)
                         .execute(command("sale A"), String.class, () -> sale("OP-000001")))
@@ -172,9 +172,9 @@ class ApplyIdempotencyUseCaseTests {
         }
 
         @Override
-        public <T> Mono<StoredOutcome<T>> find(IdempotencyRecord record, Class<T> resultType) {
+        public <T> Mono<StoredOutcomeValue<T>> find(IdempotencyRecord record, Class<T> resultType) {
             return Mono.justOrEmpty(claimed.get(id(record)))
-                    .map(saved -> new StoredOutcome<>(saved, stored.get(id(record)).map(resultType::cast)));
+                    .map(saved -> new StoredOutcomeValue<>(saved, stored.get(id(record)).map(resultType::cast)));
         }
 
         private static List<Object> id(IdempotencyRecord record) {

@@ -1,6 +1,6 @@
 package idempotencyfixture.entrypoint.api.sales;
 
-import co.hielosgm.model.idempotency.IdempotencyKey;
+import co.hielosgm.model.idempotency.value.IdempotencyKeyValue;
 import idempotencyfixture.usecase.sales.RegisterSaleCommand;
 import idempotencyfixture.usecase.sales.RegisterSaleUseCase;
 import java.net.URI;
@@ -32,7 +32,7 @@ public class SalesHandler {
      * Registers the sale of the body once per idempotency key and answers 201 with the sale.
      */
     public Mono<ServerResponse> register(ServerRequest request) {
-        return Mono.fromSupplier(() -> new IdempotencyKey(uuidHeader(request, IdempotencyKey.HEADER)))
+        return Mono.fromSupplier(() -> new IdempotencyKeyValue(uuidHeader(request, IdempotencyKeyValue.HEADER)))
                 .zipWith(Mono.fromSupplier(() -> uuidHeader(request, ORGANIZATION_HEADER)))
                 .flatMap(keyAndOrganization -> request.bodyToMono(RegisterSaleRequest.class)
                         .flatMap(body -> registerSale.execute(new RegisterSaleCommand(keyAndOrganization.getT2(),

@@ -1,9 +1,9 @@
 package modulesfixture.valid.usecase.sales;
 
-import modulesfixture.valid.model.shared.Money;
+import modulesfixture.valid.model.shared.value.MoneyValue;
 
 /**
  * Result of the sample use case.
  */
-public record SaleResult(String saleId, Money total) {
+public record SaleResult(String saleId, MoneyValue total) {
 }

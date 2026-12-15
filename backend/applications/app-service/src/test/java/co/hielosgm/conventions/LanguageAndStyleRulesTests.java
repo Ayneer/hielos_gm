@@ -69,6 +69,8 @@ class LanguageAndStyleRulesTests {
     private static final List<Path> SUBPROJECTS = List.of(Path.of("domain", "model"), Path.of("domain", "usecase"),
             Path.of("infrastructure", "driven-adapters", "r2dbc-postgresql"),
             Path.of("infrastructure", "driven-adapters", "request-fingerprint"),
+            Path.of("infrastructure", "driven-adapters", "password-token"),
+            Path.of("infrastructure", "driven-adapters", "mail-log"),
             Path.of("infrastructure", "entry-points", "reactive-web"), Path.of("applications", "app-service"));
 
     @Test

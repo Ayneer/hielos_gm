@@ -2,14 +2,14 @@ package co.hielosgm;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import co.hielosgm.model.idempotency.IdempotencyKey;
-import co.hielosgm.model.idempotency.IdempotencyKeyReusedException;
+import co.hielosgm.model.idempotency.value.IdempotencyKeyValue;
+import co.hielosgm.model.idempotency.exception.IdempotencyKeyReusedException;
 import co.hielosgm.usecase.idempotency.ApplyIdempotencyCommand;
 import co.hielosgm.usecase.idempotency.ApplyIdempotencyUseCase;
 import idempotencyfixture.IdempotencyFixtureConfiguration;
 import idempotencyfixture.StepGate;
 import idempotencyfixture.entrypoint.api.sales.SalesHandler;
-import idempotencyfixture.model.sales.gateways.SaleCheckpointGateway;
+import idempotencyfixture.model.sales.gateways.service.SaleCheckpointService;
 import idempotencyfixture.usecase.sales.RegisterSaleCommand;
 import idempotencyfixture.usecase.sales.RegisterSaleUseCase;
 import java.math.BigDecimal;
@@ -86,13 +86,13 @@ class IdempotencyTests {
     @DisplayName("NFR-DATA-003: two simultaneous sends of the same sale save one sale and get the same response")
     void simultaneousSendsSaveOneSale() throws Exception {
         UUID key = UUID.randomUUID();
-        gate.holdAt(SaleCheckpointGateway.SALE_SAVED);
+        gate.holdAt(SaleCheckpointService.SALE_SAVED);
 
         CompletableFuture<EntityExchangeResult<String>> first = CompletableFuture.supplyAsync(() -> send(key, SALE));
-        gate.whenReached(SaleCheckpointGateway.SALE_SAVED).block(TIMEOUT);
+        gate.whenReached(SaleCheckpointService.SALE_SAVED).block(TIMEOUT);
         CompletableFuture<EntityExchangeResult<String>> second = CompletableFuture.supplyAsync(() -> send(key, SALE));
         waitUntilKeyInsertIsBlocked();
-        gate.release(SaleCheckpointGateway.SALE_SAVED);
+        gate.release(SaleCheckpointService.SALE_SAVED);
 
         EntityExchangeResult<String> firstResult = first.get(TIMEOUT.toSeconds(), TimeUnit.SECONDS);
         EntityExchangeResult<String> secondResult = second.get(TIMEOUT.toSeconds(), TimeUnit.SECONDS);
@@ -119,7 +119,7 @@ class IdempotencyTests {
     @Test
     @DisplayName("NFR-DATA-003: the same key with a different sale is rejected and nothing new is saved")
     void sameKeyDifferentSaleIsRejected() {
-        IdempotencyKey key = new IdempotencyKey(UUID.randomUUID());
+        IdempotencyKeyValue key = new IdempotencyKeyValue(UUID.randomUUID());
         StepVerifier.create(registerSale.execute(command(ORGANIZATION, key, "12500.00"))).expectNextCount(1)
                 .expectComplete().verify(TIMEOUT);
 
@@ -147,7 +147,7 @@ class IdempotencyTests {
     @DisplayName("NFR-DATA-003: a sale that fails halfway leaves no key, and its retry registers the sale once")
     void failedSaleLeavesNoKey() {
         UUID key = UUID.randomUUID();
-        gate.failOnceAt(SaleCheckpointGateway.SALE_SAVED);
+        gate.failOnceAt(SaleCheckpointService.SALE_SAVED);
 
         assertThat(send(key, SALE).getStatus().is5xxServerError()).isTrue();
         assertThat(count("sale")).isZero();
@@ -162,7 +162,7 @@ class IdempotencyTests {
     @DisplayName("NFR-DATA-003: an operation that returns nothing is saved once and its retry returns nothing")
     void emptyResultIsSavedOnce() {
         ApplyIdempotencyCommand command = new ApplyIdempotencyCommand(ORGANIZATION,
-                new IdempotencyKey(UUID.randomUUID()), "sales.close-day", "2026-12-09");
+                new IdempotencyKeyValue(UUID.randomUUID()), "sales.close-day", "2026-12-09");
         AtomicInteger runs = new AtomicInteger();
 
         for (int attempt = 0; attempt < 2; attempt++) {
@@ -188,7 +188,7 @@ class IdempotencyTests {
     @Test
     @DisplayName("NFR-DATA-003: the same key in another organization is another attempt")
     void keysAreUniquePerOrganization() {
-        IdempotencyKey key = new IdempotencyKey(UUID.randomUUID());
+        IdempotencyKeyValue key = new IdempotencyKeyValue(UUID.randomUUID());
 
         StepVerifier.create(registerSale.execute(command(ORGANIZATION, key, "12500.00"))
                         .zipWith(registerSale.execute(command(OTHER_ORGANIZATION, key, "12500.00"))))
@@ -217,7 +217,7 @@ class IdempotencyTests {
     @DisplayName("NFR-DATA-003: a key that is not a UUID is rejected with 400 and saves nothing")
     void invalidKeyIsRejected() {
         client.post().uri(SALES)
-                .header(IdempotencyKey.HEADER, "not-a-uuid")
+                .header(IdempotencyKeyValue.HEADER, "not-a-uuid")
                 .header(SalesHandler.ORGANIZATION_HEADER, ORGANIZATION.toString())
                 .header("Content-Type", "application/json")
                 .bodyValue(SALE)
@@ -229,7 +229,7 @@ class IdempotencyTests {
 
     private EntityExchangeResult<String> send(UUID key, String body) {
         return client.post().uri(SALES)
-                .header(IdempotencyKey.HEADER, key.toString())
+                .header(IdempotencyKeyValue.HEADER, key.toString())
                 .header(SalesHandler.ORGANIZATION_HEADER, ORGANIZATION.toString())
                 .header("Content-Type", "application/json")
                 .bodyValue(body)
@@ -243,7 +243,7 @@ class IdempotencyTests {
         return result.getResponseBody();
     }
 
-    private static RegisterSaleCommand command(UUID organization, IdempotencyKey key, String amount) {
+    private static RegisterSaleCommand command(UUID organization, IdempotencyKeyValue key, String amount) {
         return new RegisterSaleCommand(organization, key, "Ana", new BigDecimal(amount));
     }
 

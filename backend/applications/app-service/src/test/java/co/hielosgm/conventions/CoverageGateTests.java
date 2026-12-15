@@ -82,7 +82,7 @@ class CoverageGateTests {
 
         assertThat(buildScript).contains("apply(from = rootProject.file(\"gradle/coverage.gradle.kts\"))");
         for (String subproject : List.of(":model", ":usecase", ":r2dbc-postgresql", ":request-fingerprint",
-                ":reactive-web")) {
+                ":password-token", ":mail-log", ":reactive-web")) {
             assertThat(buildScript).contains("\"implementation\"(project(\"" + subproject + "\"))");
         }
         // No class may be left out of the measurement to reach the minimum: the rule reads exactly the

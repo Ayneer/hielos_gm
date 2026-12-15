@@ -1,8 +1,8 @@
 package conventionsfixture.valid.usecase.sales;
 
-import conventionsfixture.valid.model.sales.Sale;
-import conventionsfixture.valid.model.sales.gateways.ReceiptGateway;
-import conventionsfixture.valid.model.sales.gateways.SaleRepository;
+import conventionsfixture.valid.model.sales.entity.Sale;
+import conventionsfixture.valid.model.sales.gateways.service.ReceiptService;
+import conventionsfixture.valid.model.sales.gateways.repository.SaleRepository;
 
 /**
  * Sample use case: a single public method named execute.
@@ -10,9 +10,9 @@ import conventionsfixture.valid.model.sales.gateways.SaleRepository;
 public class RegisterSaleUseCase {
 
     private final SaleRepository sales;
-    private final ReceiptGateway receipts;
+    private final ReceiptService receipts;
 
-    public RegisterSaleUseCase(SaleRepository sales, ReceiptGateway receipts) {
+    public RegisterSaleUseCase(SaleRepository sales, ReceiptService receipts) {
         this.sales = sales;
         this.receipts = receipts;
     }

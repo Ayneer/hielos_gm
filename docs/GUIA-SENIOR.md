@@ -21,6 +21,7 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
    - [Gradle y el wrapper](#23-gradle-y-el-wrapper)
    - [Contraseñas: Argon2id y logs sin secretos](#24-contraseñas-argon2id-y-logs-sin-secretos)
    - [Errores de la API: Problem Details y códigos estables](#25-errores-de-la-api-problem-details-y-códigos-estables)
+   - [Administrador inicial y enlaces de contraseña](#26-administrador-inicial-y-enlaces-de-contraseña)
 3. [Datos](#3-datos)
    - [PostgreSQL](#31-postgresql)
    - [R2DBC](#32-r2dbc)
@@ -48,8 +49,8 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
    - [Verificación automática (CI)](#57-verificación-automática-ci)
 6. [Entorno local](#6-entorno-local)
    - [PostgreSQL con Docker Compose](#61-postgresql-con-docker-compose)
-   - [Perfil `local` y variables de entorno](#62-perfil-local-y-variables-de-entorno)
-   - [Correo por entorno: log y Mailpit](#63-correo-por-entorno-log-y-mailpit)
+   - [Perfiles `dev`, `qa` y `pdn` y variables de entorno](#62-perfiles-dev-qa-y-pdn-y-variables-de-entorno)
+   - [Correo por ambiente: modo `log` y `smtp`](#63-correo-por-ambiente-modo-log-y-smtp)
    - [Problema de `TEMP` en Windows](#64-problema-de-temp-en-windows)
 7. [Cómo mantener esta guía](#7-cómo-mantener-esta-guía)
 
@@ -92,7 +93,7 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
 1. `entrypoint.api.sales.SalesRouterRest` declara la ruta `POST /api/sales` con `RouterFunction` y se la entrega a `SalesHandler`.
 2. `SalesHandler` lee el `RegisterSaleRequest`, lo convierte en un `RegisterSaleCommand` y llama a `RegisterSaleUseCase.execute`.
 3. `usecase.sales.RegisterSaleUseCase` es una clase con un solo método público, `execute`: "registrar una venta". Coordina el modelo, define la transacción y usa gateways para lo externo. Es la API pública del módulo: otro módulo que necesite registrar una venta la llama igual.
-4. `model.sales.gateways.SaleRepository` es una interfaz: "guardar una venta". El caso de uso la usa sin saber cómo se guarda.
+4. `model.sales.gateways.repository.SaleRepository` es una interfaz: "guardar una venta". El caso de uso la usa sin saber cómo se guarda.
 5. `drivenadapter.r2dbc.sales.SaleR2dbcAdapter` implementa ese gateway con R2DBC. Convierte la entidad `Sale` del modelo en una fila `SaleRow` de la base.
 6. `model.sales.Sale` tiene las reglas del negocio y no importa nada de Spring.
 7. En `app-service`, `UseCasesConfig` registra cada `*UseCase` como bean; los adaptadores y handlers son `@Component` normales.
@@ -121,9 +122,23 @@ La clave sigue siendo la **inversión de dependencias**: el caso de uso no depen
 
 **Para qué se usa.** Para que al leer un nombre sepas su rol sin abrir el archivo, y para que una herramienta pueda comprobar automáticamente que cada cosa está donde debe.
 
-**Por qué no el sufijo `Service`.** "Servicio" no dice nada: en muchos proyectos una clase `SaleService` termina siendo caso de uso, repositorio y utilidades a la vez. Prohibirlo obliga a decidir si algo es un caso de uso (`UseCase`) o un adaptador (`Adapter`).
+**Por qué `Service` solo en `gateways.service`.** "Servicio" suelto no dice nada: en muchos proyectos una clase `SaleService` termina siendo caso de uso, repositorio y utilidades a la vez. Por eso está prohibido en todas las capas, salvo en una interfaz de `model.<module>.gateways.service` ([ADR-007](adr/ADR-007-modelo-por-tipo-de-pieza.md)): ahí el paquete ya dice que es un puerto hacia otro servicio y una interfaz no puede tener lógica. Una clase con lógica sigue teniendo que decidir si es un caso de uso (`UseCase`) o un adaptador (`Adapter`).
 
-**Gateways: `Repository` o `Gateway`.** Un gateway es una interfaz del modelo. Si guarda y consulta entidades se llama `Repository` (`SaleRepository`); si habla con otro servicio externo, `Gateway` (`MailSenderGateway`). Puede tener varios métodos (`save`, `findById`).
+**Gateways: `Repository` o `Service`.** Un gateway es un puerto de salida: una interfaz del modelo que el caso de uso usa sin saber cómo se hace. Si guarda y consulta en la base va en `gateways/repository` y se llama `Repository` (`SaleRepository`); si habla con otro servicio (correo, generadores, algoritmos) va en `gateways/service` y se llama `Service` (`MailSenderService`). Puede tener varios métodos (`save`, `findById`). El sufijo `Gateway` ya no se usa.
+
+**El modelo, una carpeta por tipo de pieza.** Cada módulo del modelo se divide en `entity`, `value`, `enums`, `exception`, `gateways/repository` y `gateways/service` ([ADR-007](adr/ADR-007-modelo-por-tipo-de-pieza.md)), y cada carpeta admite un solo tipo de Java. La regla corta es: **`record` guarda datos, `class` hace trabajo**.
+
+| Carpeta | Qué es | Tipo | Ejemplo |
+|---|---|---|---|
+| `entity` | Tiene `id` propio y se guarda por un repositorio | `record`, sin sufijo | `User` |
+| `value` | Se identifica por su contenido, valida al crearse | `record`, sufijo `Value` | `EmailAddressValue`, `MoneyValue` |
+| `enums` | Lista cerrada de valores | `enum` | `UserStatus` |
+| `exception` | Regla de negocio rota | `class` (Java exige heredar de `Throwable`) | `IdempotencyKeyReusedException` |
+| `gateways/repository`, `gateways/service` | Puertos de salida | `interface` | `UserRepository`, `MailSenderService` |
+
+Un `record` no dice que el dato se guarde: dice que no cambia. Java genera el constructor y los métodos de lectura, y no permite cambiar sus campos; para "cambiar" una entidad se crea otra con el dato nuevo. Una `class` puede ser mutable o no según cómo se escriba, y eso depende de la disciplina de cada uno. **El caso de uso solo orquesta.** Un `UseCase` llama al modelo y a los gateways en orden, y nada más: no declara tipos internos, no valida datos (eso lo hace un objeto de valor al crearse, como `PersonNameValue` o `PublicUrlValue`) y no arma textos (el correo lo arma `MailMessageValue.createPasswordInvitation`). Si al leer un caso de uso aparece un `if` que revisa un dato, esa regla pertenece al modelo.
+
+Fuera del modelo, los casos de uso, adaptadores, handlers y la configuración son `class`, porque reciben dependencias y hacen el trabajo, y los datos que solo viajan (`Command`, `Result`, `Request`) son `record`.
 
 **Casos de uso: una clase y un solo `execute`.** Un caso de uso es una sola acción del negocio y su nombre ya la dice, así que su único método público se llama `execute`: `registerSale.execute(command)` y no `registerSale.register(command)`, que repite el nombre. Hasta el 2026-12-14 cada caso de uso tenía además una interfaz `InPort`; el scaffold no la usa, y la frontera del módulo la vigila ahora la regla de API pública de `ModuleBoundaryRules`. Cuando ventas necesita reservar inventario, llama a `usecase.inventory.ReserveStockUseCase`, nunca a `model.inventory.gateways.StockRepository` ni a su adaptador.
 
@@ -131,7 +146,7 @@ La clave sigue siendo la **inversión de dependencias**: el caso de uso no depen
 
 **`Command`, `Query` y `Result`.** Son los datos del caso de uso, nombrados por su papel y no por cómo están hechos (todos son `record`), y viven junto al caso de uso. Un `Command` es una orden que cambia datos ("registra esta venta"); un `Query` es una pregunta que solo lee ("¿qué ventas hubo esta semana?"), y un `Result` es lo que se devuelve. La idea viene de CQRS. Con solo leer la firma se sabe si una operación escribe o solo consulta. No se llaman `Request` ni `Response`, porque esos nombres son de los DTO HTTP del `entrypoint`, que siguen el contrato OpenAPI.
 
-> **Dilo así:** "Los sufijos son parte del contrato de la arquitectura, no una preferencia de estilo: dicen la capa de cada clase y una prueba los verifica. Evitamos `Service` a propósito, porque es el nombre donde suele terminar todo lo que no se decidió dónde va."
+> **Dilo así:** "Los sufijos son parte del contrato de la arquitectura, no una preferencia de estilo: dicen la capa de cada clase y una prueba los verifica. `Service` solo nombra un puerto hacia otro servicio, porque suelto es el nombre donde suele terminar todo lo que no se decidió dónde va. En el modelo, la carpeta dice el papel de cada pieza y el compilador garantiza que es inmutable."
 
 **Conceptos clave:** *screaming architecture* (la estructura dice qué hace el sistema), lenguaje ubicuo, convenciones verificables.
 
@@ -218,7 +233,7 @@ La clave sigue siendo la **inversión de dependencias**: el caso de uso no depen
 
 ### 2.4 Contraseñas: Argon2id y logs sin secretos
 
-**Estado:** implementado en el backend (`NFR-SEC-001`, [ADR-003](adr/ADR-003-almacenamiento-contrasenas.md)): [`RawPassword`](../backend/domain/model/src/main/java/co/hielosgm/model/access/RawPassword.java), [`PasswordHasherGateway`](../backend/domain/model/src/main/java/co/hielosgm/model/access/gateways/PasswordHasherGateway.java), [`Argon2PasswordHasherAdapter`](../backend/infrastructure/driven-adapters/password-hasher/src/main/java/co/hielosgm/drivenadapter/argon2/access/Argon2PasswordHasherAdapter.java) (subproyecto `:password-hasher`), [`SensitiveDataMaskingConverter`](../backend/applications/app-service/src/main/java/co/hielosgm/config/SensitiveDataMaskingConverter.java) y `logback-spring.xml`. Lo prueban `RawPasswordTests`, `Argon2PasswordHasherAdapterTests`, `SensitiveDataMaskingConverterTests` y `SensitiveDataLoggingTests` ([plan](planes/NFR-SEC-001-backend.md)). La tabla `users` llega con `FR-ACC-009`. La parte del navegador está en [4.6](#46-contraseñas-en-el-navegador).
+**Estado:** implementado en el backend (`NFR-SEC-001`, [ADR-003](adr/ADR-003-almacenamiento-contrasenas.md)): [`RawPasswordValue`](../backend/domain/model/src/main/java/co/hielosgm/model/access/value/RawPasswordValue.java), [`PasswordHasherService`](../backend/domain/model/src/main/java/co/hielosgm/model/access/gateways/service/PasswordHasherService.java), [`Argon2PasswordHasherAdapter`](../backend/infrastructure/driven-adapters/password-hasher/src/main/java/co/hielosgm/drivenadapter/argon2/access/Argon2PasswordHasherAdapter.java) (subproyecto `:password-hasher`), [`SensitiveDataMaskingConverter`](../backend/applications/app-service/src/main/java/co/hielosgm/config/SensitiveDataMaskingConverter.java) y `logback-spring.xml`. Lo prueban `RawPasswordValueTests`, `Argon2PasswordHasherAdapterTests`, `SensitiveDataMaskingConverterTests` y `SensitiveDataLoggingTests` ([plan](planes/NFR-SEC-001-backend.md)). La tabla `access.users` llegó con `FR-ACC-009` ([2.6](#26-administrador-inicial-y-enlaces-de-contraseña)), con `password_hash` vacío hasta que el usuario cree su contraseña. La parte del navegador está en [4.6](#46-contraseñas-en-el-navegador).
 
 **Qué es.** Un [hash de contraseña](GLOSARIO-TECNICO.md) es el resultado de una función de un solo sentido, lenta a propósito y con [sal](GLOSARIO-TECNICO.md). Se guarda el hash y nunca la contraseña: al iniciar sesión, se calcula de nuevo con la contraseña escrita y se compara. A diferencia de cifrar, no hay llave que permita volver atrás.
 
@@ -226,10 +241,10 @@ La clave sigue siendo la **inversión de dependencias**: el caso de uso no depen
 
 **Cómo funciona aquí.**
 - **Argon2id** con los mínimos de OWASP: 19 MiB de memoria, 2 iteraciones, 1 hilo, sal de 16 bytes y hash de 32. El resultado se ve así: `$argon2id$v=19$m=19456,t=2,p=1$<sal>$<hash>`. Como guarda sus parámetros, se pueden subir mañana y los hashes viejos se siguen comprobando.
-- Los casos de uso usan el gateway `PasswordHasherGateway` (`hash` y `matches`); solo el adaptador conoce Argon2 (`Argon2PasswordEncoder` de Spring Security Crypto con BouncyCastle).
+- Los casos de uso usan el gateway `PasswordHasherService` (`hash` y `matches`); solo el adaptador conoce Argon2 (`Argon2PasswordEncoder` de Spring Security Crypto con BouncyCastle).
 - El cálculo corre en `Schedulers.boundedElastic()`. Se comprobó quitándolo: BlockHound falla con `FileInputStream#readBytes`, porque la sal sale de `SecureRandom`, que lee la fuente de aleatoriedad del sistema. Además, cada cálculo toma de 30 a 130 ms de CPU (medido en las pruebas, ya en caliente), que en el event loop frenarían a todos los usuarios.
 - Un hash ausente, dañado o de otro algoritmo (por ejemplo, bcrypt) devuelve `false`, nunca un error.
-- **Logs:** la contraseña viaja como `RawPassword`, cuyo `toString()` es `***`, así que un `record` que la contenga se imprime enmascarado. Como red de seguridad, `logback-spring.xml` cambia el conversor de `%m` por `SensitiveDataMaskingConverter`, que oculta el valor de cualquier campo cuyo nombre contiene "password" (`password=…`, `newPassword: …`, `"password":"…"`).
+- **Logs:** la contraseña viaja como `RawPasswordValue`, cuyo `toString()` es `***`, así que un `record` que la contenga se imprime enmascarado. Como red de seguridad, `logback-spring.xml` cambia el conversor de `%m` por `SensitiveDataMaskingConverter`, que oculta el valor de cualquier campo cuyo nombre contiene "password" (`password=…`, `newPassword: …`, `"password":"…"`).
 
 **Por qué Argon2id y no bcrypt.** bcrypt sigue siendo aceptable, pero solo usa los primeros 72 bytes y no exige memoria; una tarjeta gráfica prueba muchos más intentos por segundo. Argon2id obliga a cada intento a reservar 19 MiB, lo que encarece el ataque en paralelo. SHA-256 no sirve aunque lleve sal: es rápido a propósito.
 
@@ -241,7 +256,7 @@ La clave sigue siendo la **inversión de dependencias**: el caso de uso no depen
 
 ### 2.5 Errores de la API: Problem Details y códigos estables
 
-**Estado:** implementado en el backend (`NFR-UX-001`, [ADR-005](adr/ADR-005-errores-api-y-shared-por-capa.md), [plan](planes/NFR-UX-001-backend.md)): [`ErrorCode`](../backend/domain/model/src/main/java/co/hielosgm/model/shared/ErrorCode.java), [`BusinessRuleException`](../backend/domain/model/src/main/java/co/hielosgm/model/shared/BusinessRuleException.java) y [`ApiErrorHandler`](../backend/infrastructure/entry-points/reactive-web/src/main/java/co/hielosgm/entrypoint/api/shared/ApiErrorHandler.java), con los esquemas `Problem` y `ErrorCode` del contrato [OpenAPI](openapi/hielos-gm.yaml). Lo prueban `ErrorCodeTests`, `BusinessRuleExceptionTests`, `IdempotencyKeyReusedExceptionTests`, `ApiErrorHandlerTests` y `ApiErrorTests`. Implementado en el frontend: [`ApiError`](../frontend/src/app/shared/model/api-error.model.ts), [`ApiErrorCode`](../frontend/src/app/shared/model/api-error-code.model.ts), [`ApiErrorDto`](../frontend/src/app/shared/interfaces/api-error.dto.ts) y [`apiErrorInterceptor`](../frontend/src/app/core/interceptors/api-error.interceptor.ts), probados en sus `*.spec.ts`, `app.config.spec.ts` y `src/checks/contracts/api-error-contract.spec.ts` ([plan](planes/NFR-UX-001-frontend.md)).
+**Estado:** implementado en el backend (`NFR-UX-001`, [ADR-005](adr/ADR-005-errores-api-y-shared-por-capa.md), [plan](planes/NFR-UX-001-backend.md)): [`ErrorCode`](../backend/domain/model/src/main/java/co/hielosgm/model/shared/enums/ErrorCode.java), [`BusinessRuleException`](../backend/domain/model/src/main/java/co/hielosgm/model/shared/exception/BusinessRuleException.java) y [`ApiErrorHandler`](../backend/infrastructure/entry-points/reactive-web/src/main/java/co/hielosgm/entrypoint/api/shared/ApiErrorHandler.java), con los esquemas `Problem` y `ErrorCode` del contrato [OpenAPI](openapi/hielos-gm.yaml). Lo prueban `ErrorCodeTests`, `BusinessRuleExceptionTests`, `IdempotencyKeyReusedExceptionTests`, `ApiErrorHandlerTests` y `ApiErrorTests`. Implementado en el frontend: [`ApiError`](../frontend/src/app/shared/model/api-error.model.ts), [`ApiErrorCode`](../frontend/src/app/shared/model/api-error-code.model.ts), [`ApiErrorDto`](../frontend/src/app/shared/interfaces/api-error.dto.ts) y [`apiErrorInterceptor`](../frontend/src/app/core/interceptors/api-error.interceptor.ts), probados en sus `*.spec.ts`, `app.config.spec.ts` y `src/checks/contracts/api-error-contract.spec.ts` ([plan](planes/NFR-UX-001-frontend.md)).
 
 **Qué es.** Una forma única de responder los errores: [Problem Details](GLOSARIO-TECNICO.md) (RFC 9457) con `title` y `detail` en español y un [código de error estable](GLOSARIO-TECNICO.md) en `code`, por ejemplo `IDEMPOTENCY_KEY_REUSED`.
 
@@ -262,6 +277,29 @@ La clave sigue siendo la **inversión de dependencias**: el caso de uso no depen
 > **Dilo así:** "Todos los errores salen como Problem Details con un código estable en inglés para la lógica y un texto en español que el frontend muestra tal cual; un solo dueño del texto evita que diverjan. El dominio solo dice qué regla se rompió; el borde HTTP decide el estado y el texto. Nunca devolvemos el mensaje interno de una excepción, y una prueba compara los códigos del backend con los del contrato OpenAPI."
 
 **Conceptos clave:** RFC 9457, códigos de error frente a mensajes, separación entre dominio y transporte, `WebExceptionHandler`, no filtrar información en errores (OWASP), contrato de errores en OpenAPI.
+
+### 2.6 Administrador inicial y enlaces de contraseña
+
+**Estado:** implementado en el backend (`FR-ACC-009`, [ADR-006](adr/ADR-006-administrador-inicial-y-enlaces.md), [plan](planes/FR-ACC-009-backend.md)): [`InitialAdministratorRunner`](../backend/applications/app-service/src/main/java/co/hielosgm/config/InitialAdministratorRunner.java), [`ProvisionInitialAdministratorUseCase`](../backend/domain/usecase/src/main/java/co/hielosgm/usecase/access/ProvisionInitialAdministratorUseCase.java), [`User`](../backend/domain/model/src/main/java/co/hielosgm/model/access/entity/User.java), [`PasswordResetToken`](../backend/domain/model/src/main/java/co/hielosgm/model/access/entity/PasswordResetToken.java), [`SecureRandomPasswordTokenAdapter`](../backend/infrastructure/driven-adapters/password-token/src/main/java/co/hielosgm/drivenadapter/securerandom/access/SecureRandomPasswordTokenAdapter.java) y las migraciones `V3__create_organization.sql` y `V4__create_access.sql`. Lo prueban las pruebas del modelo, `ProvisionInitialAdministratorUseCaseTests` e `InitialAdministratorTests`. El consumo del enlace llega con `FR-ACC-002`.
+
+**Qué es.** La [provisión del administrador inicial](GLOSARIO-TECNICO.md): cuando la aplicación arranca sobre una base sin administrador, crea la organización, el usuario Administrador **sin contraseña**, su rol y un enlace para que él mismo cree la contraseña, y se lo envía por correo.
+
+**Cómo funciona aquí.**
+- Un [`ApplicationRunner`](GLOSARIO-TECNICO.md) corre una vez al arrancar, antes de atender solicitudes, y espera el caso de uso. Si ya hay un administrador, no hace nada: arrancar mil veces da lo mismo que arrancar una (idempotente).
+- Todo va en una transacción y el correo se envía al final. Si el correo falla, no queda ni el usuario ni el enlace: no hay administradores a medias.
+- El usuario queda `PENDING_PASSWORD`, sin hash, y `User.canSignIn()` responde falso. Una restricción `CHECK` de la tabla impide un usuario `ACTIVE` sin hash, aunque alguien lo intente directo en la base.
+- El enlace lleva un [token](GLOSARIO-TECNICO.md) de 256 bits de `SecureRandom` en [Base64 para URL](GLOSARIO-TECNICO.md). La base guarda solo su SHA-256, con vencimiento a los 30 minutos. `PasswordLinkTokenValue` se imprime como `***`.
+- La auditoría registra la provisión con el [actor de sistema](GLOSARIO-TECNICO.md), porque nadie ha iniciado sesión todavía, y sin el correo ni el token.
+
+**Por qué al arrancar y no con un endpoint o una migración.** Un endpoint de instalación es una puerta sin autenticación que hay que cerrar después. Una migración SQL no puede enviar correos ni leer el correo del administrador sin dejarlo en el repositorio. Al arrancar no se expone nada y el flujo es el mismo en `dev`, `qa` y `pdn`.
+
+**Por qué SHA-256 y no Argon2id para el token.** Argon2id es lento a propósito porque las personas eligen contraseñas adivinables. Un token de 256 bits aleatorios no se puede adivinar ni probando todas las combinaciones, así que un hash rápido basta: quien robe la base no puede usar los enlaces, y comprobarlo no gasta CPU.
+
+**Por qué es la única excepción a "no bloquear".** Esperar un flujo (`block`) en el hilo del servidor detiene a todos los usuarios. El `ApplicationRunner` corre en el hilo principal, una sola vez y antes de que haya usuarios; `TransactionRules` solo lo permite ahí.
+
+> **Dilo así:** "La instalación crea el administrador sin contraseña y le envía un enlace de un solo uso: así nadie más conoce su contraseña, ni siquiera quien instala. Todo es una transacción idempotente al arrancar, el enlace se guarda como SHA-256 porque es un secreto aleatorio, y la base impide un usuario activo sin contraseña."
+
+**Conceptos clave:** provisión idempotente, *fail fast* al arrancar, secretos de un solo uso, hash rápido frente a hash lento, mínimo privilegio en el arranque (sin endpoint de instalación), actor de sistema en la auditoría.
 
 ---
 
@@ -320,7 +358,7 @@ La clave sigue siendo la **inversión de dependencias**: el caso de uso no depen
 
 ### 3.4 Dinero exacto: `Money`
 
-**Estado:** implementado en backend y frontend (`NFR-DATA-001`), con el esquema `Money` del contrato [OpenAPI](openapi/hielos-gm.yaml). Backend: [`co.hielosgm.model.shared.Money`](../backend/domain/model/src/main/java/co/hielosgm/model/shared/Money.java), probado en `MoneyTests`. Frontend: [`Money`](../frontend/src/app/shared/model/money.model.ts) (sus auxiliares son miembros `private static`), [`InvalidMoneyError`](../frontend/src/app/shared/model/invalid-money-error.model.ts), [`formatCop`](../frontend/src/app/shared/helpers/format-cop.helper.ts) y [`parseCop`](../frontend/src/app/shared/helpers/parse-cop.helper.ts), probados en sus `*.spec.ts` y en `src/checks/contracts/money-contract.spec.ts`. La columna `NUMERIC` llega con la primera migración con importes (`FR-COST-001`).
+**Estado:** implementado en backend y frontend (`NFR-DATA-001`), con el esquema `Money` del contrato [OpenAPI](openapi/hielos-gm.yaml). Backend: [`co.hielosgm.model.shared.value.MoneyValue`](../backend/domain/model/src/main/java/co/hielosgm/model/shared/value/MoneyValue.java), probado en `MoneyValueTests`. Frontend: [`Money`](../frontend/src/app/shared/model/money.model.ts) (sus auxiliares son miembros `private static`), [`InvalidMoneyError`](../frontend/src/app/shared/model/invalid-money-error.model.ts), [`formatCop`](../frontend/src/app/shared/helpers/format-cop.helper.ts) y [`parseCop`](../frontend/src/app/shared/helpers/parse-cop.helper.ts), probados en sus `*.spec.ts` y en `src/checks/contracts/money-contract.spec.ts`. La columna `NUMERIC` llega con la primera migración con importes (`FR-COST-001`).
 
 **Qué es.** El dinero nunca se guarda como `double`, `float` ni `number` de JavaScript. Cada importe es un **objeto de valor** `Money`: en Java envuelve un `BigDecimal` con **escala** fija 2; en el frontend guarda los centavos en un `bigint`. En PostgreSQL se usará `NUMERIC` con escala fija, y en JSON viaja como cadena decimal (`"12500.00"`).
 
@@ -403,7 +441,7 @@ El servicio HTTP pasa la clave en el `HttpContext` con `withIdempotencyKey(key)`
 
 ### 3.7 Fechas de negocio en `America/Bogota`
 
-**Estado:** implementado en backend y frontend (`NFR-DATA-005`), con los esquemas `BusinessDate` e `Instant` del contrato [OpenAPI](openapi/hielos-gm.yaml). Backend: [`BusinessTime`](../backend/domain/model/src/main/java/co/hielosgm/model/shared/BusinessTime.java), [`EventTime`](../backend/domain/model/src/main/java/co/hielosgm/model/shared/EventTime.java) y [`TimeConfiguration`](../backend/applications/app-service/src/main/java/co/hielosgm/config/TimeConfiguration.java). Frontend: [`business-date.helper.ts`](../frontend/src/app/shared/helpers/business-date.helper.ts) y `src/checks/contracts/business-date-contract.spec.ts`. Las columnas `timestamptz` y `date` llegan con la primera migración.
+**Estado:** implementado en backend y frontend (`NFR-DATA-005`), con los esquemas `BusinessDate` e `Instant` del contrato [OpenAPI](openapi/hielos-gm.yaml). Backend: [`BusinessTimeValue`](../backend/domain/model/src/main/java/co/hielosgm/model/shared/value/BusinessTimeValue.java), [`EventTimeValue`](../backend/domain/model/src/main/java/co/hielosgm/model/shared/value/EventTimeValue.java) y [`TimeConfiguration`](../backend/applications/app-service/src/main/java/co/hielosgm/config/TimeConfiguration.java). Frontend: [`business-date.helper.ts`](../frontend/src/app/shared/helpers/business-date.helper.ts) y `src/checks/contracts/business-date-contract.spec.ts`. Las columnas `timestamptz` y `date` llegan con la primera migración.
 
 **Qué es.** Un **instante** es un momento único en el tiempo, igual en todo el mundo; una **fecha de negocio** es el día del calendario en que ese instante cae en Bogotá. Cada dato guarda dos instantes: la **fecha efectiva** (`effectiveAt`, cuándo ocurrió) y la **fecha de captura** (`recordedAt`, cuándo se registró).
 
@@ -411,11 +449,11 @@ El servicio HTTP pasa la clave en el `HttpContext` con `withIdempotencyKey(key)`
 
 **Cómo funciona aquí.**
 - La zona es fija, `America/Bogota`, en una sola constante de cada lado.
-- Backend: `BusinessTime` recibe un `java.time.Clock` inyectado; en producción es el reloj del sistema en UTC y en las pruebas `Clock.fixed`, así se prueba un segundo antes y después de medianoche. Ignora la zona del reloj y la zona por defecto de la JVM.
+- Backend: `BusinessTimeValue` recibe un `java.time.Clock` inyectado; en producción es el reloj del sistema en UTC y en las pruebas `Clock.fixed`, así se prueba un segundo antes y después de medianoche. Ignora la zona del reloj y la zona por defecto de la JVM.
 - El día empieza a las 00:00 de Bogotá y su fin es exclusivo: `endOfDay` es el inicio del día siguiente, así ningún instante queda fuera de un rango.
 - La API usa ISO 8601 con desfase obligatorio (`2026-12-07T23:59:59-05:00`) y fechas `AAAA-MM-DD`; un instante sin desfase se rechaza porque no se sabe a qué momento se refiere.
 - Frontend: los helpers usan `Intl.DateTimeFormat` con `timeZone: 'America/Bogota'`, nunca los métodos locales de `Date`. La prueba de "dispositivo en otra zona" ejecuta el helper en otro proceso de Node con `TZ` en Tokio, Los Ángeles y UTC, comprueba que la zona sí cambió y que el resultado es el mismo. Se hace en otro proceso porque Jest da a cada archivo una copia de `process.env`, y cambiar `TZ` ahí no cambia la zona.
-- Ninguna regla sobre fechas futuras o retroactivas vive aquí: `EventTime` guarda las dos y cada requisito decide sus límites.
+- Ninguna regla sobre fechas futuras o retroactivas vive aquí: `EventTimeValue` guarda las dos y cada requisito decide sus límites.
 
 **Por qué no la zona del servidor ni `LocalDateTime`.** La zona del servidor cambia según dónde se despliegue (en la nube suele ser UTC), y un `LocalDateTime` no dice a qué momento real se refiere. Guardar instantes y calcular la fecha en una zona explícita da el mismo resultado en cualquier máquina.
 
@@ -425,7 +463,7 @@ El servicio HTTP pasa la clave en el `HttpContext` con `withIdempotencyKey(key)`
 
 ### 3.8 Auditoría inmutable
 
-**Estado:** implementado en el backend (`NFR-SEC-004`, [plan](planes/NFR-SEC-004-backend.md)): módulo `audit` con [`AuditEntry`](../backend/domain/model/src/main/java/co/hielosgm/model/audit/AuditEntry.java), el gateway `AuditLogRepository`, [`RecordAuditUseCase`](../backend/domain/usecase/src/main/java/co/hielosgm/usecase/audit/RecordAuditUseCase.java), `AuditLogR2dbcAdapter` y la migración `V2__create_audit_log.sql`. Lo prueban `AuditEntryTests`, `AuditLogRepositoryTests`, `RecordAuditUseCaseTests` y [`AuditLogTests`](../backend/applications/app-service/src/test/java/co/hielosgm/AuditLogTests.java), con el módulo de ejemplo `finance` de `src/test/java/auditfixture/`. Los eventos de cada acción sensible llegan con su requisito y con `FR-ACC-008`.
+**Estado:** implementado en el backend (`NFR-SEC-004`, [plan](planes/NFR-SEC-004-backend.md)): módulo `audit` con [`AuditEntry`](../backend/domain/model/src/main/java/co/hielosgm/model/audit/entity/AuditEntry.java), el gateway `AuditLogRepository`, [`RecordAuditUseCase`](../backend/domain/usecase/src/main/java/co/hielosgm/usecase/audit/RecordAuditUseCase.java), `AuditLogR2dbcAdapter` y la migración `V2__create_audit_log.sql`. Lo prueban `AuditEntryTests`, `AuditLogRepositoryTests`, `RecordAuditUseCaseTests` y [`AuditLogTests`](../backend/applications/app-service/src/test/java/co/hielosgm/AuditLogTests.java), con el módulo de ejemplo `finance` de `src/test/java/auditfixture/`. Los eventos de cada acción sensible llegan con su requisito y con `FR-ACC-008`.
 
 **Qué es.** Un registro de **solo inserción** (*append-only*) de quién hizo qué acción sobre qué registro, cuándo, qué cambió y por qué. Es la tabla `AuditLog` del [modelo lógico](MODELO-LOGICO.md). No son los logs técnicos de Logback: esos ayudan a depurar y se pueden rotar o borrar; la auditoría es un dato del negocio y se conserva.
 
@@ -748,31 +786,31 @@ La regla se prueba como en el backend: `coverage-gate.spec.ts` ejecuta Jest en o
 
 **Conceptos clave:** paridad dev/prod (factor X de *Twelve-Factor App*), volumen persistente, infraestructura declarativa.
 
-### 6.2 Perfil `local` y variables de entorno
+### 6.2 Perfiles `dev`, `qa` y `pdn` y variables de entorno
 
-**Estado:** implementado desde `NFR-DATA-002`: [`application.yml`](../backend/applications/app-service/src/main/resources/application.yml) exige `DB_URL`, `DB_USER` y `DB_PASSWORD`, y [`application-local.yml`](../backend/applications/app-service/src/main/resources/application-local.yml) les da los valores de `compose.yaml`. `DatabaseConfigurationTests` comprueba que coinciden y que las variables tienen prioridad.
+**Estado:** implementado desde `NFR-DATA-002`, con tres perfiles desde `FR-ACC-009` ([ADR-006](adr/ADR-006-administrador-inicial-y-enlaces.md#4-ambientes-dev-qa-y-pdn)): [`application.yml`](../backend/applications/app-service/src/main/resources/application.yml) exige `DB_URL`, `DB_USER` y `DB_PASSWORD`; [`application-dev.yml`](../backend/applications/app-service/src/main/resources/application-dev.yml) les da los valores de `compose.yaml` y un administrador de ejemplo; `application-qa.yml` y `application-pdn.yml` solo fijan el modo de correo. `DatabaseConfigurationTests` y `EnvironmentProfilesTests` comprueban los valores y que las variables tienen prioridad.
 
-**Qué es.** Un perfil de Spring es un conjunto de configuración que se activa por nombre. Sin perfil, la aplicación lee la conexión de variables de entorno y no arranca si falta alguna. El perfil `local` agrega valores por defecto que coinciden con `compose.yaml`. Se arranca con `./gradlew bootRun --args='--spring.profiles.active=local'`.
+**Qué es.** Un perfil de Spring es un conjunto de configuración que se activa por nombre. Hay uno por [ambiente](GLOSARIO-TECNICO.md): `dev` (el equipo de cada desarrollador, que reemplazó a `local`), `qa` y `pdn`. Sin valores por defecto, la aplicación lee la conexión de variables de entorno y no arranca si falta alguna; solo `dev` agrega valores por defecto que coinciden con `compose.yaml`. Se arranca con `./gradlew bootRun --args='--spring.profiles.active=dev'`.
 
 **Cómo funciona aquí.** `DB_URL` es la dirección **sin el esquema** (`//localhost:5432/hielos_gm`), porque R2DBC y Flyway usan esquemas distintos para la misma base: `r2dbc:postgresql:` y `jdbc:postgresql:`. Así hay una sola variable para la dirección y no pueden apuntar a bases distintas.
 
-**Por qué.** Ninguna contraseña real se guarda en el repositorio, y quien prefiera un PostgreSQL instalado en Windows solo cambia las variables. Sin valores por defecto fuera del perfil `local`, un despliegue con una variable olvidada falla al arrancar, en lugar de conectarse a una base equivocada.
+**Por qué.** Ninguna contraseña real se guarda en el repositorio, y quien prefiera un PostgreSQL instalado en Windows solo cambia las variables. Sin valores por defecto fuera del perfil `dev`, un despliegue con una variable olvidada falla al arrancar, en lugar de conectarse a una base equivocada.
 
 > **Dilo así:** "La configuración vive en el entorno, no en el código: perfiles de Spring con variables de entorno y valores por defecto solo para desarrollo. Ningún secreto real entra al repositorio, y sin las variables la aplicación no arranca."
 
 **Conceptos clave:** perfil de Spring, configuración externa (factor III de *Twelve-Factor App*), gestión de secretos, *fail fast*.
 
-### 6.3 Correo por entorno: log y Mailpit
+### 6.3 Correo por ambiente: modo `log` y `smtp`
 
-**Estado:** decidido en [ADR-001, sección 6](adr/ADR-001-arquitectura-base.md#6-correo-por-entorno); aún sin código.
+**Estado:** implementado el modo `log` con `FR-ACC-009` ([ADR-001, sección 6](adr/ADR-001-arquitectura-base.md#6-correo-por-entorno), [ADR-006](adr/ADR-006-administrador-inicial-y-enlaces.md#5-correo-por-modo)): [`MailSenderService`](../backend/domain/model/src/main/java/co/hielosgm/model/access/gateways/service/MailSenderService.java), [`LogMailSenderAdapter`](../backend/infrastructure/driven-adapters/mail-log/src/main/java/co/hielosgm/drivenadapter/log/access/LogMailSenderAdapter.java) (subproyecto `:mail-log`) y [`MailConfiguration`](../backend/applications/app-service/src/main/java/co/hielosgm/config/MailConfiguration.java). Lo prueban `LogMailSenderAdapterTests` y `MailConfigurationTests`. El modo `smtp` llega con el ADR de despliegue; Mailpit no se agregó.
 
-**Qué es.** El backend envía correos (crear y recuperar contraseña) a través de un puerto de salida del módulo `access`. En producción, un adaptador real envía el correo. En local y en pruebas, un adaptador que **no envía nada** escribe en el log el destinatario, el asunto y el enlace. Opcionalmente, `compose.yaml` incluirá **Mailpit**, un buzón falso con interfaz web para ver los correos completos sin que salgan del equipo.
+**Qué es.** El backend envía correos (crear y recuperar contraseña) a través del gateway `MailSenderService` del módulo `access`. El [modo de correo](GLOSARIO-TECNICO.md) elige el adaptador: en `pdn`, uno real envía el correo (`smtp`); en `dev`, en `qa` mientras no haya servicio y en las pruebas, `LogMailSenderAdapter` **no envía nada** y escribe en el log el destinatario, el asunto y el texto con el enlace. Un modo desconocido, o `smtp` mientras no esté implementado, impide arrancar: es mejor no arrancar que perder un enlace sin aviso.
 
-**Por qué es un buen ejemplo de Clean Architecture.** El caso de uso solo conoce `MailSenderPort`. Cambiar de "escribir en el log" a "enviar por SMTP" es cambiar el adaptador (`LogMailSenderAdapter` frente a `SmtpMailSenderAdapter`), sin tocar el negocio.
+**Por qué es un buen ejemplo de Clean Architecture.** El caso de uso solo conoce `MailSenderService`. Cambiar de "escribir en el log" a "enviar por SMTP" es cambiar el adaptador (`LogMailSenderAdapter` frente a un futuro `SmtpMailSenderAdapter`) en `MailConfiguration`, sin tocar el negocio.
 
 **Por qué no hay atajo para fijar contraseñas en local.** El administrador inicial crea su contraseña con el enlace en todos los entornos. Si en local hubiera una vía distinta, lo que se prueba en local no sería lo que corre en producción.
 
-> **Dilo así:** "El correo es un puerto con un adaptador por entorno: log en local y pruebas, proveedor real en producción. El flujo de negocio es idéntico en todos lados, así que lo que probamos en local es lo que corre en producción."
+> **Dilo así:** "El correo es un gateway con un adaptador por ambiente: log en `dev`, `qa` y pruebas, proveedor real en producción. El flujo de negocio es idéntico en todos lados, así que lo que probamos en local es lo que corre en producción."
 
 **Conceptos clave:** adaptador por entorno, *test double* de infraestructura, paridad de flujos.
 

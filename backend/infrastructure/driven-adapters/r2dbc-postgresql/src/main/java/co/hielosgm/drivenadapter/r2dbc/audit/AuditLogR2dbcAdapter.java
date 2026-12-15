@@ -1,7 +1,7 @@
 package co.hielosgm.drivenadapter.r2dbc.audit;
 
-import co.hielosgm.model.audit.AuditEntry;
-import co.hielosgm.model.audit.gateways.AuditLogRepository;
+import co.hielosgm.model.audit.entity.AuditEntry;
+import co.hielosgm.model.audit.gateways.repository.AuditLogRepository;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;

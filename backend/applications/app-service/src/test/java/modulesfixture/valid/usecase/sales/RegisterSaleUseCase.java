@@ -1,8 +1,8 @@
 package modulesfixture.valid.usecase.sales;
 
-import modulesfixture.valid.model.inventory.Stock;
-import modulesfixture.valid.model.sales.Sale;
-import modulesfixture.valid.model.sales.gateways.SaleRepository;
+import modulesfixture.valid.model.inventory.entity.Stock;
+import modulesfixture.valid.model.sales.entity.Sale;
+import modulesfixture.valid.model.sales.gateways.repository.SaleRepository;
 import modulesfixture.valid.usecase.inventory.ReserveStockCommand;
 import modulesfixture.valid.usecase.inventory.ReserveStockUseCase;
 import modulesfixture.valid.usecase.shared.Quantities;

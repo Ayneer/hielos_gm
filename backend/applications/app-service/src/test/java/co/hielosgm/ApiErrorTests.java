@@ -2,11 +2,11 @@ package co.hielosgm;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import co.hielosgm.model.idempotency.IdempotencyKey;
+import co.hielosgm.model.idempotency.value.IdempotencyKeyValue;
 import idempotencyfixture.IdempotencyFixtureConfiguration;
 import idempotencyfixture.StepGate;
 import idempotencyfixture.entrypoint.api.sales.SalesHandler;
-import idempotencyfixture.model.sales.gateways.SaleCheckpointGateway;
+import idempotencyfixture.model.sales.gateways.service.SaleCheckpointService;
 import java.time.Duration;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -101,7 +101,7 @@ class ApiErrorTests {
     @Test
     @DisplayName("NFR-UX-001: an unexpected error answers 500 with the code INTERNAL_ERROR and no internal detail")
     void unexpectedErrorAnswersInternalError() {
-        gate.failOnceAt(SaleCheckpointGateway.SALE_SAVED);
+        gate.failOnceAt(SaleCheckpointService.SALE_SAVED);
 
         String body = send(UUID.randomUUID(), SALE)
                 .expectStatus().isEqualTo(500)
@@ -116,7 +116,7 @@ class ApiErrorTests {
 
     private WebTestClient.ResponseSpec send(UUID key, String body) {
         return client.post().uri(SALES)
-                .header(IdempotencyKey.HEADER, key.toString())
+                .header(IdempotencyKeyValue.HEADER, key.toString())
                 .header(SalesHandler.ORGANIZATION_HEADER, ORGANIZATION.toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(body)

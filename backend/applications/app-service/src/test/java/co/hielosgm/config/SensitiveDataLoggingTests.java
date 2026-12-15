@@ -2,7 +2,7 @@ package co.hielosgm.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import co.hielosgm.model.access.RawPassword;
+import co.hielosgm.model.access.value.RawPasswordValue;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -31,7 +31,7 @@ class SensitiveDataLoggingTests {
     record LoginRequest(String email, String password) {
     }
 
-    record LoginCommand(String email, RawPassword password) {
+    record LoginCommand(String email, RawPasswordValue password) {
     }
 
     @BeforeAll
@@ -67,10 +67,10 @@ class SensitiveDataLoggingTests {
     }
 
     @Test
-    @DisplayName("NFR-SEC-001: a command with a RawPassword never shows the password in the log")
+    @DisplayName("NFR-SEC-001: a command with a RawPasswordValue never shows the password in the log")
     void rawPasswordInLogIsMasked(CapturedOutput output) {
-        LOG.info("Command {} and value {}", new LoginCommand("admin@hielosgm.co", RawPassword.of(SECRET)),
-                RawPassword.of(SECRET));
+        LOG.info("Command {} and value {}", new LoginCommand("admin@hielosgm.co", RawPasswordValue.of(SECRET)),
+                RawPasswordValue.of(SECRET));
 
         assertThat(output.getOut())
                 .contains("Command LoginCommand[email=admin@hielosgm.co, password=***] and value ***")

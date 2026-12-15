@@ -1,7 +1,7 @@
 package modulesfixture.valid.entrypoint.api.sales;
 
 import modulesfixture.valid.entrypoint.api.shared.PathValues;
-import modulesfixture.valid.model.inventory.Stock;
+import modulesfixture.valid.model.inventory.entity.Stock;
 import modulesfixture.valid.usecase.inventory.ReserveStockCommand;
 import modulesfixture.valid.usecase.inventory.ReserveStockUseCase;
 import modulesfixture.valid.usecase.sales.RegisterSaleCommand;

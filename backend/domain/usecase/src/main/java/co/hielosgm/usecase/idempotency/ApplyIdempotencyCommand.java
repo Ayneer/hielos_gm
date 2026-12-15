@@ -1,6 +1,6 @@
 package co.hielosgm.usecase.idempotency;
 
-import co.hielosgm.model.idempotency.IdempotencyKey;
+import co.hielosgm.model.idempotency.value.IdempotencyKeyValue;
 import java.util.UUID;
 
 /**
@@ -12,5 +12,5 @@ import java.util.UUID;
  * @param request the data of the request, without the key; its fingerprint tells a retry from a
  *     different request
  */
-public record ApplyIdempotencyCommand(UUID organizationId, IdempotencyKey key, String operation, Object request) {
+public record ApplyIdempotencyCommand(UUID organizationId, IdempotencyKeyValue key, String operation, Object request) {
 }

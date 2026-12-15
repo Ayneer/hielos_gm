@@ -1,6 +1,6 @@
 package auditfixture.drivenadapter.r2dbc.finance;
 
-import auditfixture.model.finance.gateways.PaymentRepository;
+import auditfixture.model.finance.gateways.repository.PaymentRepository;
 import java.math.BigDecimal;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Component;

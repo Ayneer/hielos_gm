@@ -1,7 +1,7 @@
 package co.hielosgm.drivenadapter.argon2.access;
 
-import co.hielosgm.model.access.RawPassword;
-import co.hielosgm.model.access.gateways.PasswordHasherGateway;
+import co.hielosgm.model.access.value.RawPasswordValue;
+import co.hielosgm.model.access.gateways.service.PasswordHasherService;
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -15,7 +15,7 @@ import reactor.core.scheduler.Schedulers;
  * system random source, so it runs on the boundedElastic scheduler, never on the event loop.
  */
 @Component
-public class Argon2PasswordHasherAdapter implements PasswordHasherGateway {
+public class Argon2PasswordHasherAdapter implements PasswordHasherService {
 
     /** Bytes of the random salt of each hash. */
     static final int SALT_LENGTH = 16;
@@ -32,7 +32,7 @@ public class Argon2PasswordHasherAdapter implements PasswordHasherGateway {
             new Argon2PasswordEncoder(SALT_LENGTH, HASH_LENGTH, PARALLELISM, MEMORY_KIB, ITERATIONS);
 
     @Override
-    public Mono<String> hash(RawPassword password) {
+    public Mono<String> hash(RawPasswordValue password) {
         if (password == null) {
             return Mono.error(new IllegalArgumentException("A password is required to hash it"));
         }
@@ -41,7 +41,7 @@ public class Argon2PasswordHasherAdapter implements PasswordHasherGateway {
     }
 
     @Override
-    public Mono<Boolean> matches(RawPassword password, String passwordHash) {
+    public Mono<Boolean> matches(RawPasswordValue password, String passwordHash) {
         if (password == null) {
             return Mono.error(new IllegalArgumentException("A password is required to check it"));
         }

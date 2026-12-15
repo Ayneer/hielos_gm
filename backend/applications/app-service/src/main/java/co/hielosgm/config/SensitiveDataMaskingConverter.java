@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
  * "password", in the forms {@code name=value}, {@code name: value} and {@code "name":"value"}.
  *
  * <p>It is a safety net registered in logback-spring.xml for the words {@code %m}, {@code %msg} and
- * {@code %message}: the first protection is never to log a password, and {@code RawPassword} already
+ * {@code %message}: the first protection is never to log a password, and {@code RawPasswordValue} already
  * prints itself masked. It does not mask exception stack traces.
  */
 public class SensitiveDataMaskingConverter extends MessageConverter {

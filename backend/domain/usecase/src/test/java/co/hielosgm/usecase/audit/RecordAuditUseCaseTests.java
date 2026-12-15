@@ -2,8 +2,8 @@ package co.hielosgm.usecase.audit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import co.hielosgm.model.audit.AuditEntry;
-import co.hielosgm.model.audit.gateways.AuditLogRepository;
+import co.hielosgm.model.audit.entity.AuditEntry;
+import co.hielosgm.model.audit.gateways.repository.AuditLogRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;

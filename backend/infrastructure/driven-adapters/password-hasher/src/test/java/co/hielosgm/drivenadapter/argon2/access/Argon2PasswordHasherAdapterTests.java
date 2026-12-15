@@ -2,7 +2,7 @@ package co.hielosgm.drivenadapter.argon2.access;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import co.hielosgm.model.access.RawPassword;
+import co.hielosgm.model.access.value.RawPasswordValue;
 import java.time.Duration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -32,7 +32,7 @@ class Argon2PasswordHasherAdapterTests {
     @Test
     @DisplayName("NFR-SEC-001: the hash is Argon2id with the parameters of ADR-003 and does not contain the password")
     void hashUsesAdrParameters() {
-        String hash = adapter.hash(RawPassword.of(SECRET)).block(TIMEOUT);
+        String hash = adapter.hash(RawPasswordValue.of(SECRET)).block(TIMEOUT);
 
         assertThat(hash).matches(ADR_003_FORMAT).doesNotContain(SECRET);
     }
@@ -40,32 +40,32 @@ class Argon2PasswordHasherAdapterTests {
     @Test
     @DisplayName("NFR-SEC-001: the same password gives a different hash each time, because of the salt")
     void saltMakesEachHashDifferent() {
-        String first = adapter.hash(RawPassword.of(SECRET)).block(TIMEOUT);
-        String second = adapter.hash(RawPassword.of(SECRET)).block(TIMEOUT);
+        String first = adapter.hash(RawPasswordValue.of(SECRET)).block(TIMEOUT);
+        String second = adapter.hash(RawPasswordValue.of(SECRET)).block(TIMEOUT);
 
         assertThat(first).isNotEqualTo(second);
-        assertThat(adapter.matches(RawPassword.of(SECRET), first).block(TIMEOUT)).isTrue();
-        assertThat(adapter.matches(RawPassword.of(SECRET), second).block(TIMEOUT)).isTrue();
+        assertThat(adapter.matches(RawPasswordValue.of(SECRET), first).block(TIMEOUT)).isTrue();
+        assertThat(adapter.matches(RawPasswordValue.of(SECRET), second).block(TIMEOUT)).isTrue();
     }
 
     @Test
     @DisplayName("NFR-SEC-001: only the right password matches its hash")
     void onlyTheRightPasswordMatches() {
-        String hash = adapter.hash(RawPassword.of(SECRET)).block(TIMEOUT);
+        String hash = adapter.hash(RawPasswordValue.of(SECRET)).block(TIMEOUT);
 
-        assertThat(adapter.matches(RawPassword.of("S3cret-Value?"), hash).block(TIMEOUT)).isFalse();
-        assertThat(adapter.matches(RawPassword.of("s3cret-value!"), hash).block(TIMEOUT)).isFalse();
-        assertThat(adapter.matches(RawPassword.of(SECRET + " "), hash).block(TIMEOUT)).isFalse();
+        assertThat(adapter.matches(RawPasswordValue.of("S3cret-Value?"), hash).block(TIMEOUT)).isFalse();
+        assertThat(adapter.matches(RawPasswordValue.of("s3cret-value!"), hash).block(TIMEOUT)).isFalse();
+        assertThat(adapter.matches(RawPasswordValue.of(SECRET + " "), hash).block(TIMEOUT)).isFalse();
     }
 
     @Test
     @DisplayName("NFR-SEC-001: a missing, empty, damaged or non-Argon2 hash never matches")
     void invalidHashesNeverMatch() {
-        String hash = adapter.hash(RawPassword.of(SECRET)).block(TIMEOUT);
+        String hash = adapter.hash(RawPasswordValue.of(SECRET)).block(TIMEOUT);
         String damaged = hash.substring(0, hash.length() - 4) + "AAAA";
         String bcrypt = "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
 
-        RawPassword password = RawPassword.of(SECRET);
+        RawPasswordValue password = RawPasswordValue.of(SECRET);
         assertThat(adapter.matches(password, null).block(TIMEOUT)).isFalse();
         assertThat(adapter.matches(password, "").block(TIMEOUT)).isFalse();
         assertThat(adapter.matches(password, damaged).block(TIMEOUT)).isFalse();
@@ -87,8 +87,8 @@ class Argon2PasswordHasherAdapterTests {
     @Test
     @DisplayName("NFR-SEC-001: hashing runs off the event loop, so a non-blocking caller is not blocked")
     void hashingDoesNotBlockNonBlockingThreads() {
-        Mono<Boolean> flow = Mono.defer(() -> adapter.hash(RawPassword.of(SECRET)))
-                .flatMap(hash -> adapter.matches(RawPassword.of(SECRET), hash))
+        Mono<Boolean> flow = Mono.defer(() -> adapter.hash(RawPasswordValue.of(SECRET)))
+                .flatMap(hash -> adapter.matches(RawPasswordValue.of(SECRET), hash))
                 .subscribeOn(Schedulers.parallel());
 
         StepVerifier.create(flow)
@@ -99,14 +99,14 @@ class Argon2PasswordHasherAdapterTests {
     @Test
     @DisplayName("NFR-SEC-001: hashing and checking a password take less than one second each, enough for a login")
     void hashingIsFastEnoughForALogin() {
-        String warmUp = adapter.hash(RawPassword.of(SECRET)).block(TIMEOUT);
-        adapter.matches(RawPassword.of(SECRET), warmUp).block(TIMEOUT);
+        String warmUp = adapter.hash(RawPasswordValue.of(SECRET)).block(TIMEOUT);
+        adapter.matches(RawPasswordValue.of(SECRET), warmUp).block(TIMEOUT);
 
         long start = System.nanoTime();
-        String hash = adapter.hash(RawPassword.of(SECRET)).block(TIMEOUT);
+        String hash = adapter.hash(RawPasswordValue.of(SECRET)).block(TIMEOUT);
         Duration hashing = Duration.ofNanos(System.nanoTime() - start);
         start = System.nanoTime();
-        adapter.matches(RawPassword.of(SECRET), hash).block(TIMEOUT);
+        adapter.matches(RawPasswordValue.of(SECRET), hash).block(TIMEOUT);
         Duration checking = Duration.ofNanos(System.nanoTime() - start);
 
         assertThat(hashing).isLessThan(Duration.ofSeconds(1));

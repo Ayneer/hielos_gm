@@ -4,3 +4,8 @@
 DB_URL: //localhost:1/unused-tests-use-service-connection
 DB_USER: unused
 DB_PASSWORD: unused
+# FR-ACC-009: the initial administrator of the test database; the email only goes to the log.
+INITIAL_ADMIN_NAME: Test Administrator
+INITIAL_ADMIN_EMAIL: admin@hielosgm.test
+APP_PUBLIC_URL: https://app.hielosgm.test
+MAIL_MODE: log

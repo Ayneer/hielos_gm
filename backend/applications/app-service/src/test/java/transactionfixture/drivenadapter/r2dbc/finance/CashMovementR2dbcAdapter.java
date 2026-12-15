@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
-import transactionfixture.model.finance.gateways.CashMovementRepository;
+import transactionfixture.model.finance.gateways.repository.CashMovementRepository;
 
 /**
  * Cash movements with R2DBC.

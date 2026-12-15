@@ -1,7 +1,7 @@
 package auditfixture.usecase.finance;
 
-import auditfixture.model.finance.gateways.PaymentCheckpointGateway;
-import auditfixture.model.finance.gateways.PaymentRepository;
+import auditfixture.model.finance.gateways.service.PaymentCheckpointService;
+import auditfixture.model.finance.gateways.repository.PaymentRepository;
 import co.hielosgm.usecase.audit.RecordAuditCommand;
 import co.hielosgm.usecase.audit.RecordAuditUseCase;
 import java.util.Map;
@@ -18,10 +18,10 @@ public class CorrectPaymentUseCase {
     static final String ACTION = "finance.correct-payment";
 
     private final PaymentRepository payments;
-    private final PaymentCheckpointGateway checkpoints;
+    private final PaymentCheckpointService checkpoints;
     private final RecordAuditUseCase recordAudit;
 
-    public CorrectPaymentUseCase(PaymentRepository payments, PaymentCheckpointGateway checkpoints,
+    public CorrectPaymentUseCase(PaymentRepository payments, PaymentCheckpointService checkpoints,
             RecordAuditUseCase recordAudit) {
         this.payments = payments;
         this.checkpoints = checkpoints;

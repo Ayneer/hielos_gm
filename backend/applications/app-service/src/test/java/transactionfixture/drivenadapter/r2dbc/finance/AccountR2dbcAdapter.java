@@ -5,8 +5,8 @@ import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
-import transactionfixture.model.finance.Account;
-import transactionfixture.model.finance.gateways.AccountRepository;
+import transactionfixture.model.finance.entity.Account;
+import transactionfixture.model.finance.gateways.repository.AccountRepository;
 
 /**
  * Accounts with R2DBC. The save uses the column {@code version}: a row changed by someone else is

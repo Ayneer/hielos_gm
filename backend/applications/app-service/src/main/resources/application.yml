@@ -14,3 +14,14 @@ spring:
     url: jdbc:postgresql:${DB_URL}
     user: ${DB_USER}
     password: ${DB_PASSWORD}
+# FR-ACC-009: the initial administrator of a new installation, the public address on which the
+# password links are built and how the emails go out (ADR-001, section 6; ADR-006). Empty by default:
+# an installation that already has an administrator does not need them, and a new one without them
+# does not start. The profiles dev, qa and pdn set them for each environment.
+app:
+  public-url: ${APP_PUBLIC_URL:}
+  initial-administrator:
+    name: ${INITIAL_ADMIN_NAME:}
+    email: ${INITIAL_ADMIN_EMAIL:}
+  mail:
+    mode: ${MAIL_MODE:}
