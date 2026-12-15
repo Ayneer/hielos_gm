@@ -137,7 +137,7 @@ Ejecuta `playwright test` con [`playwright.config.ts`](playwright.config.ts):
 - Corre cada prueba en Chromium de escritorio (`desktop`) y en Chromium emulando un celular Pixel 7 (`mobile`).
 - Con la variable `CI` definida, por ejemplo en la verificación automática: no reutiliza el servidor, reintenta una vez una prueba fallida y rechaza las pruebas marcadas con `.only`.
 
-Hoy existen la prueba de humo `e2e/app-shell.e2e.ts` (la aplicación abre, muestra el encabezado y el texto en español sin errores en la consola, y vuelve al inicio desde una dirección desconocida) y `e2e/browser-storage.e2e.ts` (la aplicación no deja nada en el almacenamiento del navegador, `NFR-SEC-001`). Los ayudantes de las pruebas van en `e2e/support/`, que Playwright no ejecuta como pruebas. Las pruebas de los flujos críticos (vender, cobrar, producir y cerrar la migración) se agregan con cada requisito funcional.
+Hoy existen la prueba de humo `e2e/app-shell.e2e.ts` (la aplicación abre, muestra el encabezado y el texto en español sin errores en la consola, y vuelve al inicio desde una dirección desconocida) `e2e/browser-storage.e2e.ts` (la aplicación no deja nada en el almacenamiento del navegador, `NFR-SEC-001`) y `e2e/mobile-online.e2e.ts` (menú según el tamaño de pantalla, sin desplazamiento horizontal, y franja mientras no hay conexión, `NFR-UX-003`). Los ayudantes de las pruebas van en `e2e/support/`, que Playwright no ejecuta como pruebas. Las pruebas de los flujos críticos (vender, cobrar, producir y cerrar la migración) se agregan con cada requisito funcional.
 
 Variantes útiles:
 
@@ -270,7 +270,7 @@ En la raíz de `src/` solo están `main.ts`, `main.spec.ts` e `index.html` ([ADR
 | `src/checks/setup/` | Pruebas de la configuración del proyecto (Angular, TypeScript estricto, versiones fijadas, Bootstrap) |
 | `src/checks/contracts/` | Pruebas del código frente al contrato OpenAPI |
 | `src/checks/security/` | Pruebas de las reglas que protegen las contraseñas: consola y almacenamiento del navegador |
-| `src/checks/ux/` | Pruebas del texto de la interfaz: plantillas sin identificadores técnicos (`NFR-UX-001`) |
+| `src/checks/ux/` | Pruebas de la interfaz: plantillas sin identificadores técnicos (`NFR-UX-001`) y aplicación solo con conexión, sin service worker (`NFR-UX-003`) |
 
 Un archivo nuevo va en una de esas carpetas; `source-layout.spec.ts` falla si aparece algo suelto en `src/` o un archivo que no sea prueba en `src/checks/`.
 
@@ -383,6 +383,25 @@ this.registerSale.execute(sale).subscribe({
 - El frontend solo tiene dos textos propios, como miembros `private static` de `ApiError`: el de sin conexión y el genérico. Un código nuevo del backend se agrega a `ApiErrorCode`, sin texto; `src/checks/contracts/api-error-contract.spec.ts` falla si los códigos del backend en el enum no son iguales al esquema `ErrorCode` del contrato.
 - Para los conceptos de dinero, las pantallas usan las etiquetas del enum [`BusinessConceptLabel`](src/app/shared/model/business-concept.model.ts): Ventas, Cobros, Caja, Cuentas por cobrar, Saldo a favor, Utilidad de ventas entregadas y Utilidad cobrada. No se usa "Créditos" sola, porque SPEC la usa para lo que debe el cliente y para su saldo a favor.
 - `src/checks/ux/interface-text.spec.ts` revisa que el texto de las plantillas no tenga identificadores en `UPPER_SNAKE_CASE`, como `PENDING` o `IDEMPOTENCY_KEY_REUSED`; un estado se muestra con su etiqueta en español.
+
+## Celular y conexión: `MainLayout` y `ConnectionStatusService`
+
+La aplicación se usa sobre todo desde el celular y necesita conexión (`NFR-UX-003`, [ADR-001, sección 2](../docs/adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture)):
+
+- Toda pantalla se muestra dentro de [`MainLayout`](src/app/layouts/main.layout.ts): encabezado, menú principal, franja sin conexión y `router-outlet`. Cada opción tiene ícono y nombre, y un botón de hamburguesa abre y cierra el menú en cualquier pantalla. Por debajo de 768 px el menú es una lista bajo el encabezado que empieza cerrada y se cierra al elegir; desde 768 px es una barra lateral que empieza abierta y, contraída, queda angosta con solo los íconos. El cambio es animado, salvo con `prefers-reduced-motion`. El botón y las opciones miden al menos 48 px. Cada módulo agrega su opción a `menuItems` (nombre, ruta y el trazo `d` de un ícono de 24 × 24) y sus rutas como hijas de la ruta `''` en `app.routes.ts`.
+- [`ConnectionStatusService`](src/app/core/connection/connection-status.service.ts) expone `online` como signal. Mientras es falso, el layout muestra [`OfflineNoticeComponent`](src/app/shared/components/offline-notice.component.ts). Una página, y solo una página, puede usarlo para desactivar Guardar:
+
+  ```ts
+  // pages/sale-form/sale-form.page.ts
+  protected readonly online = inject(ConnectionStatusService).online;
+  ```
+
+  ```html
+  <button type="submit" [disabled]="!online() || presenter.saving()">Guardar</button>
+  ```
+
+- El navegador puede creer que hay conexión sin llegar al servidor. Si la solicitud falla, llega como `NETWORK_ERROR`, el formulario conserva lo escrito y la pantalla nunca dice "guardado".
+- No hay modo sin conexión: ni service worker ni manifiesto, y nada se guarda en el navegador para enviarlo después. `src/checks/ux/online-only.spec.ts` lo verifica.
 
 ## Contraseñas: `RawPassword`, consola y almacenamiento del navegador
 

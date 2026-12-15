@@ -1,0 +1,172 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { MainLayout } from './main.layout';
+
+// NFR-UX-003: the main layout opens and closes its menu with a hamburger button on any screen and
+// warns while there is no connection. The size and look of each layout are checked in the
+// browser (e2e/mobile-online.e2e.ts).
+describe('NFR-UX-003 main layout', () => {
+  let fixture: ComponentFixture<MainLayout>;
+  let element: HTMLElement;
+
+  async function render(): Promise<void> {
+    fixture = TestBed.createComponent(MainLayout);
+    element = fixture.nativeElement as HTMLElement;
+    await fixture.whenStable();
+  }
+
+  /** Emulates the width of the screen: wide is a computer, from 768 px. */
+  function screen(wide: boolean): void {
+    jest
+      .spyOn(window, 'matchMedia')
+      .mockImplementation(
+        (query) => ({ matches: query === '(min-width: 768px)' && wide }) as MediaQueryList,
+      );
+  }
+
+  function menuButton(): HTMLButtonElement {
+    return element.querySelector('button[aria-controls="main-menu"]') as HTMLButtonElement;
+  }
+
+  function menu(): HTMLElement {
+    return element.querySelector('#main-menu') as HTMLElement;
+  }
+
+  function menuIsOpen(): boolean {
+    return menu().classList.contains('app-menu-open');
+  }
+
+  function status(): HTMLElement {
+    return element.querySelector('[role="status"]') as HTMLElement;
+  }
+
+  async function click(target: HTMLElement | null | undefined): Promise<void> {
+    target?.click();
+    await fixture.whenStable();
+  }
+
+  beforeEach(async () => {
+    jest.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    screen(false);
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    await render();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('NFR-UX-003 shows the business name, the main menu and the content of the route', () => {
+    expect(element.querySelector('header h1')?.textContent?.trim()).toBe('Hielos G&M');
+    expect(menu().getAttribute('aria-label')).toBe('Menú principal');
+    expect(element.querySelector('main router-outlet')).not.toBeNull();
+    expect(element.querySelector('main')?.textContent).toContain(
+      'Sistema de pedidos, ventas e inventario',
+    );
+  });
+
+  it('NFR-UX-003 lists the start page in the menu', () => {
+    const links = Array.from(menu().querySelectorAll('a'));
+
+    expect(links.map((link) => link.textContent?.trim())).toEqual(['Inicio']);
+    expect(links[0].getAttribute('href')).toBe('/');
+  });
+
+  it('NFR-UX-003 shows an icon and a label for each option of the menu', () => {
+    const links = Array.from(menu().querySelectorAll('a'));
+
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
+      expect(link.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+      expect(link.querySelector('.app-menu-label')?.textContent?.trim()).not.toBe('');
+    }
+  });
+
+  it('NFR-UX-003 names each option with a tooltip only while the menu shows icons alone', async () => {
+    const link = (): HTMLAnchorElement => menu().querySelector('a') as HTMLAnchorElement;
+
+    expect(link().getAttribute('title')).toBe('Inicio');
+
+    await click(menuButton());
+
+    expect(link().hasAttribute('title')).toBe(false);
+  });
+
+  it('NFR-UX-003 shows the menu button as a hamburger icon with a Spanish name', () => {
+    expect(menuButton().querySelector('svg')).not.toBeNull();
+    expect(menuButton().textContent?.trim()).toBe('');
+    expect(menuButton().getAttribute('aria-label')).toBe('Abrir menú');
+  });
+
+  it('NFR-UX-003 starts with the menu closed on a phone', () => {
+    expect(menuButton().getAttribute('aria-expanded')).toBe('false');
+    expect(menuIsOpen()).toBe(false);
+  });
+
+  it('NFR-UX-003 starts with the menu open on a computer', async () => {
+    screen(true);
+    await render();
+
+    expect(menuButton().getAttribute('aria-expanded')).toBe('true');
+    expect(menuButton().getAttribute('aria-label')).toBe('Cerrar menú');
+    expect(menuIsOpen()).toBe(true);
+  });
+
+  it('NFR-UX-003 opens and closes the menu with the hamburger button', async () => {
+    await click(menuButton());
+
+    expect(menuButton().getAttribute('aria-expanded')).toBe('true');
+    expect(menuButton().getAttribute('aria-label')).toBe('Cerrar menú');
+    expect(menuIsOpen()).toBe(true);
+
+    await click(menuButton());
+
+    expect(menuButton().getAttribute('aria-expanded')).toBe('false');
+    expect(menuButton().getAttribute('aria-label')).toBe('Abrir menú');
+    expect(menuIsOpen()).toBe(false);
+  });
+
+  it('NFR-UX-003 closes the menu after choosing an option on a phone', async () => {
+    await click(menuButton());
+
+    await click(menu().querySelector('a'));
+
+    expect(menuIsOpen()).toBe(false);
+  });
+
+  it('NFR-UX-003 keeps the menu open after choosing an option on a computer', async () => {
+    screen(true);
+    await render();
+
+    await click(menu().querySelector('a'));
+
+    expect(menuIsOpen()).toBe(true);
+  });
+
+  it('NFR-UX-003 shows no notice while there is a connection', () => {
+    expect(status()).not.toBeNull();
+    expect(status().querySelector('app-offline-notice')).toBeNull();
+  });
+
+  it('NFR-UX-003 warns while there is no connection and stops when it comes back', async () => {
+    window.dispatchEvent(new Event('offline'));
+    await fixture.whenStable();
+
+    expect(status().textContent).toContain('Sin conexión a internet');
+
+    window.dispatchEvent(new Event('online'));
+    await fixture.whenStable();
+
+    expect(status().querySelector('app-offline-notice')).toBeNull();
+  });
+
+  it('NFR-UX-003 warns from the start when the page opens without connection', async () => {
+    jest.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+
+    await render();
+
+    expect(status().textContent).toContain('Sin conexión a internet');
+  });
+});

@@ -107,6 +107,7 @@ const shared = {
   pipes: 'shared/pipes/cop.pipe.ts',
 };
 const core = 'core/interceptors/error.interceptor.ts';
+const connection = 'core/connection/connection-status.service.ts';
 const layout = 'layouts/main.layout.ts';
 
 // Allowed dependencies: the table of ADR-001, section 2, plus the notes of 2026-12-07.
@@ -150,6 +151,16 @@ const accepted: [string, string, string[]][] = [
     ],
   ],
   [
+    'pages use the connection status of core (NFR-UX-003)',
+    'features/sales/pages/sale-form/sale-form.page.ts',
+    [sales.presenters, connection],
+  ],
+  [
+    'the connection status uses core and shared like the rest of core',
+    connection,
+    [core, shared.model],
+  ],
+  [
     'components use arguments, model and shared',
     sales.components,
     [sales.arguments, sales.model, shared.components, shared.arguments, shared.model],
@@ -175,7 +186,7 @@ const accepted: [string, string, string[]][] = [
   [
     'layouts use layouts, core and shared',
     layout,
-    ['layouts/auth.layout.ts', core, shared.components],
+    ['layouts/auth.layout.ts', core, connection, shared.components],
   ],
   [
     'the root files use core, layouts and shared',
@@ -295,6 +306,30 @@ const rejected: [string, string, string[], string[]][] = [
     'module routes import a use case',
     'features/sales/sales-admin.routes.ts',
     [sales.useCases],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a page imports core outside the connection status',
+    'features/sales/pages/sale-edit/sale-edit.page.ts',
+    [core],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a presenter imports the connection status',
+    'features/sales/presenters/sale-total.presenter.ts',
+    [connection],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a component imports the connection status',
+    'features/sales/components/sale-save/sale-save.component.ts',
+    [connection],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'shared imports the connection status',
+    'shared/components/save-button.component.ts',
+    [connection],
     ['boundaries/dependencies'],
   ],
   [

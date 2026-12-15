@@ -209,9 +209,10 @@ Orden: 15 · Depende de: NFR-FE-001
 
 **Backend:** No aplica
 
-**Frontend** · [ ] pendiente
+**Frontend** · [x] hecho
 - Diseño adaptable y estado de conexión.
 - Pruebas: Flujos en pantalla de celular y pérdida de red.
+- Nota: toda pantalla se muestra dentro de `MainLayout` (`layouts`). Cada opción del menú tiene ícono y nombre, y un botón de hamburguesa lo abre y lo cierra. Por debajo de 768 px el menú es una lista bajo el encabezado que empieza cerrada, aparece con una animación corta y se cierra al elegir. Desde 768 px es una barra lateral que empieza abierta y, contraída, queda angosta con solo los íconos, con una transición suave de ancho que se omite si el sistema pide menos movimiento. Botón y opciones miden al menos 48 px. `ConnectionStatusService` (`core/connection`) expone `online` como signal a partir de `navigator.onLine`, y mientras no hay conexión el layout muestra fija arriba la franja de `OfflineNoticeComponent` (`shared/components`). Una página puede usar `core/connection` para desactivar Guardar ([ADR-001, sección 2](../adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture)). Si la red falla igual, la solicitud llega como `NETWORK_ERROR` ([NFR-UX-001](#nfr-ux-001--interfaz-en-español-y-conceptos-separados)), el formulario conserva lo escrito y nada se da por guardado. No hay modo sin conexión: ni service worker ni datos guardados en el navegador para enviarlos después ([plan](../planes/NFR-UX-003-frontend.md)). Las pantallas de venta, pago y consulta traen su prueba de principio a fin en celular con sus requisitos funcionales.
 
 ## NFR-SEC-002 · Autorización verificada en servidor
 

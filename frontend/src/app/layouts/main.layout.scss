@@ -1,0 +1,203 @@
+// NFR-UX-003: phone first. A hamburger button opens and closes the menu on any screen. Below
+// 768 px (md breakpoint of Bootstrap) the menu is a list under the header; from 768 px it is a
+// sidebar that collapses to a rail with the icons alone, with a smooth change of width. Header,
+// menu and content are lifted from the background with soft shadows.
+
+// Minimum touch target of the accessibility guides.
+$touch-target: 48px;
+$md: 768px;
+$sidebar-width: 16rem;
+// Collapsed sidebar: one touch target plus the padding of the list and of the link.
+$rail-width: 5rem;
+$duration: 0.25s;
+$easing: cubic-bezier(0.4, 0, 0.2, 1);
+$radius: 0.75rem;
+$shadow-low:
+  0 1px 2px rgb(15 23 42 / 6%),
+  0 2px 6px rgb(15 23 42 / 8%);
+$shadow-high:
+  0 4px 12px rgb(15 23 42 / 10%),
+  0 12px 28px rgb(15 23 42 / 8%);
+
+// The layout fills at least the height of the screen, so the sidebar reaches the bottom even
+// when the content is short. dvh follows the visible height on phones; vh is the fallback.
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background-color: var(--bs-tertiary-bg);
+}
+
+.app-connection {
+  position: sticky;
+  top: 0;
+  z-index: 1030;
+  box-shadow: $shadow-low;
+}
+
+.app-header {
+  position: relative;
+  z-index: 20;
+  background: linear-gradient(135deg, var(--bs-primary), #0a58ca);
+  box-shadow: $shadow-high;
+}
+
+.app-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.app-icon {
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.app-menu-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: $touch-target;
+  height: $touch-target;
+  padding: 0;
+  border: 0;
+  border-radius: $radius;
+  color: inherit;
+
+  &:hover,
+  &:focus-visible,
+  &[aria-expanded='true'] {
+    color: inherit;
+    background-color: rgb(255 255 255 / 18%);
+  }
+}
+
+.app-body {
+  flex: 1 0 auto;
+}
+
+.app-menu {
+  position: relative;
+  z-index: 10;
+  display: none;
+  background-color: var(--bs-body-bg);
+  box-shadow: $shadow-high;
+}
+
+.app-menu-open {
+  display: block;
+  animation: app-menu-drop $duration $easing;
+}
+
+@keyframes app-menu-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+}
+
+.app-menu-link {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  min-height: $touch-target;
+  padding: 0 0.75rem;
+  overflow: hidden;
+  margin-bottom: 0.25rem;
+  border-radius: $radius;
+  font-weight: 600;
+  color: var(--bs-emphasis-color);
+  text-decoration: none;
+  transition:
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &:hover,
+  &:focus-visible {
+    background-color: var(--bs-secondary-bg);
+    box-shadow: $shadow-low;
+  }
+
+  &.active {
+    color: var(--bs-primary-text-emphasis);
+    background-color: var(--bs-primary-bg-subtle);
+    box-shadow: inset 4px 0 0 var(--bs-primary);
+  }
+}
+
+.app-menu-label {
+  white-space: nowrap;
+  transition: opacity $duration $easing;
+}
+
+.app-content {
+  min-width: 0;
+  padding: 1rem;
+}
+
+.app-surface {
+  padding: 1.25rem;
+  border-radius: $radius;
+  background-color: var(--bs-body-bg);
+  box-shadow: $shadow-low;
+}
+
+@media (min-width: $md) {
+  .app-body {
+    display: flex;
+  }
+
+  // The sidebar is always there: open, with icons and labels; collapsed, a rail with the icons.
+  // The labels fade out but stay in the accessibility tree, so each link keeps its name.
+  .app-menu {
+    display: block;
+    flex: 0 0 auto;
+    width: $rail-width;
+    overflow: hidden;
+    transition: width $duration $easing;
+
+    // Collapsing, the labels fade out quickly before the rail gets narrow; opening, they fade in
+    // once the sidebar has room for them.
+    &:not(.app-menu-open) .app-menu-label {
+      opacity: 0;
+      transition-duration: 0.1s;
+    }
+  }
+
+  .app-menu-open .app-menu-label {
+    transition-delay: 0.1s;
+  }
+
+  .app-menu-open {
+    width: $sidebar-width;
+    animation: none;
+  }
+
+  .app-content {
+    flex: 1 1 auto;
+    padding: 1.5rem;
+  }
+
+  .app-surface {
+    padding: 1.5rem;
+  }
+}
+
+// Users who ask the system for less motion get the change at once.
+@media (prefers-reduced-motion: reduce) {
+  .app-menu,
+  .app-menu .app-menu-label,
+  .app-menu:not(.app-menu-open) .app-menu-label,
+  .app-menu-link {
+    transition: none;
+  }
+
+  .app-menu-open {
+    animation: none;
+  }
+}

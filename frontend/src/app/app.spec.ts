@@ -5,6 +5,8 @@ import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { App } from './app';
 import { appConfig } from './app.config';
+import { routes } from './app.routes';
+import { MainLayout } from './layouts/main.layout';
 
 describe('NFR-FE-001 application startup', () => {
   beforeEach(async () => {
@@ -21,9 +23,8 @@ describe('NFR-FE-001 application startup', () => {
   });
 
   it('NFR-FE-001 renders the business name and a Spanish welcome text', async () => {
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    const element = fixture.nativeElement as HTMLElement;
+    const harness = await RouterTestingHarness.create('/');
+    const element = harness.routeNativeElement as HTMLElement;
 
     expect(element.querySelector('h1')?.textContent?.trim()).toBe('Hielos G&M');
     expect(element.textContent).toContain('Sistema de pedidos, ventas e inventario');
@@ -47,5 +48,22 @@ describe('NFR-FE-001 application startup', () => {
     await harness.navigateByUrl('/route-that-does-not-exist');
 
     expect(TestBed.inject(Router).url).toBe('/');
+  });
+
+  it('NFR-UX-003 shows every page inside the main layout', async () => {
+    const harness = await RouterTestingHarness.create('/');
+
+    expect(routes[0]).toEqual(expect.objectContaining({ path: '', component: MainLayout }));
+    expect(harness.routeDebugElement?.componentInstance).toBeInstanceOf(MainLayout);
+  });
+
+  it('NFR-UX-003 leaves only the router outlet in the root component', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(Array.from(element.children).map((child) => child.tagName.toLowerCase())).toEqual([
+      'router-outlet',
+    ]);
   });
 });
