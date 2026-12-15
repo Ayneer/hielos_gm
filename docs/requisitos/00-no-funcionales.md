@@ -136,7 +136,7 @@ Orden: 10 · Depende de: NFR-MNT-002
 **Backend** · [x] hecho
 - Transacciones atómicas y control de concurrencia.
 - Pruebas: Fallo intermedio sin cambios parciales.
-- Nota: `@Transactional` en cada clase `*UseCase` y prohibido en `drivenadapter` y `entrypoint` (antes `adapter` y `controller`, ver [ADR-004](../adr/ADR-004-estructura-scaffold-backend.md)), sin `subscribe` ni `block` propios, con la regla `TransactionRules`; bloqueo optimista con `version` y `SELECT ... FOR UPDATE` con `CHECK` en los descuentos. Llegan PostgreSQL con R2DBC, Flyway, Testcontainers, `compose.yaml` y el perfil `local`. `TransactionalConsistencyTests` lo prueba con un módulo de ejemplo que solo existe en las pruebas ([plan](../planes/NFR-DATA-002-backend.md)). Cada requisito que escriba datos trae su propia prueba de fallo intermedio con sus tablas reales; el código de error de un conflicto de concurrencia es de [NFR-UX-001](#nfr-ux-001--interfaz-en-español-y-conceptos-separados).
+- Nota: `@Transactional` en cada clase `*UseCase` y prohibido en `drivenadapter` y `entrypoint` (antes `adapter` y `controller`, ver [ADR-004](../adr/ADR-004-estructura-scaffold-backend.md)), sin `subscribe` ni `block` propios, con la regla `TransactionRules`; bloqueo optimista con `version` y `SELECT ... FOR UPDATE` con `CHECK` en los descuentos. Llegan PostgreSQL con R2DBC, Flyway, Testcontainers, `compose.yaml` y el perfil `local`. `TransactionalConsistencyTests` lo prueba con un módulo de ejemplo que solo existe en las pruebas ([plan](../planes/NFR-DATA-002-backend.md)). Cada requisito que escriba datos trae su propia prueba de fallo intermedio con sus tablas reales; un conflicto de concurrencia responde 409 con el código `CONCURRENT_MODIFICATION` ([NFR-UX-001](#nfr-ux-001--interfaz-en-español-y-conceptos-separados)).
 
 **Frontend:** No aplica
 
@@ -149,7 +149,7 @@ Orden: 11 · Depende de: NFR-DATA-002
 **Backend** · [x] hecho
 - Registro de claves de idempotencia.
 - Pruebas: Dos envíos simultáneos de la misma venta.
-- Nota: módulo `idempotency` (`co.hielosgm.model.idempotency`, `usecase.idempotency` y sus adaptadores, según [ADR-004](../adr/ADR-004-estructura-scaffold-backend.md)) con `ApplyIdempotencyUseCase` (antes `ApplyIdempotencyInPort`), que el caso de uso que crea efectos llama dentro de su transacción, y la tabla `idempotency.idempotency_record` (clave primaria por organización y clave, huella SHA-256 de la solicitud y resultado en `jsonb`). El encabezado `Idempotency-Key` es obligatorio y es un UUID (parámetro `IdempotencyKey` de [OpenAPI](../openapi/hielos-gm.yaml)); si falta o no es UUID, 400. La misma clave con otra solicitud lanza `IdempotencyKeyReusedException`, cuyo código de error es de [NFR-UX-001](#nfr-ux-001--interfaz-en-español-y-conceptos-separados). Las claves no vencen en el MVP. `IdempotencyTests` lo prueba con un módulo de ejemplo que solo existe en las pruebas ([plan](../planes/NFR-DATA-003-backend.md)). Cada requisito que cree efectos usa `ApplyIdempotencyUseCase` y su `Handler` exige el encabezado; la organización sale de la sesión cuando exista.
+- Nota: módulo `idempotency` (`co.hielosgm.model.idempotency`, `usecase.idempotency` y sus adaptadores, según [ADR-004](../adr/ADR-004-estructura-scaffold-backend.md)) con `ApplyIdempotencyUseCase` (antes `ApplyIdempotencyInPort`), que el caso de uso que crea efectos llama dentro de su transacción, y la tabla `idempotency.idempotency_record` (clave primaria por organización y clave, huella SHA-256 de la solicitud y resultado en `jsonb`). El encabezado `Idempotency-Key` es obligatorio y es un UUID (parámetro `IdempotencyKey` de [OpenAPI](../openapi/hielos-gm.yaml)); si falta o no es UUID, 400. La misma clave con otra solicitud lanza `IdempotencyKeyReusedException`, que la API responde con 409 y el código `IDEMPOTENCY_KEY_REUSED` ([NFR-UX-001](#nfr-ux-001--interfaz-en-español-y-conceptos-separados)). Las claves no vencen en el MVP. `IdempotencyTests` lo prueba con un módulo de ejemplo que solo existe en las pruebas ([plan](../planes/NFR-DATA-003-backend.md)). Cada requisito que cree efectos usa `ApplyIdempotencyUseCase` y su `Handler` exige el encabezado; la organización sale de la sesión cuando exista.
 
 **Frontend** · [x] hecho
 - Clave única por intento de guardado y bloqueo del doble toque.
@@ -191,9 +191,10 @@ Orden: 14 · Depende de: NFR-MNT-001
 
 **Criterio de aceptación:** Interfaz, mensajes y comprobantes en español, distinguiendo ventas, cobros, caja, créditos y utilidad.
 
-**Backend** · [ ] pendiente
+**Backend** · [x] hecho
 - Errores con código estable que la interfaz traduce.
 - Pruebas: Códigos de error.
+- Nota: toda respuesta de error es Problem Details (`application/problem+json`) con `title` y `detail` en español y la extensión `code` del enum `ErrorCode` (`model.shared`): `INVALID_REQUEST`, `RESOURCE_NOT_FOUND`, `IDEMPOTENCY_KEY_REUSED`, `CONCURRENT_MODIFICATION` e `INTERNAL_ERROR`. Las reglas de negocio heredan de `BusinessRuleException`, y `ApiErrorHandler` (`entrypoint.api.shared`) las traduce sin mostrar mensajes internos. Un evento de auditoría inválido responde `INTERNAL_ERROR`, porque lo arma el código y no el usuario. Cada capa puede tener su `shared` ([ADR-005](../adr/ADR-005-errores-api-y-shared-por-capa.md), [plan](../planes/NFR-UX-001-backend.md)). Los códigos de cada regla de negocio y los errores por campo llegan con sus requisitos funcionales.
 
 **Frontend** · [ ] pendiente
 - Textos en español sin identificadores técnicos.

@@ -20,6 +20,7 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
    - [BlockHound](#22-blockhound)
    - [Gradle y el wrapper](#23-gradle-y-el-wrapper)
    - [Contraseñas: Argon2id y logs sin secretos](#24-contraseñas-argon2id-y-logs-sin-secretos)
+   - [Errores de la API: Problem Details y códigos estables](#25-errores-de-la-api-problem-details-y-códigos-estables)
 3. [Datos](#3-datos)
    - [PostgreSQL](#31-postgresql)
    - [R2DBC](#32-r2dbc)
@@ -96,6 +97,8 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
 7. En `app-service`, `UseCasesConfig` registra cada `*UseCase` como bean; los adaptadores y handlers son `@Component` normales.
 
 Cada carpeta es un subproyecto de Gradle con sus dependencias declaradas: `usecase` solo conoce `model`, los adaptadores solo `model`, los puntos de entrada `model` y `usecase`, y solo `app-service` conoce todo. Si alguien importa R2DBC en un caso de uso, **no compila**, antes de que corra cualquier prueba.
+
+**Lo reutilizable, en el `shared` de cada capa.** Desde [ADR-005](adr/ADR-005-errores-api-y-shared-por-capa.md#4-un-shared-por-capa), cada capa puede tener su paquete `shared` (`model.shared`, `usecase.shared`, `drivenadapter.<technology>.shared`, `entrypoint.<technology>.shared`) para piezas que sirven a todos los módulos de esa capa, como `ApiErrorHandler` en `entrypoint.api.shared`. Un `shared` sigue la dirección de las capas y nunca usa un módulo de negocio; así cualquier módulo puede usarlo sin crear ciclos. ArchUnit lo verifica.
 
 La clave sigue siendo la **inversión de dependencias**: el caso de uso no depende del adaptador, sino de una interfaz del modelo (el gateway). Spring inyecta el adaptador concreto al arrancar. En las pruebas, se inyecta un doble.
 
@@ -235,6 +238,29 @@ La clave sigue siendo la **inversión de dependencias**: el caso de uso no depen
 
 **Conceptos clave:** hash frente a cifrado, sal, función de derivación con costo de memoria (*memory-hard*), ataque por diccionario y con GPU, formato PHC del hash, rehash al subir parámetros, enmascaramiento en logs, defensa en profundidad.
 
+### 2.5 Errores de la API: Problem Details y códigos estables
+
+**Estado:** implementado en el backend (`NFR-UX-001`, [ADR-005](adr/ADR-005-errores-api-y-shared-por-capa.md), [plan](planes/NFR-UX-001-backend.md)): [`ErrorCode`](../backend/domain/model/src/main/java/co/hielosgm/model/shared/ErrorCode.java), [`BusinessRuleException`](../backend/domain/model/src/main/java/co/hielosgm/model/shared/BusinessRuleException.java) y [`ApiErrorHandler`](../backend/infrastructure/entry-points/reactive-web/src/main/java/co/hielosgm/entrypoint/api/shared/ApiErrorHandler.java), con los esquemas `Problem` y `ErrorCode` del contrato [OpenAPI](openapi/hielos-gm.yaml). Lo prueban `ErrorCodeTests`, `BusinessRuleExceptionTests`, `IdempotencyKeyReusedExceptionTests`, `ApiErrorHandlerTests` y `ApiErrorTests`. La traducción de cada código en la interfaz es la parte frontend del mismo requisito.
+
+**Qué es.** Una forma única de responder los errores: [Problem Details](GLOSARIO-TECNICO.md) (RFC 9457) con `title` y `detail` en español y un [código de error estable](GLOSARIO-TECNICO.md) en `code`, por ejemplo `IDEMPOTENCY_KEY_REUSED`.
+
+**Para qué se usa.** Para que la interfaz decida qué mostrar según un código que no cambia, en lugar de leer textos o adivinar por el estado HTTP. Dos errores 409 pueden pedir cosas distintas al usuario: "otra persona cambió el registro, vuelve a cargarlo" no es lo mismo que "este guardado ya se usó con otros datos".
+
+**Cómo funciona aquí.**
+- El dominio dice **qué regla se rompió**: cada regla que el usuario puede romper es una subclase de `BusinessRuleException` con su `ErrorCode`, solo Java, sin HTTP. `IdempotencyKeyReusedException` es la primera.
+- El punto de entrada dice **cómo se responde**: `ApiErrorHandler`, un `WebExceptionHandler` con orden -2 (antes que el de Spring Boot), tiene la tabla código → estado HTTP → textos en español. Traduce también lo que no es del dominio: `ServerWebInputException` y otros 4xx de WebFlux a `INVALID_REQUEST`, una ruta inexistente a `RESOURCE_NOT_FOUND` y `OptimisticLockingFailureException` a `CONCURRENT_MODIFICATION`.
+- Todo lo demás es `INTERNAL_ERROR` (500): el detalle va al log con su traza y la respuesta solo dice "Ocurrió un error inesperado". Un evento de auditoría inválido cae aquí a propósito: lo arma el código, así que el usuario no puede corregirlo.
+- El mensaje de la excepción **nunca** viaja en la respuesta. Así no se filtran nombres de tablas, claves ni datos de la solicitud, y el mensaje técnico puede seguir en inglés.
+- `ErrorCodeTests` compara el enum con el esquema `ErrorCode` de OpenAPI, y `ApiErrorHandlerTests` exige un estado y textos en español para cada código: un código nuevo a medias no pasa el build.
+
+**Por qué un `WebExceptionHandler` y no `@ControllerAdvice`.** `@ControllerAdvice` solo atiende a controladores anotados. Aquí las rutas son funcionales (`RouterRest`) y hay errores que ocurren antes de llegar a un `Handler`, como una ruta inexistente; el `WebExceptionHandler` los ve todos.
+
+**Por qué el estado HTTP no está en `ErrorCode`.** El dominio no debe saber que existe HTTP. Si mañana el mismo caso de uso se llama desde una cola de mensajes, el código sigue sirviendo y el estado no aplica.
+
+> **Dilo así:** "Todos los errores salen como Problem Details con un código estable en inglés que el frontend traduce, y con un texto en español de respaldo. El dominio solo dice qué regla se rompió; el borde HTTP decide el estado y el texto. Nunca devolvemos el mensaje interno de una excepción, y una prueba compara los códigos del backend con los del contrato OpenAPI."
+
+**Conceptos clave:** RFC 9457, códigos de error frente a mensajes, separación entre dominio y transporte, `WebExceptionHandler`, no filtrar información en errores (OWASP), contrato de errores en OpenAPI.
+
 ---
 
 ## 3. Datos
@@ -324,7 +350,7 @@ La clave sigue siendo la **inversión de dependencias**: el caso de uso no depen
 - **Entre módulos, una sola transacción:** la transacción reactiva no vive en el hilo, sino en el **contexto de Reactor** del flujo. Cuando `RegisterSaleUseCase` llama al caso de uso de `finance`, ese caso de uso se une a la transacción abierta; si `finance` falla, también se deshace lo de `sales`.
 - **Nadie se suscribe por su cuenta:** un `Mono` es un publicador frío, no hace nada hasta la suscripción. Si un código hiciera `subscribe()` o `block()` en medio del flujo, esa parte correría con otro contexto, **fuera de la transacción**, y no se desharía con un fallo. Por eso `src/main` no llama a `subscribe`, `block`, `blockOptional`, `blockFirst`, `blockLast`, `toFuture`, `toStream` ni `toIterable`; quien se suscribe es WebFlux. `TransactionRules` lo revisa también dentro de lambdas y referencias a métodos.
 - **Cancelación:** si el cliente se va a mitad del flujo, Spring deshace la transacción. La prueba lo comprueba esperando a que ninguna conexión quede `idle in transaction` en `pg_stat_activity`.
-- **Bloqueo optimista** (columna `version`, `@Version`): si otro usuario cambió el registro mientras tanto, el guardado falla con `OptimisticLockingFailureException` y se deshace todo. Traducirlo a un código de error estable es de `NFR-UX-001`.
+- **Bloqueo optimista** (columna `version`, `@Version`): si otro usuario cambió el registro mientras tanto, el guardado falla con `OptimisticLockingFailureException` y se deshace todo. La API lo responde con 409 y el código `CONCURRENT_MODIFICATION` ([2.5](#25-errores-de-la-api-problem-details-y-códigos-estables)).
 - **Bloqueo de fila** (`SELECT ... FOR UPDATE`) donde se descuenta inventario o caja: en la prueba, dos retiros de 70 sobre un saldo de 100 corren a la vez. El segundo espera el bloqueo, lee 30 y se rechaza.
 - **Restricciones `CHECK`** en la base para impedir saldos negativos, como última línea de defensa: un `UPDATE` directo que dejaría el saldo en -0.01 se rechaza aunque la aplicación no revise nada.
 - **Auditoría** en tablas de solo inserción, escrita en la misma transacción que la acción (`NFR-SEC-004`). La prueba hace fallar la auditoría, que es el último paso, y comprueba que no queda nada. El registro real está en [Auditoría inmutable](#38-auditoría-inmutable).

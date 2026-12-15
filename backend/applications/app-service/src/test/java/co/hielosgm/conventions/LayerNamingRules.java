@@ -28,7 +28,9 @@ import java.util.Set;
  * that ends with {@code UseCase} and has a single public method {@code execute}, next to its
  * {@code Command}, {@code Query} and {@code Result}; the implementations of a gateway end with
  * {@code Adapter}; entry points only hold a {@code RouterRest}, a {@code Handler} and their
- * {@code Request} and {@code Response}. Dependency rules between modules and layers belong to
+ * {@code Request} and {@code Response}. The package {@code shared} of each layer (ADR-005) holds
+ * helpers that need no layer suffix, but a class there that takes a suffix still follows its rule
+ * and never takes the suffix of another layer. Dependency rules between modules and layers belong to
  * NFR-MNT-002 and live in {@link ModuleBoundaryRules}.
  */
 final class LayerNamingRules {
@@ -54,15 +56,16 @@ final class LayerNamingRules {
                 rule("useCaseNaming", root,
                         "name use case classes with UseCase and a single execute, and their data with Command,"
                                 + " Query or Result",
-                        (location, type) -> !location.isLayer(USE_CASE) || isUseCaseOrData(type)),
+                        (location, type) -> !location.isLayer(USE_CASE) || isUseCaseOrData(location, type)),
                 rule("adapterNaming", root, "name gateway implementations with Adapter, and only those",
                         (location, type) -> implementsGateway(type, root) == isAdapter(location, type)),
                 rule("persistenceNaming", root, "keep only adapters and Row classes in the R2DBC driven adapter",
-                        (location, type) -> !isR2dbcAdapter(location) || endsWithAny(type, "Adapter", "Row")),
+                        (location, type) -> !isR2dbcAdapter(location) || location.isShared()
+                                || endsWithAny(type, "Adapter", "Row")),
                 rule("entryPointNaming", root,
                         "use RouterRest, Handler, Request and Response in entry points, never @RestController",
                         (location, type) -> !type.isAnnotatedWith(REST_CONTROLLER)
-                                && (!location.isLayer(ENTRY_POINT)
+                                && (!location.isLayer(ENTRY_POINT) || location.isShared()
                                         || endsWithAny(type, "RouterRest", "Handler", "Request", "Response"))),
                 rule("suffixPlacement", root, "use each layer suffix only in its layer",
                         LayerNamingRules::suffixMatchesLayer),
@@ -86,11 +89,11 @@ final class LayerNamingRules {
         return new NamedRule(id, classes().that(selected).should(check).allowEmptyShould(true));
     }
 
-    private static boolean isUseCaseOrData(JavaClass type) {
+    private static boolean isUseCaseOrData(ScaffoldLocation location, JavaClass type) {
         if (type.getSimpleName().endsWith("UseCase")) {
             return !type.isInterface() && hasSingleExecuteMethod(type);
         }
-        return endsWithAny(type, "Command", "Query", "Result");
+        return location.isShared() || endsWithAny(type, "Command", "Query", "Result");
     }
 
     /**

@@ -3,6 +3,7 @@
 **Estado:** aceptado  
 **Fecha:** 2026-12-14  
 **Reemplaza:** la parte backend de la sección 2 de [ADR-001](ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture) (paquetes por capa, tabla de dependencias y nombres del backend) y la regla de la sección 1 que hace de `port.in` la API pública de un módulo.  
+**Cambios:** 2026-12-14, [ADR-005](ADR-005-errores-api-y-shared-por-capa.md#4-un-shared-por-capa) permite un paquete `shared` en cada capa, no solo en el modelo.  
 **Requisitos relacionados:** [NFR-MNT-001](../requisitos/00-no-funcionales.md#nfr-mnt-001--idioma-técnico-y-de-documentación), [NFR-MNT-002](../requisitos/00-no-funcionales.md#nfr-mnt-002--módulos-con-límites-de-dominio-claros), [NFR-TST-001](../requisitos/00-no-funcionales.md#nfr-tst-001--pruebas-del-backend), [NFR-DATA-002](../requisitos/00-no-funcionales.md#nfr-data-002--consistencia-transaccional), [NFR-DATA-003](../requisitos/00-no-funcionales.md#nfr-data-003--reintentos-sin-duplicados)
 
 Los términos técnicos de este documento se definen en el [glosario técnico](../GLOSARIO-TECNICO.md).
@@ -57,6 +58,7 @@ Los módulos de negocio de [ADR-001, sección 1](ADR-001-arquitectura-base.md#1-
 | Adaptadores de salida | `co.hielosgm.drivenadapter.<technology>.<module>` |
 | Puntos de entrada | `co.hielosgm.entrypoint.<technology>.<module>` |
 | Configuración | `co.hielosgm.config` |
+| Compartido de cada capa ([ADR-005](ADR-005-errores-api-y-shared-por-capa.md#4-un-shared-por-capa)) | `co.hielosgm.model.shared`, `co.hielosgm.usecase.shared`, `co.hielosgm.drivenadapter.<technology>.shared`, `co.hielosgm.entrypoint.<technology>.shared` |
 
 El scaffold usa directamente `co.com.bancolombia.r2dbc` o `.api`; aquí se agrega el segmento de capa (`drivenadapter`, `entrypoint`) para que ArchUnit reconozca la capa sin mantener una lista de tecnologías. `co.hielosgm.model.shared` reemplaza a `co.hielosgm.shared` y sigue dependiendo solo de Java; la clase principal (`co.hielosgm.MainApplication`) y `co.hielosgm.config` viven en `app-service`.
 

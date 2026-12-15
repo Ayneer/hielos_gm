@@ -26,10 +26,103 @@ components:
         mismo intento envía la misma clave. Si la solicitud ya se confirmó con esa clave en la misma
         organización, el backend no la aplica de nuevo y responde el resultado original. Si llega otra
         solicitud con esa clave mientras la primera sigue en curso, espera a que termine. Si la clave ya
-        se usó con datos distintos, la solicitud se rechaza sin cambios; su código de error es de
-        NFR-UX-001. Si la clave falta o no es un UUID, la respuesta es 400. Si la operación falla, la
-        clave no queda registrada y el reintento se ejecuta de nuevo.
+        se usó con datos distintos, la solicitud se rechaza sin cambios con 409 y el código
+        IDEMPOTENCY_KEY_REUSED (NFR-UX-001). Si la clave falta o no es un UUID, la respuesta es 400 con
+        el código INVALID_REQUEST. Si la operación falla, la clave no queda registrada y el reintento se
+        ejecuta de nuevo.
+  responses:
+    InvalidRequest:
+      description: >-
+        La solicitud está mal formada: falta un encabezado o un parámetro, no tiene el formato esperado
+        o el cuerpo no se puede leer (código INVALID_REQUEST). WebFlux puede responder otro estado 4xx con
+        el mismo código, por ejemplo 405 o 415.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            missingHeader:
+              value:
+                type: about:blank
+                title: Solicitud inválida
+                status: 400
+                detail: La solicitud no tiene los datos esperados. Revisa la información e intenta de nuevo.
+                instance: /api/v1/sales
+                code: INVALID_REQUEST
+    NotFound:
+      description: La ruta o el registro no existe (código RESOURCE_NOT_FOUND).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: >-
+        La solicitud choca con el estado guardado: la clave de idempotencia ya se usó con otros datos
+        (IDEMPOTENCY_KEY_REUSED) u otra persona cambió el registro desde que se leyó
+        (CONCURRENT_MODIFICATION). No se guardó nada.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            reusedKey:
+              value:
+                type: about:blank
+                title: Solicitud repetida con otros datos
+                status: 409
+                detail: >-
+                  Este intento de guardado ya se usó con otros datos. Revisa la información y guarda de
+                  nuevo.
+                instance: /api/v1/sales
+                code: IDEMPOTENCY_KEY_REUSED
+    InternalError:
+      description: >-
+        Error inesperado (código INTERNAL_ERROR). El detalle técnico solo queda en el log del backend.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
   schemas:
+    ErrorCode:
+      type: string
+      enum:
+        - INVALID_REQUEST
+        - RESOURCE_NOT_FOUND
+        - IDEMPOTENCY_KEY_REUSED
+        - CONCURRENT_MODIFICATION
+        - INTERNAL_ERROR
+      description: >-
+        Código estable de un error (NFR-UX-001, ADR-005). Es un identificador en inglés que no cambia
+        una vez publicado; la interfaz muestra su propio texto en español para cada código. Cada regla
+        de negocio que traiga un requisito funcional agrega su código a esta lista.
+    Problem:
+      type: object
+      required: [type, title, status, detail, instance, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          description: Tipo del problema (RFC 9457); about:blank mientras no haya páginas de ayuda.
+        title:
+          type: string
+          description: Título corto del error en español.
+        status:
+          type: integer
+          description: Estado HTTP de la respuesta.
+        detail:
+          type: string
+          description: >-
+            Explicación en español para el usuario. Nunca lleva el mensaje interno de la excepción.
+        instance:
+          type: string
+          format: uri-reference
+          description: Ruta de la solicitud que falló.
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+      description: >-
+        Cuerpo de toda respuesta de error, con el tipo de contenido application/problem+json (Problem
+        Details, RFC 9457, NFR-UX-001). La interfaz decide qué mostrar según code; title y detail son el
+        texto de respaldo en español.
     BusinessDate:
       type: string
       format: date

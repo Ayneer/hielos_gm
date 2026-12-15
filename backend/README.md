@@ -36,12 +36,14 @@ El backend es un proyecto Gradle multimódulo con las carpetas del [scaffold de 
 | Carpeta | Subproyecto | Paquetes | Contiene |
 |---|---|---|---|
 | `domain/model` | `:model` | `co.hielosgm.model.<module>`, `.gateways`, `co.hielosgm.model.shared` | Entidades, objetos de valor y gateways (interfaces) |
-| `domain/usecase` | `:usecase` | `co.hielosgm.usecase.<module>` | Casos de uso con `execute`, y sus `Command`, `Query` y `Result` |
+| `domain/usecase` | `:usecase` | `co.hielosgm.usecase.<module>`, `co.hielosgm.usecase.shared` | Casos de uso con `execute`, y sus `Command`, `Query` y `Result` |
 | `infrastructure/driven-adapters/r2dbc-postgresql` | `:r2dbc-postgresql` | `co.hielosgm.drivenadapter.r2dbc.<module>` | Gateways de repositorio con R2DBC y sus filas `*Row` |
 | `infrastructure/driven-adapters/request-fingerprint` | `:request-fingerprint` | `co.hielosgm.drivenadapter.fingerprint.<module>` | Huella de las solicitudes (`NFR-DATA-003`) |
 | `infrastructure/driven-adapters/password-hasher` | `:password-hasher` | `co.hielosgm.drivenadapter.argon2.<module>` | Hash Argon2id de las contraseñas (`NFR-SEC-001`) |
-| `infrastructure/entry-points/reactive-web` | `:reactive-web` | `co.hielosgm.entrypoint.api.<module>` | `<Module>RouterRest` y `<Module>Handler` con sus DTO; vacío hasta el primer requisito funcional |
+| `infrastructure/entry-points/reactive-web` | `:reactive-web` | `co.hielosgm.entrypoint.api.<module>`, `co.hielosgm.entrypoint.api.shared` | `<Module>RouterRest` y `<Module>Handler` con sus DTO, desde el primer requisito funcional; `ApiErrorHandler`, que traduce los errores (`NFR-UX-001`) |
 | `applications/app-service` | `:app-service` | `co.hielosgm`, `co.hielosgm.config` | `MainApplication`, `UseCasesConfig`, `TimeConfiguration`, `application*.yml`, migraciones y las pruebas de integración y de convenciones |
+
+Cada capa puede tener su paquete `shared` (`model.shared`, `usecase.shared`, `drivenadapter.<technology>.shared`, `entrypoint.<technology>.shared`) para reutilizar piezas dentro de ella, sin usar ningún módulo de negocio ([ADR-005](../docs/adr/ADR-005-errores-api-y-shared-por-capa.md#4-un-shared-por-capa)).
 
 `domain` no depende de `infrastructure`: Gradle no compila una dependencia que [ADR-004](../docs/adr/ADR-004-estructura-scaffold-backend.md#1-proyecto-gradle-multimódulo) no permite. Los casos de uso no llevan `@Component`; `UseCasesConfig` los registra como beans.
 
@@ -277,8 +279,8 @@ No hace falta pasarlas a mano: Gradle las aplica a toda tarea de pruebas. Si una
 `./gradlew build` y `./gradlew check` también revisan el código de `main` y `test`, y fallan ante cualquier violación (`NFR-MNT-001` y `NFR-MNT-002`):
 
 - **Checkstyle** ([configuración](config/checkstyle/checkstyle.xml)): identificadores con las convenciones de Java y solo caracteres ASCII; comentarios sin tildes, `ñ`, `¿` ni `¡`; una lista de palabras comunes en español prohibida en identificadores y comentarios; sangría en múltiplos de 4 espacios sin tabuladores, sin `import *` ni imports sin usar, llaves obligatorias y líneas de hasta 120 caracteres. Los textos entre comillas no se revisan: ahí van los mensajes en español para el usuario. La lista de palabras es una heurística y no reemplaza la revisión de código. Reportes en `<subproyecto>/build/reports/checkstyle/main.html` y `test.html`.
-- **ArchUnit** (`LayerNamingRulesTests`): paquetes y sufijos de clase de [ADR-004](../docs/adr/ADR-004-estructura-scaffold-backend.md#4-nombres): interfaces `Repository` o `Gateway` en `model.<module>.gateways`; clases `UseCase` con un único método público `execute`, y sus `Command`, `Query` o `Result`, en `usecase`; `Adapter` en `drivenadapter` (y solo `Adapter` o `Row` en `drivenadapter.r2dbc`); `RouterRest`, `Handler`, `Request` o `Response` en `entrypoint`. No se usan `@RestController`, `Controller` ni `Service`.
-- **Límites entre módulos** (`ModuleBoundaryRulesTests`): solo se permiten las dependencias entre capas y módulos de [ADR-004, secciones 2 y 3](../docs/adr/ADR-004-estructura-scaffold-backend.md#2-paquetes-y-módulos-de-negocio). De otro módulo solo se usan sus casos de uso y las entidades que devuelven, y solo desde `usecase` o `entrypoint`. Gradle ya impide, al compilar, que `domain` dependa de `infrastructure`.
+- **ArchUnit** (`LayerNamingRulesTests`): paquetes y sufijos de clase de [ADR-004](../docs/adr/ADR-004-estructura-scaffold-backend.md#4-nombres): interfaces `Repository` o `Gateway` en `model.<module>.gateways`; clases `UseCase` con un único método público `execute`, y sus `Command`, `Query` o `Result`, en `usecase`; `Adapter` en `drivenadapter` (y solo `Adapter` o `Row` en `drivenadapter.r2dbc`); `RouterRest`, `Handler`, `Request` o `Response` en `entrypoint`. Las clases de un `shared` no necesitan el sufijo de su capa, pero nunca llevan el de otra. No se usan `@RestController`, `Controller` ni `Service`.
+- **Límites entre módulos** (`ModuleBoundaryRulesTests`): solo se permiten las dependencias entre capas y módulos de [ADR-004, secciones 2 y 3](../docs/adr/ADR-004-estructura-scaffold-backend.md#2-paquetes-y-módulos-de-negocio). De otro módulo solo se usan sus casos de uso y las entidades que devuelven, y solo desde `usecase` o `entrypoint`. Un `shared` sigue la dirección de las capas y nunca usa un módulo de negocio. Gradle ya impide, al compilar, que `domain` dependa de `infrastructure`.
 
 Para revisar solo el estilo, sin ejecutar las pruebas: `./gradlew checkstyleMain checkstyleTest` (en Windows, `.\gradlew.bat checkstyleMain checkstyleTest`).
 
@@ -355,7 +357,7 @@ Caja, inventario, saldos, estado y auditoría se confirman juntos o no se regist
 - **El caso de uso define la transacción.** Cada clase `*UseCase` lleva `@Transactional` (de `org.springframework.transaction.annotation`) en la clase. `drivenadapter` y `entrypoint` nunca lo usan. Spring Boot configura solo el `R2dbcTransactionManager` y el `TransactionalOperator`.
 - **Entre módulos, una sola transacción.** Cuando un caso de uso llama al caso de uso de otro módulo, la transacción abierta viaja en el contexto de Reactor y el otro módulo se une a ella. Si algo falla en cualquiera de los dos, se deshace todo.
 - **Nadie se suscribe por su cuenta.** En el código de producción no se llama a `subscribe`, `block`, `blockOptional`, `blockFirst`, `blockLast`, `toFuture`, `toStream` ni `toIterable` de `Mono` o `Flux`: un flujo suscrito aparte corre fuera de la transacción. Los casos de uso devuelven el `Mono` o el `Flux` y WebFlux se suscribe.
-- **Ediciones simultáneas:** bloqueo optimista con una columna `version` (`@Version` en la fila). Si otro usuario cambió el registro, el guardado falla con `OptimisticLockingFailureException` y se deshace toda la transacción. El código de error estable para la interfaz es de `NFR-UX-001`.
+- **Ediciones simultáneas:** bloqueo optimista con una columna `version` (`@Version` en la fila). Si otro usuario cambió el registro, el guardado falla con `OptimisticLockingFailureException` y se deshace toda la transacción. La API lo responde con 409 y el código `CONCURRENT_MODIFICATION` (ver [Errores de la API](#errores-de-la-api)).
 - **Descuentos de inventario o caja:** se lee la fila con `SELECT ... FOR UPDATE`, que la bloquea hasta el fin de la transacción, y una restricción `CHECK` en la tabla impide el saldo negativo como última defensa.
 
 **Cómo se verifica:**
@@ -380,9 +382,9 @@ Una solicitud repetida con la misma clave de idempotencia produce un solo efecto
   ```
 
   `requestData` son los datos de la solicitud sin la clave; su huella SHA-256 distingue un reintento de otra solicitud. El nombre de la operación es `<módulo>.<acción>`.
-- **Qué pasa por dentro.** `ApplyIdempotencyUseCase` se une a la transacción del caso de uso y reclama la clave con `INSERT ... ON CONFLICT DO NOTHING`. Si la obtiene, ejecuta la operación y guarda el resultado como `jsonb`, en la misma transacción. Si la clave ya estaba confirmada con la misma huella, devuelve el resultado guardado sin ejecutar nada. Si estaba con otra huella u otra operación, lanza `IdempotencyKeyReusedException` (su código de error es de `NFR-UX-001`). Si otra transacción tiene la misma clave abierta, PostgreSQL hace esperar a la segunda hasta que la primera termine.
+- **Qué pasa por dentro.** `ApplyIdempotencyUseCase` se une a la transacción del caso de uso y reclama la clave con `INSERT ... ON CONFLICT DO NOTHING`. Si la obtiene, ejecuta la operación y guarda el resultado como `jsonb`, en la misma transacción. Si la clave ya estaba confirmada con la misma huella, devuelve el resultado guardado sin ejecutar nada. Si estaba con otra huella u otra operación, lanza `IdempotencyKeyReusedException`, que la API responde con 409 y el código `IDEMPOTENCY_KEY_REUSED`. Si otra transacción tiene la misma clave abierta, PostgreSQL hace esperar a la segunda hasta que la primera termine.
 - **Si la operación falla,** se deshace todo, también la clave, y el reintento se ejecuta de nuevo.
-- **En el `Handler`,** el encabezado es obligatorio y es un UUID: se lee con `request.headers().firstHeader(IdempotencyKey.HEADER)` y, si falta o no es un UUID, se lanza `ServerWebInputException`, que WebFlux responde con 400 (ver `SalesHandler` del ejemplo `idempotencyfixture`). El contrato está en el parámetro `IdempotencyKey` de [OpenAPI](../docs/openapi/hielos-gm.yaml).
+- **En el `Handler`,** el encabezado es obligatorio y es un UUID: se lee con `request.headers().firstHeader(IdempotencyKey.HEADER)` y, si falta o no es un UUID, se lanza `ServerWebInputException`, que la API responde con 400 y el código `INVALID_REQUEST` (ver `SalesHandler` del ejemplo `idempotencyfixture`). El contrato está en el parámetro `IdempotencyKey` de [OpenAPI](../docs/openapi/hielos-gm.yaml).
 - **Las claves no vencen** en el MVP. `created_at` permite limpiarlas después si hace falta.
 
 **Cómo se verifica:** `ApplyIdempotencyUseCaseTests` (con dobles, sin base), `IdempotencyRecordTests`, `JsonRequestFingerprintAdapterTests`, `IdempotencyContractTests` (OpenAPI) e `IdempotencyTests`. Esta última corre contra PostgreSQL real con un módulo de ejemplo, `sales`, en `src/test/java/idempotencyfixture/`, y su tabla de la migración de prueba `src/test/resources/db/idempotencyfixture/`, en el esquema `sales_idempotency_fixture` con su propio historial de Flyway. Comprueba dos envíos simultáneos de la misma venta, el reintento, la misma clave con otra venta, el fallo a mitad de la venta, claves distintas, otra organización y el encabezado ausente o inválido.
@@ -402,11 +404,33 @@ Las acciones financieras, de inventario, de roles y las correcciones guardan act
   ```
 
   La acción se nombra `<módulo>.<acción>`. `previousValue` queda vacío al crear un registro y `newValue` al quitarlo. El motivo es opcional; cada requisito decide cuándo es obligatorio. El actor llega en el comando hasta que exista la sesión.
-- **Qué rechaza `AuditEntry`.** Un evento sin cambios, un campo que conservó su valor y cualquier campo cuyo nombre contenga `password`, `token` o `secret`, también dentro de un valor anidado. El error llega como `IllegalArgumentException` y deshace la acción.
+- **Qué rechaza `AuditEntry`.** Un evento sin cambios, un campo que conservó su valor y cualquier campo cuyo nombre contenga `password`, `token` o `secret`, también dentro de un valor anidado. El error llega como `IllegalArgumentException`, deshace la acción y la API lo responde como `INTERNAL_ERROR`, porque lo arma el código y no el usuario.
 - **Qué pasa por dentro.** `RecordAuditUseCase` se une a la transacción abierta, pone la fecha con el `Clock` inyectable y el adaptador inserta los cambios como `jsonb`. El `id` lo genera PostgreSQL con `gen_random_uuid()`, porque `UUID.randomUUID()` lee `/dev/urandom` y BlockHound lo rechaza en el hilo reactivo.
 - **Inmutable.** `AuditLogRepository` solo tiene `append`, no hay endpoint y un trigger rechaza `UPDATE`, `DELETE` y `TRUNCATE` en `audit.audit_log`. Por eso las pruebas no vacían esa tabla: cada una usa sus propios registros.
 
 **Cómo se verifica:** `AuditEntryTests`, `AuditLogRepositoryTests`, `RecordAuditUseCaseTests` (con dobles, sin base) y `AuditLogTests`. Esta última corre contra PostgreSQL real con un módulo de ejemplo, `finance`, en `src/test/java/auditfixture/`, y su tabla de la migración de prueba `src/test/resources/db/auditfixture/`, en el esquema `finance_audit_fixture` con su propio historial de Flyway. Comprueba el evento de una corrección con actor, fecha, cambios y motivo, que solo guarda los campos cambiados, un evento por acción, que una acción que falla no deja evento ni cambio, y que `UPDATE`, `DELETE` y `TRUNCATE` se rechazan.
+
+## Errores de la API
+
+Toda respuesta de error tiene la misma forma: Problem Details (RFC 9457, `application/problem+json`) con un código estable que la interfaz traduce (`NFR-UX-001`, [ADR-005](../docs/adr/ADR-005-errores-api-y-shared-por-capa.md)).
+
+```json
+{
+  "type": "about:blank",
+  "title": "Solicitud repetida con otros datos",
+  "status": 409,
+  "detail": "Este intento de guardado ya se usó con otros datos. Revisa la información y guarda de nuevo.",
+  "instance": "/api/v1/sales",
+  "code": "IDEMPOTENCY_KEY_REUSED"
+}
+```
+
+- **Códigos.** Son el enum `ErrorCode` (`co.hielosgm.model.shared`), igual al esquema `ErrorCode` de [OpenAPI](../docs/openapi/hielos-gm.yaml): `INVALID_REQUEST` (400, o el 4xx de WebFlux), `RESOURCE_NOT_FOUND` (404), `IDEMPOTENCY_KEY_REUSED` (409), `CONCURRENT_MODIFICATION` (409) e `INTERNAL_ERROR` (500).
+- **Reglas de negocio.** Cada regla que el usuario pueda romper es una subclase de `BusinessRuleException` con su código. Para agregar una: el valor en `ErrorCode`, el mismo valor en el esquema de OpenAPI, y su estado y textos en español en `ApiErrorHandler`. Las pruebas fallan si falta alguno.
+- **Traductor.** `ApiErrorHandler` (`co.hielosgm.entrypoint.api.shared`) es un `WebExceptionHandler` que corre antes que el de Spring Boot. `title` y `detail` salen de su tabla de textos en español; el mensaje de la excepción nunca va en la respuesta. Los `INTERNAL_ERROR` se escriben en el log con su traza.
+- **Errores de programación.** Una `IllegalArgumentException` (por ejemplo, un evento de auditoría inválido) responde `INTERNAL_ERROR`: el usuario no la puede corregir.
+
+**Cómo se verifica:** `ErrorCodeTests` (códigos en inglés e iguales a OpenAPI), `BusinessRuleExceptionTests`, `IdempotencyKeyReusedExceptionTests`, `ApiErrorHandlerTests` (estado, código, textos en español y ningún mensaje interno para cada error) y `ApiErrorTests`, que levanta la aplicación con el ejemplo `idempotencyfixture` y comprueba 409, 400, 404 y 500 de punta a punta.
 
 ## Contraseñas y logs
 
