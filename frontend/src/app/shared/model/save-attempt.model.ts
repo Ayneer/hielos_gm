@@ -9,7 +9,7 @@
 // The data must not be modified after start(): each change creates a new object (ADR-001).
 
 import { IdempotencyKey } from './idempotency-key.model';
-import { sameData } from './same-data.model';
+import { SameData } from './same-data.model';
 
 export class SaveAttempt<T> {
   private inFlight = false;
@@ -25,7 +25,7 @@ export class SaveAttempt<T> {
     if (this.inFlight) {
       return null;
     }
-    if (this.pending === null || !sameData(this.pending.data, data)) {
+    if (this.pending === null || !SameData.compare(this.pending.data, data)) {
       this.pending = { data, key: IdempotencyKey.generate() };
     }
     this.inFlight = true;

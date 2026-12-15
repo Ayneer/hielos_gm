@@ -1,11 +1,11 @@
 package co.hielosgm.model.shared;
 
 /**
- * NFR-UX-001: stable code of an error that the API answers and the interface translates (ADR-005).
+ * NFR-UX-001: stable code of an error that the API answers (ADR-005).
  *
- * <p>Codes are English identifiers and never change once published: the interface shows its own
- * Spanish text for each one. The OpenAPI schema {@code ErrorCode} lists the same values. Each business
- * rule that a functional requirement adds brings its own code here.
+ * <p>Codes are English identifiers and never change once published: the interface uses them to decide
+ * what to do and shows the Spanish detail of the answer. The OpenAPI schema {@code ErrorCode} lists the
+ * same values. Each business rule that a functional requirement adds brings its own code here.
  */
 public enum ErrorCode {
 

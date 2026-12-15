@@ -24,11 +24,11 @@ Toda respuesta de error usa Problem Details ([RFC 9457](https://www.rfc-editor.o
 | `type` | `about:blank` mientras no haya páginas de ayuda por error. |
 | `title` | Título corto en español. |
 | `status` | Estado HTTP. |
-| `detail` | Explicación en español para el usuario. Nunca lleva el mensaje interno de la excepción, que solo va al log. |
+| `detail` | Explicación en español para el usuario; es el texto que muestra la interfaz. Nunca lleva el mensaje interno de la excepción, que solo va al log. |
 | `instance` | Ruta de la solicitud. |
-| `code` | Código estable en inglés (`UPPER_SNAKE_CASE`) que la interfaz traduce. |
+| `code` | Código estable en inglés (`UPPER_SNAKE_CASE`) con el que la interfaz decide qué hacer. |
 
-El contrato está en los esquemas `Problem` y `ErrorCode` y en las respuestas `InvalidRequest`, `NotFound`, `Conflict` e `InternalError` de [OpenAPI](../openapi/hielos-gm.yaml). La interfaz decide qué mostrar según `code`; `title` y `detail` son el texto de respaldo.
+El contrato está en los esquemas `Problem` y `ErrorCode` y en las respuestas `InvalidRequest`, `NotFound`, `Conflict` e `InternalError` de [OpenAPI](../openapi/hielos-gm.yaml). El dueño del texto en español es el backend: la interfaz muestra `detail` y usa `code` solo para decidir qué hacer (por ejemplo, ofrecer recargar ante `CONCURRENT_MODIFICATION`). El frontend solo escribe sus propios textos cuando no hay una respuesta útil: sin conexión, una respuesta que no es Problem Details o un `detail` vacío (decisión del responsable del 2026-12-14).
 
 ### 2. Códigos
 
@@ -71,7 +71,8 @@ Reglas, verificadas por `ModuleBoundaryRules` y `LayerNamingRules`:
 | Alternativa | Por qué no |
 |---|---|
 | Cuerpo de error propio (`{ "error": ..., "message": ... }`) | Problem Details es un estándar que Spring ya trae (`ProblemDetail`) y que entienden otras herramientas; solo se agrega la extensión `code`. |
-| Solo el código, sin texto en español | La interfaz traduce por código, pero un texto de respaldo en español ayuda cuando aparece un código que el frontend aún no conoce. |
+| Solo el código, sin texto en español | Obligaría a repetir cada texto en el frontend y a publicar el frontend con cada código nuevo. |
+| Texto propio del frontend por código, con `detail` de respaldo | Dos textos para el mismo error que pueden divergir; el responsable eligió un solo dueño, el backend (2026-12-14). |
 | El estado HTTP en `ErrorCode` | Ataría el dominio a HTTP; el dominio solo dice qué regla se rompió. |
 | `@ControllerAdvice` con `@ExceptionHandler` | Solo atiende a controladores anotados; las rutas funcionales (`RouterRest`) y los errores de WebFlux, como una ruta inexistente, pasan por `WebExceptionHandler`. |
 | Responder 400 a un evento de auditoría inválido | Le diría al usuario que corrija algo que no puede corregir: el evento lo arma el código. |
@@ -82,7 +83,7 @@ Reglas, verificadas por `ModuleBoundaryRules` y `LayerNamingRules`:
 
 **Positivas**
 
-- Todas las respuestas de error tienen la misma forma, en español y con un código que el frontend puede traducir y probar.
+- Todas las respuestas de error tienen la misma forma, con un texto en español que el frontend muestra tal cual y un código que puede usar y probar.
 - Ningún error filtra mensajes internos, trazas ni datos de la solicitud.
 - La clave reutilizada y el conflicto de versión dejan de responder 500.
 - Cada capa tiene un lugar verificado para lo reutilizable, sin crear dependencias entre módulos.
@@ -91,10 +92,10 @@ Reglas, verificadas por `ModuleBoundaryRules` y `LayerNamingRules`:
 
 - Cada código nuevo exige tocar tres lugares (enum, OpenAPI y tabla de textos); `ErrorCodeTests` y `ApiErrorHandlerTests` fallan si falta alguno.
 - Un `shared` puede crecer hasta volverse un cajón de sastre; se revisa en cada plan que lo use.
-- Los textos del frontend y los de respaldo del backend pueden divergir; manda el texto del frontend.
+- Un texto mal redactado en el backend llega tal cual a la pantalla; las pruebas de `ApiErrorHandlerTests` revisan que cada texto esté en español.
 
 ## Seguimiento
 
 - Plan de ejecución: [NFR-UX-001-backend.md](../planes/NFR-UX-001-backend.md).
 - Los errores por campo (qué dato del formulario falló) se decidirán con el primer endpoint funcional que los necesite.
-- La parte frontend de `NFR-UX-001` traduce cada `code` a su texto en español.
+- Precisión del 2026-12-14 (`NFR-UX-001`, frontend): `apiErrorInterceptor` convierte cada respuesta de error en `ApiError` con el `code` del contrato y el `detail` del backend como mensaje. El frontend agrega dos códigos propios en el enum `ApiErrorCode`: `NETWORK_ERROR` (sin respuesta del servidor) y `UNKNOWN_ERROR` (respuesta sin Problem Details o con un código que aún no conoce, que también muestra el `detail`). Solo esos casos, y un `detail` vacío, usan un texto del frontend ([plan](../planes/NFR-UX-001-frontend.md)).

@@ -178,6 +178,9 @@ Reglas adicionales:
   - `src/app` no escribe en la consola del navegador, salvo las pruebas.
   - ESLint lo verifica (`no-console`, `no-restricted-globals` y `no-restricted-properties`), y `src/checks/security/password-handling.spec.ts` prueba esas reglas.
 
+- Precisión del 2026-12-14 (`NFR-UX-001`): `core/interceptors/api-error.interceptor.ts` (`apiErrorInterceptor`) convierte toda respuesta de error en `ApiError` (`shared/model`), con el código estable de [ADR-005](ADR-005-errores-api-y-shared-por-capa.md) (enum `ApiErrorCode`) y el `detail` en español del backend como mensaje; el cuerpo de error es `ApiErrorDto` (`shared/interfaces`). Casos de uso y presentadores solo ven `ApiError`. Los nombres de los conceptos de dinero de SPEC están en el enum `BusinessConceptLabel` (`shared/model`).
+- Precisión del 2026-12-14 (`NFR-UX-001`, revisión del responsable): cada archivo `*.model.ts` (de un módulo y de `shared`) exporta una sola clase o un solo enum y no tiene nada más fuera de esa declaración, salvo los `import`. Tipos, constantes y funciones que la clase necesita van dentro de ella como miembros `private static`; otro concepto público va en su propio archivo. La regla de ESLint `model/single-export` ([`eslint-rules/single-model-export.js`](../../frontend/eslint-rules/single-model-export.js)) lo verifica. Por eso `sameData` pasó a `SameData.compare` y el tipo `RandomBytes` quedó dentro de la firma de `IdempotencyKey.generate`.
+
 #### Nombres
 
 Los nombres de capas, paquetes y carpetas están en inglés, como pide `NFR-MNT-001`. Clases por sufijo:
@@ -217,6 +220,7 @@ En el backend no se usa el sufijo `Service`. Precisión del 2026-12-09: un puert
 
 - API HTTP con JSON bajo el prefijo `/api/v1`, descrita en OpenAPI en [`docs/openapi/hielos-gm.yaml`](../openapi/hielos-gm.yaml) antes de implementar cada endpoint.
 - Identificadores, rutas, campos y enums en inglés; errores con código estable que la interfaz traduce (`NFR-UX-001`).
+  - Precisión del 2026-12-14 (`NFR-UX-001`, decisión del responsable): la interfaz no traduce el código; muestra el `detail` en español del backend y usa `code` solo para decidir qué hacer. Solo escribe su propio texto cuando no hay una respuesta útil, por ejemplo sin conexión ([ADR-005](ADR-005-errores-api-y-shared-por-capa.md)).
   - Precisión del 2026-12-14 (`NFR-UX-001`): toda respuesta de error usa Problem Details (RFC 9457, `application/problem+json`) con la extensión `code`, un código estable en inglés del enum `ErrorCode`; `title` y `detail` van en español y nunca llevan el mensaje interno de la excepción. Lo traduce `ApiErrorHandler` en `entrypoint.api.shared` ([ADR-005](ADR-005-errores-api-y-shared-por-capa.md)).
 - Las operaciones que crean efectos (ventas, pagos, entregas, etc.) aceptan el encabezado `Idempotency-Key` (`NFR-DATA-003`).
   - Precisión del 2026-12-09 (`NFR-DATA-003`): el encabezado es obligatorio en esas operaciones y es un UUID; si falta o no es un UUID, la respuesta es 400. El contrato está en el parámetro `IdempotencyKey` de OpenAPI.

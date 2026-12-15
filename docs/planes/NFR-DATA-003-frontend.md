@@ -85,6 +85,7 @@ En el equipo del desarrollador (Windows, Node 26), desde `frontend/`, `npm run v
 ## Pendientes
 
 - Recordatorio acordado con el responsable (2026-12-09): `sameData` es una función genérica y pura, no un concepto del negocio. Cuando `shared/model` tenga 2 o más funciones así, se propone un ADR para una carpeta compartida de funciones puras (por ejemplo `shared/pure`), sin dependencias externas y que el modelo sí pueda importar, separada de `shared/helpers`, que puede usar `Intl` y otras bibliotecas. No se llamará `utils`.
+- Precisión del 2026-12-14 (`NFR-UX-001`, revisión del responsable): cada `*.model.ts` exporta una sola clase o un solo enum (regla `model/single-export`, ADR-001). `sameData` pasó a `SameData.compare`, una clase abstracta con miembros estáticos en el mismo archivo, y el tipo `RandomBytes` quedó dentro de la firma de `IdempotencyKey.generate` ([plan](NFR-UX-001-frontend.md)).
 
 - La primera pantalla que guarde usará `SaveAttempt` en su caso de uso, deshabilitará su botón con `saving` y traerá su prueba de principio a fin del doble toque.
 - El texto del error de red y del rechazo por clave reutilizada es de [NFR-UX-001](../requisitos/00-no-funcionales.md#nfr-ux-001--interfaz-en-español-y-conceptos-separados).

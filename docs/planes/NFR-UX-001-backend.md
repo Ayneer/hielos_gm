@@ -149,6 +149,7 @@ docs/planes/NFR-UX-001-backend.md                                               
 - Cada regla de negocio de los funcionales agrega su código, su estado y sus textos.
 - El conflicto de versión se prueba de punta a punta cuando exista un endpoint que actualice con `@Version`; hoy se prueba en `ApiErrorHandlerTests`.
 - Actualizar el `main` local con `git pull` (no se pudo desde la sesión).
+- Precisión del 2026-12-14 (revisión del responsable, parte frontend): el `detail` es el texto que muestra la interfaz y el backend es su único dueño. Se ajustaron el javadoc de `ErrorCode`, las descripciones de OpenAPI y ADR-005 ([plan frontend](NFR-UX-001-frontend.md)).
 
 ## Commit sugerido
 

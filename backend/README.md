@@ -412,7 +412,7 @@ Las acciones financieras, de inventario, de roles y las correcciones guardan act
 
 ## Errores de la API
 
-Toda respuesta de error tiene la misma forma: Problem Details (RFC 9457, `application/problem+json`) con un código estable que la interfaz traduce (`NFR-UX-001`, [ADR-005](../docs/adr/ADR-005-errores-api-y-shared-por-capa.md)).
+Toda respuesta de error tiene la misma forma: Problem Details (RFC 9457, `application/problem+json`) con un código estable y un texto en español (`NFR-UX-001`, [ADR-005](../docs/adr/ADR-005-errores-api-y-shared-por-capa.md)). La interfaz muestra `detail` tal cual y usa `code` solo para decidir qué hacer, así que el backend es el único dueño del texto.
 
 ```json
 {
@@ -427,7 +427,7 @@ Toda respuesta de error tiene la misma forma: Problem Details (RFC 9457, `applic
 
 - **Códigos.** Son el enum `ErrorCode` (`co.hielosgm.model.shared`), igual al esquema `ErrorCode` de [OpenAPI](../docs/openapi/hielos-gm.yaml): `INVALID_REQUEST` (400, o el 4xx de WebFlux), `RESOURCE_NOT_FOUND` (404), `IDEMPOTENCY_KEY_REUSED` (409), `CONCURRENT_MODIFICATION` (409) e `INTERNAL_ERROR` (500).
 - **Reglas de negocio.** Cada regla que el usuario pueda romper es una subclase de `BusinessRuleException` con su código. Para agregar una: el valor en `ErrorCode`, el mismo valor en el esquema de OpenAPI, y su estado y textos en español en `ApiErrorHandler`. Las pruebas fallan si falta alguno.
-- **Traductor.** `ApiErrorHandler` (`co.hielosgm.entrypoint.api.shared`) es un `WebExceptionHandler` que corre antes que el de Spring Boot. `title` y `detail` salen de su tabla de textos en español; el mensaje de la excepción nunca va en la respuesta. Los `INTERNAL_ERROR` se escriben en el log con su traza.
+- **Traductor.** `ApiErrorHandler` (`co.hielosgm.entrypoint.api.shared`) es un `WebExceptionHandler` que corre antes que el de Spring Boot. `title` y `detail` salen de su tabla de textos en español, y `detail` es lo que lee el usuario; el mensaje de la excepción nunca va en la respuesta. Los `INTERNAL_ERROR` se escriben en el log con su traza.
 - **Errores de programación.** Una `IllegalArgumentException` (por ejemplo, un evento de auditoría inválido) responde `INTERNAL_ERROR`: el usuario no la puede corregir.
 
 **Cómo se verifica:** `ErrorCodeTests` (códigos en inglés e iguales a OpenAPI), `BusinessRuleExceptionTests`, `IdempotencyKeyReusedExceptionTests`, `ApiErrorHandlerTests` (estado, código, textos en español y ningún mensaje interno para cada error) y `ApiErrorTests`, que levanta la aplicación con el ejemplo `idempotencyfixture` y comprueba 409, 400, 404 y 500 de punta a punta.

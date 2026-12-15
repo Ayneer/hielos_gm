@@ -93,8 +93,8 @@ components:
         - INTERNAL_ERROR
       description: >-
         Código estable de un error (NFR-UX-001, ADR-005). Es un identificador en inglés que no cambia
-        una vez publicado; la interfaz muestra su propio texto en español para cada código. Cada regla
-        de negocio que traiga un requisito funcional agrega su código a esta lista.
+        una vez publicado; la interfaz lo usa para decidir qué hacer y muestra el detail de la respuesta.
+        Cada regla de negocio que traiga un requisito funcional agrega su código a esta lista.
     Problem:
       type: object
       required: [type, title, status, detail, instance, code]
@@ -112,7 +112,8 @@ components:
         detail:
           type: string
           description: >-
-            Explicación en español para el usuario. Nunca lleva el mensaje interno de la excepción.
+            Explicación en español para el usuario; es el texto que muestra la interfaz. Nunca lleva el
+            mensaje interno de la excepción.
         instance:
           type: string
           format: uri-reference
@@ -121,8 +122,8 @@ components:
           $ref: '#/components/schemas/ErrorCode'
       description: >-
         Cuerpo de toda respuesta de error, con el tipo de contenido application/problem+json (Problem
-        Details, RFC 9457, NFR-UX-001). La interfaz decide qué mostrar según code; title y detail son el
-        texto de respaldo en español.
+        Details, RFC 9457, NFR-UX-001). La interfaz muestra detail, el texto en español, y usa code
+        solo para decidir qué hacer.
     BusinessDate:
       type: string
       format: date

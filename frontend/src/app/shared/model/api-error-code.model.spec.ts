@@ -1,0 +1,23 @@
+import { ApiErrorCode } from './api-error-code.model';
+
+// NFR-UX-001: each code is sent and read as the same text, so the enum value is its own name.
+
+describe('NFR-UX-001 API error codes', () => {
+  it('NFR-UX-001 lists the backend codes and then the frontend codes, once each', () => {
+    expect(Object.values(ApiErrorCode)).toEqual([
+      'INVALID_REQUEST',
+      'RESOURCE_NOT_FOUND',
+      'IDEMPOTENCY_KEY_REUSED',
+      'CONCURRENT_MODIFICATION',
+      'INTERNAL_ERROR',
+      'NETWORK_ERROR',
+      'UNKNOWN_ERROR',
+    ]);
+  });
+
+  it('NFR-UX-001 uses the name of each code as its value', () => {
+    for (const [name, value] of Object.entries(ApiErrorCode)) {
+      expect(value).toBe(name);
+    }
+  });
+});
