@@ -238,11 +238,11 @@ const projectAccepts: [string, string][] = [
   ],
   ['shared/interfaces/api-error.dto.ts', 'export interface ApiErrorDto {\n  code: string;\n}\n'],
   ['shared/interfaces/clock.service.interface.ts', 'export abstract class ClockService {}\n'],
-  ['shared/model/money.model.ts', 'export interface Money {\n  amount: number;\n}\n'],
+  ['shared/model/money.model.ts', 'export class Money {\n  amount = 0;\n}\n'],
   ['shared/pipes/cop.pipe.ts', 'export class CopPipe {}\n'],
   ['shared/directives/autofocus.directive.ts', 'export class AutofocusDirective {}\n'],
   ['features/sales/sales.routes.ts', 'export const salesRoutes = [];\n'],
-  ['features/sales/model/sale.model.ts', 'export interface Sale {\n  id: string;\n}\n'],
+  ['features/sales/model/sale.model.ts', "export class Sale {\n  id = '';\n}\n"],
   [
     'features/sales/interfaces/sales.service.interface.ts',
     'export abstract class SalesService {}\n',

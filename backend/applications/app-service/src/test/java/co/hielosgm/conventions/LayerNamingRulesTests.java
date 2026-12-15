@@ -55,7 +55,9 @@ class LayerNamingRulesTests {
         "restcontroller             | entryPointNaming",
         "controllersuffix           | entryPointNaming suffixPlacement",
         "dtowithoutsuffix           | entryPointNaming",
-        "suffixoutsidelayer         | suffixPlacement"
+        "suffixoutsidelayer         | suffixPlacement",
+        "sharedwithforeignsuffix    | suffixPlacement",
+        "sharedusecasewithtwomethods | useCaseNaming"
     })
     void invalidSampleIsRejected(String sample, String expectedRules) {
         Set<String> expected = new TreeSet<>(Set.of(expectedRules.split(" ")));

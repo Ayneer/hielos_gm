@@ -1,4 +1,6 @@
-import { IdempotencyKey, RandomBytes } from './idempotency-key.model';
+import { IdempotencyKey } from './idempotency-key.model';
+
+type RandomBytes = NonNullable<Parameters<typeof IdempotencyKey.generate>[0]>;
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 

@@ -270,6 +270,7 @@ En la raíz de `src/` solo están `main.ts`, `main.spec.ts` e `index.html` ([ADR
 | `src/checks/setup/` | Pruebas de la configuración del proyecto (Angular, TypeScript estricto, versiones fijadas, Bootstrap) |
 | `src/checks/contracts/` | Pruebas del código frente al contrato OpenAPI |
 | `src/checks/security/` | Pruebas de las reglas que protegen las contraseñas: consola y almacenamiento del navegador |
+| `src/checks/ux/` | Pruebas del texto de la interfaz: plantillas sin identificadores técnicos (`NFR-UX-001`) |
 
 Un archivo nuevo va en una de esas carpetas; `source-layout.spec.ts` falla si aparece algo suelto en `src/` o un archivo que no sea prueba en `src/checks/`.
 
@@ -279,6 +280,7 @@ Un archivo nuevo va en una de esas carpetas; `source-layout.spec.ts` falla si ap
 
 - **ESLint** ([configuración](eslint.config.js)): nombres en `camelCase`, `PascalCase` o `UPPER_CASE` según el tipo, sin `snake_case` y solo con caracteres ASCII (sin tildes ni `ñ`); selectores de componentes y directivas con el prefijo `app`; reglas recomendadas de TypeScript, de plantillas y de accesibilidad.
 - **Regla de capas** ([`eslint-rules/layer-naming.js`](eslint-rules/layer-naming.js)): carpetas permitidas y nombres de archivo y de clase de [ADR-001, sección 2](../docs/adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture), por ejemplo `*.use-case.ts` con clase `*UseCase` o `<module>.config.ts` con `provide<Module>Feature()`. La tabla de carpetas y sufijos está en `eslint.config.js`; para cambiarla no hace falta tocar la regla.
+- **Un solo export por modelo** ([`eslint-rules/single-model-export.js`](eslint-rules/single-model-export.js), regla `model/single-export`): cada `*.model.ts` exporta una sola clase o un solo enum y no tiene nada más fuera de esa declaración, salvo los `import`. Tipos, constantes y funciones que la clase necesita van dentro como miembros `private static`; otro concepto público va en su propio archivo ([ADR-001](../docs/adr/ADR-001-arquitectura-base.md), precisión del 2026-12-14). La prueba es `src/checks/conventions/single-model-export.spec.ts`.
 - **Límites entre módulos** (`eslint-plugin-boundaries`, en `eslint.config.js`): cada archivo de `src/app` se clasifica por carpeta y módulo, y solo se permiten los imports de la tabla de [ADR-001, sección 2](../docs/adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture). Un módulo de `features/` no importa archivos de otro; desde fuera solo se entra a un módulo con un `import()` dinámico de su `<module>.routes.ts` (carga diferida), y el `model` no usa paquetes como `@angular/*` o `rxjs`.
 - **cspell** ([configuración](cspell.json)): identificadores y comentarios con palabras en inglés; el texto visible entre etiquetas de las plantillas, en español. No revisa los textos entre comillas del código ni los atributos visibles como `placeholder`. Es una revisión aproximada y no reemplaza la revisión de código.
 - **Verificación de tipos de las pruebas** (`npm run typecheck`, `NFR-TST-002`): compila con TypeScript estricto, sin generar nada, en dos pasos:
@@ -353,11 +355,34 @@ register(sale: SaleInput, key: IdempotencyKey): Observable<SaleResponseDto> {
 }
 ```
 
-- La misma clave se repite al reintentar los mismos datos; si los datos cambian ([`sameData`](src/app/shared/model/same-data.model.ts) los compara en profundidad, también `Money`), la clave es nueva. Los datos no se modifican después de `start`.
+- La misma clave se repite al reintentar los mismos datos; si los datos cambian ([`SameData.compare`](src/app/shared/model/same-data.model.ts) los compara en profundidad, también `Money`), la clave es nueva. Los datos no se modifican después de `start`.
 - No hay reintento automático: tras una falla de red la pantalla muestra el error y el usuario decide guardar de nuevo. El botón "Guardar" se deshabilita con `saving`.
 - [`IdempotencyKey`](src/app/shared/model/idempotency-key.model.ts) arma un UUID v4 con `crypto.getRandomValues`, que, a diferencia de `crypto.randomUUID`, también funciona al probar desde un celular en la red local (sin HTTPS).
 
 `src/app/core/interceptors/idempotency.interceptor.spec.ts` prueba el doble toque y el reintento por red con un caso de uso de ejemplo, y `src/checks/contracts/idempotency-contract.spec.ts` comprueba el nombre del encabezado y el formato de la clave frente al contrato OpenAPI.
+
+## Errores en español: `ApiError` y `apiErrorInterceptor`
+
+Ninguna pantalla muestra un código, un estado HTTP ni un mensaje técnico (`NFR-UX-001`, [ADR-005](../docs/adr/ADR-005-errores-api-y-shared-por-capa.md)). El backend responde los errores con Problem Details y un `code` estable ([`ApiErrorDto`](src/app/shared/interfaces/api-error.dto.ts), esquema `Problem` de [OpenAPI](../docs/openapi/hielos-gm.yaml)). [`apiErrorInterceptor`](src/app/core/interceptors/api-error.interceptor.ts), registrado en `app.config.ts`, convierte toda respuesta de error en un [`ApiError`](src/app/shared/model/api-error.model.ts) con un código del enum [`ApiErrorCode`](src/app/shared/model/api-error-code.model.ts) y, como mensaje, el `detail` en español del backend. El backend es el único dueño del texto; el código solo sirve para decidir qué hacer, por ejemplo ofrecer recargar ante `CONCURRENT_MODIFICATION`:
+
+| Respuesta | `code` | Mensaje |
+|---|---|---|
+| Problem Details con un código conocido | ese código (`INVALID_REQUEST`, `RESOURCE_NOT_FOUND`, `IDEMPOTENCY_KEY_REUSED`, `CONCURRENT_MODIFICATION`, `INTERNAL_ERROR`) | el `detail` del backend |
+| Problem Details con un código desconocido | `UNKNOWN_ERROR` | el `detail` del backend |
+| Problem Details con el `detail` vacío | su código, o `UNKNOWN_ERROR` | el texto genérico del frontend |
+| Sin respuesta del servidor | `NETWORK_ERROR` | "No hay conexión con el servidor. No se pudo confirmar el guardado; …" |
+| Otra respuesta | `UNKNOWN_ERROR` | el texto genérico del frontend |
+
+```ts
+// presenters/sale-form.presenter.ts
+this.registerSale.execute(sale).subscribe({
+  error: (error: unknown) => this.error.set(error instanceof ApiError ? error.message : null),
+});
+```
+
+- El frontend solo tiene dos textos propios, como miembros `private static` de `ApiError`: el de sin conexión y el genérico. Un código nuevo del backend se agrega a `ApiErrorCode`, sin texto; `src/checks/contracts/api-error-contract.spec.ts` falla si los códigos del backend en el enum no son iguales al esquema `ErrorCode` del contrato.
+- Para los conceptos de dinero, las pantallas usan las etiquetas del enum [`BusinessConceptLabel`](src/app/shared/model/business-concept.model.ts): Ventas, Cobros, Caja, Cuentas por cobrar, Saldo a favor, Utilidad de ventas entregadas y Utilidad cobrada. No se usa "Créditos" sola, porque SPEC la usa para lo que debe el cliente y para su saldo a favor.
+- `src/checks/ux/interface-text.spec.ts` revisa que el texto de las plantillas no tenga identificadores en `UPPER_SNAKE_CASE`, como `PENDING` o `IDEMPOTENCY_KEY_REUSED`; un estado se muestra con su etiqueta en español.
 
 ## Contraseñas: `RawPassword`, consola y almacenamiento del navegador
 

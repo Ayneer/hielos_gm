@@ -32,7 +32,6 @@ class ModuleBoundaryRulesTests {
     @ParameterizedTest(name = "NFR-MNT-002: sample {0} is rejected by {1}")
     @CsvSource(delimiter = '|', value = {
         "unknownmodule          | knownModules",
-        "sharedoutsidemodel     | knownModules",
         "crossmodulemodel       | modulePublicApi",
         "crossmodulegateway     | modulePublicApi",
         "crossmoduleadapter     | modulePublicApi layerDependencies",
@@ -52,7 +51,10 @@ class ModuleBoundaryRulesTests {
         "usecasewithweb         | layerLibraries",
         "usecasewithcomponent   | layerLibraries",
         "sharedtomodule         | sharedIndependence",
-        "sharedwithreactor      | layerLibraries"
+        "sharedwithreactor      | layerLibraries",
+        "sharedlayerdirection   | layerDependencies",
+        "usecasesharedtomodule  | sharedIndependence",
+        "entrypointsharedtomodule | sharedIndependence"
     })
     void invalidSampleIsRejected(String sample, String expectedRules) {
         Set<String> expected = new TreeSet<>(Set.of(expectedRules.split(" ")));

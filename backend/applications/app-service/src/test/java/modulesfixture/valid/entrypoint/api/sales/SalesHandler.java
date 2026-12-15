@@ -1,5 +1,6 @@
 package modulesfixture.valid.entrypoint.api.sales;
 
+import modulesfixture.valid.entrypoint.api.shared.PathValues;
 import modulesfixture.valid.model.inventory.Stock;
 import modulesfixture.valid.usecase.inventory.ReserveStockCommand;
 import modulesfixture.valid.usecase.inventory.ReserveStockUseCase;
@@ -10,7 +11,7 @@ import org.springframework.web.reactive.function.server.ServerResponse;
 import reactor.core.publisher.Mono;
 
 /**
- * Calls the use cases of its own module and of other modules.
+ * Calls the use cases of its own module and of other modules, and a helper shared by the handlers.
  */
 public class SalesHandler {
 
@@ -29,7 +30,7 @@ public class SalesHandler {
     }
 
     public Mono<ServerResponse> reserve(ServerRequest request) {
-        return reserveStock.execute(new ReserveStockCommand(request.pathVariable("productId"), 1))
+        return reserveStock.execute(new ReserveStockCommand(PathValues.productId(request), 1))
                 .map(Stock::productId)
                 .flatMap(productId -> ServerResponse.ok().bodyValue(productId));
     }

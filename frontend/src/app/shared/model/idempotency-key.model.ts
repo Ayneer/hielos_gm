@@ -4,17 +4,18 @@
 // browsers only offer randomUUID on HTTPS or localhost, and the app is also tried from a phone on
 // the local network.
 
-/** Fills the given bytes with random values and returns them, like crypto.getRandomValues. */
-export type RandomBytes = (bytes: Uint8Array<ArrayBuffer>) => Uint8Array<ArrayBuffer>;
-
 export class IdempotencyKey {
   private static readonly BYTES = 16;
 
   private constructor(readonly value: string) {}
 
-  /** Creates a new random key, for example "7f3c2a9e-1b4d-4c8e-9a6f-2d5e8b1c0a73". */
+  /**
+   * Creates a new random key, for example "7f3c2a9e-1b4d-4c8e-9a6f-2d5e8b1c0a73". randomBytes
+   * fills the given bytes with random values and returns them, like crypto.getRandomValues.
+   */
   static generate(
-    randomBytes: RandomBytes = (bytes) => crypto.getRandomValues(bytes),
+    randomBytes: (bytes: Uint8Array<ArrayBuffer>) => Uint8Array<ArrayBuffer> = (bytes) =>
+      crypto.getRandomValues(bytes),
   ): IdempotencyKey {
     const bytes = randomBytes(new Uint8Array(IdempotencyKey.BYTES));
     // RFC 9562: the high half of byte 6 is the version (4) and the two high bits of byte 8 are

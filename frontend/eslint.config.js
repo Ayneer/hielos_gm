@@ -7,6 +7,7 @@ const tseslint = require('typescript-eslint');
 const prettier = require('eslint-config-prettier');
 const boundaries = require('eslint-plugin-boundaries');
 const layerNaming = require('./eslint-rules/layer-naming.js');
+const singleModelExport = require('./eslint-rules/single-model-export.js');
 
 // Identifiers use plain ASCII letters: no accents and no ñ (NFR-MNT-001).
 const ascii = { regex: '^[\\x20-\\x7E]+$', match: true };
@@ -278,6 +279,13 @@ module.exports = defineConfig([
     files: ['src/app/**/*.ts'],
     plugins: { local: { rules: { 'layer-naming': layerNaming } } },
     rules: { 'local/layer-naming': ['error', layerTable] },
+  },
+  {
+    // A model file exports one class or enum and nothing else (ADR-001, section 2).
+    files: ['src/app/**/model/*.model.ts'],
+    ignores: ['src/**/*.spec.ts'],
+    plugins: { model: { rules: { 'single-export': singleModelExport } } },
+    rules: { 'model/single-export': 'error' },
   },
   {
     files: ['src/app/**/*.ts'],

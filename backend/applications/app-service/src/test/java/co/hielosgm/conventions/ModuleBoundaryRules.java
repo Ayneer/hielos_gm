@@ -28,8 +28,11 @@ import java.util.function.Predicate;
  * <p>The business module is the package below each layer ({@code model.sales}, {@code usecase.sales},
  * {@code drivenadapter.r2dbc.sales}). Modules must be listed in ADR-001, section 1, and never form
  * cycles. The public API of a module is its use cases with their data, plus the entities of its model
- * that those use cases return; only use cases and entry points of another module may use them. The
- * module {@code shared} lives in the model and only depends on Java. Inside the project, each layer
+ * that those use cases return; only use cases and entry points of another module may use them. Each
+ * layer may have its own package {@code shared} ({@code model.shared}, {@code usecase.shared},
+ * {@code drivenadapter.<technology>.shared}, {@code entrypoint.<technology>.shared}) to reuse pieces
+ * inside that layer (ADR-005): it follows the direction of the layers and never uses a business module,
+ * so every module of the layer may use it without cycles. Inside the project, each layer
  * only depends on the layers and libraries that ADR-004 allows; the Gradle subprojects enforce the
  * same direction when compiling, and this rule also covers the samples, which share one source set.
  */
@@ -79,7 +82,7 @@ final class ModuleBoundaryRules {
                         ModuleBoundaryRules::layerAllowed),
                 dependencyRule("layerLibraries", root, "only use the libraries that ADR-004 allows",
                         ModuleBoundaryRules::libraryAllowed),
-                dependencyRule("sharedIndependence", root, "keep the module shared free of business modules",
+                dependencyRule("sharedIndependence", root, "keep the shared packages free of business modules",
                         (source, target) -> !source.isShared() || !target.inProject() || target.isShared()));
     }
 
@@ -87,7 +90,7 @@ final class ModuleBoundaryRules {
         if (location.module() == null) {
             return true;
         }
-        return location.isShared() ? location.isLayer(MODEL) : MODULES.contains(location.module());
+        return location.isShared() || MODULES.contains(location.module());
     }
 
     private static boolean publicApiUsed(ScaffoldLocation source, ScaffoldLocation target) {
@@ -99,7 +102,7 @@ final class ModuleBoundaryRules {
     }
 
     private static boolean layerAllowed(ScaffoldLocation source, ScaffoldLocation target) {
-        if (!target.inProject() || target.isShared() || source.layer() == null || target.layer() == null) {
+        if (!target.inProject() || source.layer() == null || target.layer() == null) {
             return true;
         }
         Set<String> allowed = ALLOWED_LAYERS.get(source.layer());

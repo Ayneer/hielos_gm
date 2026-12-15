@@ -5,11 +5,13 @@ import modulesfixture.valid.model.sales.Sale;
 import modulesfixture.valid.model.sales.gateways.SaleRepository;
 import modulesfixture.valid.usecase.inventory.ReserveStockCommand;
 import modulesfixture.valid.usecase.inventory.ReserveStockUseCase;
+import modulesfixture.valid.usecase.shared.Quantities;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Mono;
 
 /**
- * Uses the public use case of the module inventory and reads the entity it returns.
+ * Uses the public use case of the module inventory and reads the entity it returns, and a helper
+ * shared by the use cases.
  */
 @Transactional
 public class RegisterSaleUseCase {
@@ -23,7 +25,8 @@ public class RegisterSaleUseCase {
     }
 
     public Mono<SaleResult> execute(RegisterSaleCommand command) {
-        return reserveStock.execute(new ReserveStockCommand(command.productId(), command.quantity()))
+        return reserveStock.execute(new ReserveStockCommand(command.productId(),
+                        Quantities.atLeastOne(command.quantity())))
                 .flatMap((Stock stock) -> sales.save(new Sale(stock.productId(), stock.unitCost())))
                 .map(sale -> new SaleResult(sale.id(), sale.total()));
     }
