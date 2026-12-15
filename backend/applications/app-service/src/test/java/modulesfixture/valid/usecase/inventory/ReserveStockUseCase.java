@@ -1,7 +1,7 @@
 package modulesfixture.valid.usecase.inventory;
 
-import modulesfixture.valid.model.inventory.Stock;
-import modulesfixture.valid.model.inventory.gateways.StockRepository;
+import modulesfixture.valid.model.inventory.entity.Stock;
+import modulesfixture.valid.model.inventory.gateways.repository.StockRepository;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Mono;
 

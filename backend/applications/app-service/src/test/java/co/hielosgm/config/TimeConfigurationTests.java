@@ -3,7 +3,7 @@ package co.hielosgm.config;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import co.hielosgm.PostgresTestConfiguration;
-import co.hielosgm.model.shared.BusinessTime;
+import co.hielosgm.model.shared.value.BusinessTimeValue;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -25,7 +25,7 @@ class TimeConfigurationTests {
     private Clock clock;
 
     @Autowired
-    private BusinessTime businessTime;
+    private BusinessTimeValue businessTime;
 
     @Test
     @DisplayName("NFR-DATA-005: the injectable clock is the system clock in UTC")
@@ -38,7 +38,7 @@ class TimeConfigurationTests {
     @DisplayName("NFR-DATA-005: the business time uses the injectable clock")
     void businessTimeUsesClock() {
         assertThat(Duration.between(businessTime.now(), clock.instant()).abs()).isLessThan(Duration.ofSeconds(5));
-        assertThat(businessTime.today()).isEqualTo(BusinessTime.businessDateOf(businessTime.now()));
+        assertThat(businessTime.today()).isEqualTo(BusinessTimeValue.businessDateOf(businessTime.now()));
     }
 
     @Test

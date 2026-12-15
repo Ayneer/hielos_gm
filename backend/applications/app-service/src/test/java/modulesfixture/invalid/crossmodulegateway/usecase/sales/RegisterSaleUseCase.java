@@ -1,6 +1,6 @@
 package modulesfixture.invalid.crossmodulegateway.usecase.sales;
 
-import modulesfixture.invalid.crossmodulegateway.model.inventory.gateways.StockRepository;
+import modulesfixture.invalid.crossmodulegateway.model.inventory.gateways.repository.StockRepository;
 
 /**
  * Uses the gateway of another module instead of its use case.

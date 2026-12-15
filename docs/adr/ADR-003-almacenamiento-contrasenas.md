@@ -2,7 +2,7 @@
 
 **Estado:** aceptado  
 **Fecha:** 2026-12-10  
-**Cambios:** 2026-12-14, nombres y ubicación según el scaffold de [ADR-004](ADR-004-estructura-scaffold-backend.md) (el puerto `PasswordHasherPort` pasa a ser el gateway `PasswordHasherGateway`); la decisión no cambia.  
+**Cambios:** 2026-12-14, nombres y ubicación según el scaffold de [ADR-004](ADR-004-estructura-scaffold-backend.md) (el puerto `PasswordHasherPort` pasa a ser el gateway `PasswordHasherGateway`); la decisión no cambia. 2026-12-15, el hash de los enlaces de contraseña se adelanta a `FR-ACC-009` ([ADR-006](ADR-006-administrador-inicial-y-enlaces.md#3-enlaces-de-contraseña)). 2026-12-15, [ADR-007](ADR-007-modelo-por-tipo-de-pieza.md) renombra el gateway a `PasswordHasherService` (en `model.access.gateways.service`) y `RawPassword` a `RawPasswordValue` (`record` en `model.access.value`); la decisión no cambia.  
 **Requisitos relacionados:** [NFR-SEC-001](../requisitos/00-no-funcionales.md#nfr-sec-001--almacenamiento-seguro-de-contraseñas), [FR-ACC-009](../requisitos/01-acceso-sedes.md#fr-acc-009--administrador-inicial), [FR-ACC-002](../requisitos/01-acceso-sedes.md#fr-acc-002--crear-y-recuperar-contraseña-por-correo), [FR-ACC-001](../requisitos/01-acceso-sedes.md#fr-acc-001--inicio-de-sesión)
 
 Los términos técnicos de este documento se definen en el [glosario técnico](../GLOSARIO-TECNICO.md).
@@ -36,13 +36,13 @@ Son los mínimos de la [guía de OWASP para almacenar contraseñas](https://chea
 ### 2. Implementación
 
 - `Argon2PasswordEncoder` de **Spring Security Crypto**, con **BouncyCastle** para el cálculo. Solo se agrega la parte de criptografía, no la configuración de seguridad ni los filtros web de Spring Security.
-- En el módulo `access`: el gateway `PasswordHasherGateway` (`hash` y `matches`, con `Mono`), en `model.access.gateways`, y el adaptador `Argon2PasswordHasherAdapter`, en `drivenadapter.argon2.access` (subproyecto `:password-hasher`, [ADR-004](ADR-004-estructura-scaffold-backend.md)). Los casos de uso que creen o comprueben contraseñas (`FR-ACC-009`, `FR-ACC-002`, `FR-ACC-001`) usan el puerto, no el algoritmo.
+- En el módulo `access`: el gateway `PasswordHasherService` (`hash` y `matches`, con `Mono`), en `model.access.gateways.service`, y el adaptador `Argon2PasswordHasherAdapter`, en `drivenadapter.argon2.access` (subproyecto `:password-hasher`, [ADR-004](ADR-004-estructura-scaffold-backend.md)). Los casos de uso que creen o comprueben contraseñas (`FR-ACC-009`, `FR-ACC-002`, `FR-ACC-001`) usan el puerto, no el algoritmo.
 - El cálculo corre en `Schedulers.boundedElastic()`: consume CPU y lee la fuente de aleatoriedad del sistema, que es una llamada bloqueante.
 - Un hash ausente, dañado o de otro algoritmo nunca coincide.
 
 ### 3. La contraseña no llega a los logs
 
-- La contraseña viaja dentro del modelo como `RawPassword`, cuyo texto siempre es `***`. Así, imprimir un comando o un error que la contenga no la muestra.
+- La contraseña viaja dentro del modelo como `RawPasswordValue`, cuyo texto siempre es `***`. Así, imprimir un comando o un error que la contenga no la muestra.
 - Como red de seguridad, `logback-spring.xml` reemplaza el conversor del mensaje (`%m`, `%msg` y `%message`) por `SensitiveDataMaskingConverter`, que oculta el valor de todo campo cuyo nombre contiene "password" en las formas `nombre=valor`, `nombre: valor` y `"nombre":"valor"`.
 - La configuración repite la salida por consola de Spring Boot (`defaults.xml` y `console-appender.xml`).
 
@@ -56,7 +56,7 @@ Son los mínimos de la [guía de OWASP para almacenar contraseñas](https://chea
 | SHA-256 con sal | Es rápido a propósito: permite probar miles de millones de contraseñas por segundo. No es un hash de contraseñas. |
 | Cifrar la contraseña | Si se filtra la llave, se recuperan todas. Un hash no tiene llave que robar. |
 | `DelegatingPasswordEncoder` con prefijo `{argon2}` | Sirve para migrar entre algoritmos. Hoy no hay contraseñas viejas, y el formato de Argon2 ya guarda sus parámetros. Se puede agregar si algún día se cambia de algoritmo. |
-| Solo `RawPassword`, sin filtro en los logs | Protege la contraseña en el modelo, pero no un DTO, un mapa o un JSON escrito en el log por error. El filtro cuesta poco y cubre esos casos. |
+| Solo `RawPasswordValue`, sin filtro en los logs | Protege la contraseña en el modelo, pero no un DTO, un mapa o un JSON escrito en el log por error. El filtro cuesta poco y cubre esos casos. |
 
 ## Consecuencias
 
@@ -64,7 +64,7 @@ Son los mínimos de la [guía de OWASP para almacenar contraseñas](https://chea
 
 - Una base robada no revela contraseñas, y cada intento de adivinar cuesta 19 MiB y decenas de milisegundos.
 - Los parámetros se pueden subir sin romper las contraseñas que ya existen.
-- Los casos de uso no conocen el algoritmo: dependen de `PasswordHasherGateway`.
+- Los casos de uso no conocen el algoritmo: dependen de `PasswordHasherService`.
 
 **Negativas y riesgos**
 
@@ -76,6 +76,6 @@ Son los mínimos de la [guía de OWASP para almacenar contraseñas](https://chea
 ## Seguimiento
 
 - Plan de implementación: [NFR-SEC-001, backend](../planes/NFR-SEC-001-backend.md) y [NFR-SEC-001, frontend](../planes/NFR-SEC-001-frontend.md). En el frontend la contraseña también viaja como `RawPassword` y no se guarda en el navegador ni se escribe en la consola ([ADR-001, sección 2](ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture)).
-- La tabla `users` con `password_hash` y la prueba de que la base no guarda la contraseña llegan con `FR-ACC-009`.
-- El hash de los tokens de recuperación (`PasswordResetToken.tokenHash`) y de sesión (`Session.refreshTokenHash`) se decide con `FR-ACC-002` y el ADR de autenticación y sesión.
+- La tabla `users` con `password_hash` y la prueba de que la base no guarda la contraseña llegan con `FR-ACC-009`. *Precisión del 2026-12-15:* la tabla `access.users` llegó con `FR-ACC-009`, con `password_hash` vacío mientras el usuario no crea su contraseña. La prueba de que la base no guarda la contraseña llega con `FR-ACC-002`, que guarda la primera.
+- El hash de los tokens de recuperación (`PasswordResetToken.tokenHash`) y de sesión (`Session.refreshTokenHash`) se decide con `FR-ACC-002` y el ADR de autenticación y sesión. *Precisión del 2026-12-15:* el de los enlaces de contraseña se adelantó a `FR-ACC-009`: SHA-256 de un token aleatorio de 256 bits ([ADR-006](ADR-006-administrador-inicial-y-enlaces.md#3-enlaces-de-contraseña)). El de sesión sigue pendiente.
 - Revisar los parámetros contra la guía de OWASP una vez al año, o si los inicios de sesión superan los tiempos de `NFR-PERF-001`.

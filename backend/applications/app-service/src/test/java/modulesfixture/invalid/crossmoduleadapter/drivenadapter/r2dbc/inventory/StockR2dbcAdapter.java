@@ -1,7 +1,7 @@
 package modulesfixture.invalid.crossmoduleadapter.drivenadapter.r2dbc.inventory;
 
-import modulesfixture.invalid.crossmoduleadapter.model.inventory.Stock;
-import modulesfixture.invalid.crossmoduleadapter.model.inventory.gateways.StockRepository;
+import modulesfixture.invalid.crossmoduleadapter.model.inventory.entity.Stock;
+import modulesfixture.invalid.crossmoduleadapter.model.inventory.gateways.repository.StockRepository;
 
 /**
  * Adapter of the module inventory.

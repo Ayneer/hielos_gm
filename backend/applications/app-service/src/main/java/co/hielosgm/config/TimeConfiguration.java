@@ -1,6 +1,6 @@
 package co.hielosgm.config;
 
-import co.hielosgm.model.shared.BusinessTime;
+import co.hielosgm.model.shared.value.BusinessTimeValue;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,7 +14,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class TimeConfiguration {
 
-    /** System clock in UTC; business dates apply America/Bogota through {@link BusinessTime}. */
+    /** System clock in UTC; business dates apply America/Bogota through {@link BusinessTimeValue}. */
     @Bean
     public Clock clock() {
         return Clock.systemUTC();
@@ -22,7 +22,7 @@ public class TimeConfiguration {
 
     /** Business time over the injected clock. */
     @Bean
-    public BusinessTime businessTime(Clock clock) {
-        return new BusinessTime(clock);
+    public BusinessTimeValue businessTime(Clock clock) {
+        return new BusinessTimeValue(clock);
     }
 }

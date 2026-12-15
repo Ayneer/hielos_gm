@@ -18,4 +18,12 @@ import java.util.UUID;
  */
 public record RecordAuditCommand(String entityType, String entityId, String action, Map<String, Object> previousValue,
         Map<String, Object> newValue, UUID createdBy, String reason) {
+
+    /**
+     * Returns the audit of a created record: only its new values, without previous values or reason.
+     */
+    public static RecordAuditCommand creation(String entityType, String entityId, String action,
+            Map<String, Object> newValue, UUID createdBy) {
+        return new RecordAuditCommand(entityType, entityId, action, Map.of(), newValue, createdBy, null);
+    }
 }

@@ -1,9 +1,9 @@
 package co.hielosgm.drivenadapter.r2dbc.idempotency;
 
-import co.hielosgm.model.idempotency.IdempotencyKey;
-import co.hielosgm.model.idempotency.IdempotencyRecord;
-import co.hielosgm.model.idempotency.StoredOutcome;
-import co.hielosgm.model.idempotency.gateways.IdempotencyRecordRepository;
+import co.hielosgm.model.idempotency.value.IdempotencyKeyValue;
+import co.hielosgm.model.idempotency.entity.IdempotencyRecord;
+import co.hielosgm.model.idempotency.value.StoredOutcomeValue;
+import co.hielosgm.model.idempotency.gateways.repository.IdempotencyRecordRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
@@ -69,7 +69,7 @@ public class IdempotencyRecordR2dbcAdapter implements IdempotencyRecordRepositor
     }
 
     @Override
-    public <T> Mono<StoredOutcome<T>> find(IdempotencyRecord record, Class<T> resultType) {
+    public <T> Mono<StoredOutcomeValue<T>> find(IdempotencyRecord record, Class<T> resultType) {
         return client.sql(FIND)
                 .bind("organizationId", record.organizationId())
                 .bind("key", record.key().value())
@@ -80,10 +80,10 @@ public class IdempotencyRecordR2dbcAdapter implements IdempotencyRecordRepositor
                 .map(row -> toOutcome(row, resultType));
     }
 
-    private <T> StoredOutcome<T> toOutcome(IdempotencyRecordRow row, Class<T> resultType) {
-        IdempotencyRecord stored = new IdempotencyRecord(row.organizationId(), new IdempotencyKey(row.idempotencyKey()),
-                row.operation(), row.requestFingerprint());
+    private <T> StoredOutcomeValue<T> toOutcome(IdempotencyRecordRow row, Class<T> resultType) {
+        IdempotencyRecord stored = new IdempotencyRecord(row.organizationId(),
+                new IdempotencyKeyValue(row.idempotencyKey()), row.operation(), row.requestFingerprint());
         Optional<T> result = Optional.ofNullable(row.result()).map(json -> jsonMapper.readValue(json, resultType));
-        return new StoredOutcome<>(stored, result);
+        return new StoredOutcomeValue<>(stored, result);
     }
 }

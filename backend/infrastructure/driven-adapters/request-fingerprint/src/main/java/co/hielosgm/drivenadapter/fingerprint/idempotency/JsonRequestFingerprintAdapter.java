@@ -1,6 +1,6 @@
 package co.hielosgm.drivenadapter.fingerprint.idempotency;
 
-import co.hielosgm.model.idempotency.gateways.RequestFingerprintGateway;
+import co.hielosgm.model.idempotency.gateways.service.RequestFingerprintService;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -15,7 +15,7 @@ import tools.jackson.databind.json.JsonMapper;
  * text.
  */
 @Component
-public class JsonRequestFingerprintAdapter implements RequestFingerprintGateway {
+public class JsonRequestFingerprintAdapter implements RequestFingerprintService {
 
     private final JsonMapper canonicalMapper;
     private final MessageDigest sha256;

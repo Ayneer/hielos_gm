@@ -1,9 +1,16 @@
 package co.hielosgm.conventions;
 
 import static co.hielosgm.conventions.ScaffoldLocation.DRIVEN_ADAPTER;
+import static co.hielosgm.conventions.ScaffoldLocation.ENTITY;
 import static co.hielosgm.conventions.ScaffoldLocation.ENTRY_POINT;
+import static co.hielosgm.conventions.ScaffoldLocation.ENUMS;
+import static co.hielosgm.conventions.ScaffoldLocation.EXCEPTION;
 import static co.hielosgm.conventions.ScaffoldLocation.GATEWAYS;
+import static co.hielosgm.conventions.ScaffoldLocation.MODEL;
+import static co.hielosgm.conventions.ScaffoldLocation.REPOSITORY;
+import static co.hielosgm.conventions.ScaffoldLocation.SERVICE;
 import static co.hielosgm.conventions.ScaffoldLocation.USE_CASE;
+import static co.hielosgm.conventions.ScaffoldLocation.VALUE;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 
 import com.tngtech.archunit.base.DescribedPredicate;
@@ -21,10 +28,12 @@ import java.util.Set;
 /**
  * NFR-MNT-001: package and class name rules of ADR-004 (Bancolombia scaffold).
  *
- * <p>Every class lives in {@code <root>.model.<module>}, {@code <root>.model.<module>.gateways},
- * {@code <root>.usecase.<module>}, {@code <root>.drivenadapter.<technology>.<module>},
- * {@code <root>.entrypoint.<technology>.<module>} or {@code <root>.config} (see {@link ScaffoldLocation}).
- * Gateways are interfaces that end with {@code Repository} or {@code Gateway}; a use case is a class
+ * <p>Every class lives in a package of the scaffold (see {@link ScaffoldLocation}). The model of each
+ * module is split by kind of piece (ADR-007): {@code entity} only holds records, {@code value} only
+ * records named with {@code Value}, {@code enums} only enumerations and {@code exception} only
+ * exceptions; its ports are interfaces, in {@code gateways.repository} named with {@code Repository}
+ * and in {@code gateways.service} named with {@code Service}. The suffix {@code Service} is only
+ * allowed there, and the old suffix {@code Gateway} is never used. A use case is a class
  * that ends with {@code UseCase} and has a single public method {@code execute}, next to its
  * {@code Command}, {@code Query} and {@code Result}; the implementations of a gateway end with
  * {@code Adapter}; entry points only hold a {@code RouterRest}, a {@code Handler} and their
@@ -50,12 +59,15 @@ final class LayerNamingRules {
         return List.of(
                 rule("layerPackages", root, "live in a package of the scaffold",
                         (location, type) -> location.knownPackage()),
-                rule("gatewaySuffix", root, "declare gateways as interfaces named Repository or Gateway",
-                        (location, type) -> !location.isLayer(GATEWAYS)
-                                || type.isInterface() && endsWithAny(type, "Repository", "Gateway")),
+                rule("modelPieces", root,
+                        "keep records in entity and value (named Value), enums in enums and exceptions in exception",
+                        LayerNamingRules::isModelPiece),
+                rule("portNaming", root,
+                        "declare ports as interfaces, named Repository in repository and Service in service",
+                        LayerNamingRules::isPort),
                 rule("useCaseNaming", root,
-                        "name use case classes with UseCase and a single execute, and their data with Command,"
-                                + " Query or Result",
+                        "name use case classes with UseCase, a single execute and no inner types, and their data"
+                                + " with Command, Query or Result",
                         (location, type) -> !location.isLayer(USE_CASE) || isUseCaseOrData(location, type)),
                 rule("adapterNaming", root, "name gateway implementations with Adapter, and only those",
                         (location, type) -> implementsGateway(type, root) == isAdapter(location, type)),
@@ -68,9 +80,7 @@ final class LayerNamingRules {
                                 && (!location.isLayer(ENTRY_POINT) || location.isShared()
                                         || endsWithAny(type, "RouterRest", "Handler", "Request", "Response"))),
                 rule("suffixPlacement", root, "use each layer suffix only in its layer",
-                        LayerNamingRules::suffixMatchesLayer),
-                rule("noServiceSuffix", root, "not use the suffix Service",
-                        (location, type) -> !type.getSimpleName().endsWith("Service")));
+                        LayerNamingRules::suffixMatchesLayer));
     }
 
     private static NamedRule rule(String id, String root, String description, NameCondition condition) {
@@ -89,9 +99,30 @@ final class LayerNamingRules {
         return new NamedRule(id, classes().that(selected).should(check).allowEmptyShould(true));
     }
 
+    private static boolean isModelPiece(ScaffoldLocation location, JavaClass type) {
+        if (!location.isLayer(MODEL) || !location.knownPackage()) {
+            return true;
+        }
+        return switch (location.piece()) {
+            case ENTITY -> type.isRecord();
+            case VALUE -> type.isRecord() && type.getSimpleName().endsWith("Value");
+            case ENUMS -> type.isEnum();
+            case EXCEPTION -> type.isAssignableTo(Throwable.class);
+            default -> false;
+        };
+    }
+
+    private static boolean isPort(ScaffoldLocation location, JavaClass type) {
+        if (!location.isLayer(GATEWAYS) || !location.knownPackage()) {
+            return true;
+        }
+        String suffix = REPOSITORY.equals(location.piece()) ? "Repository" : "Service";
+        return type.isInterface() && type.getSimpleName().endsWith(suffix);
+    }
+
     private static boolean isUseCaseOrData(ScaffoldLocation location, JavaClass type) {
         if (type.getSimpleName().endsWith("UseCase")) {
-            return !type.isInterface() && hasSingleExecuteMethod(type);
+            return !type.isInterface() && hasSingleExecuteMethod(type) && declaresNoTypes(type);
         }
         return location.isShared() || endsWithAny(type, "Command", "Query", "Result");
     }
@@ -107,7 +138,15 @@ final class LayerNamingRules {
         return publicMethods.size() == 1 && publicMethods.getFirst().getName().equals(EXECUTE);
     }
 
-    private static boolean isAdapter(ScaffoldLocation location, JavaClass type) {
+    /**
+     * A use case only coordinates: the data it needs are value objects of the model or its Command,
+     * Query and Result, never a type declared inside it (ADR-007).
+     */
+    private static boolean declaresNoTypes(JavaClass type) {
+        return type.reflect().getDeclaredClasses().length == 0;
+    }
+
+        private static boolean isAdapter(ScaffoldLocation location, JavaClass type) {
         return location.isLayer(DRIVEN_ADAPTER) && type.getSimpleName().endsWith("Adapter");
     }
 
@@ -128,8 +167,17 @@ final class LayerNamingRules {
         if (endsWithAny(type, "UseCase", "Command", "Query", "Result")) {
             return location.isLayer(USE_CASE);
         }
-        if (endsWithAny(type, "Repository", "Gateway")) {
-            return location.isLayer(GATEWAYS);
+        if (type.getSimpleName().endsWith("Repository")) {
+            return location.isPiece(GATEWAYS, REPOSITORY);
+        }
+        if (type.getSimpleName().endsWith("Service")) {
+            return location.isPiece(GATEWAYS, SERVICE);
+        }
+        if (type.getSimpleName().endsWith("Value")) {
+            return location.isPiece(MODEL, VALUE);
+        }
+        if (type.getSimpleName().endsWith("Gateway")) {
+            return false;
         }
         if (type.getSimpleName().endsWith("Adapter")) {
             return location.isLayer(DRIVEN_ADAPTER);

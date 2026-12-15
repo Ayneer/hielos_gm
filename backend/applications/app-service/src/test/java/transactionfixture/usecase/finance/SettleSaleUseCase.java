@@ -2,10 +2,10 @@ package transactionfixture.usecase.finance;
 
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Mono;
-import transactionfixture.model.finance.Account;
-import transactionfixture.model.finance.gateways.AccountRepository;
-import transactionfixture.model.finance.gateways.CashMovementRepository;
-import transactionfixture.model.finance.gateways.FinanceCheckpointGateway;
+import transactionfixture.model.finance.entity.Account;
+import transactionfixture.model.finance.gateways.repository.AccountRepository;
+import transactionfixture.model.finance.gateways.repository.CashMovementRepository;
+import transactionfixture.model.finance.gateways.service.FinanceCheckpointService;
 
 /**
  * Records the cash movement and the new balance. Called from another module, it joins the
@@ -16,10 +16,10 @@ public class SettleSaleUseCase {
 
     private final AccountRepository accounts;
     private final CashMovementRepository cashMovements;
-    private final FinanceCheckpointGateway checkpoint;
+    private final FinanceCheckpointService checkpoint;
 
     public SettleSaleUseCase(AccountRepository accounts, CashMovementRepository cashMovements,
-            FinanceCheckpointGateway checkpoint) {
+            FinanceCheckpointService checkpoint) {
         this.accounts = accounts;
         this.cashMovements = cashMovements;
         this.checkpoint = checkpoint;
@@ -27,7 +27,7 @@ public class SettleSaleUseCase {
 
     public Mono<AccountResult> execute(SettleSaleCommand command) {
         return cashMovements.record(command.accountId(), command.amount())
-                .then(checkpoint.reach(FinanceCheckpointGateway.AFTER_CASH))
+                .then(checkpoint.reach(FinanceCheckpointService.AFTER_CASH))
                 .then(accounts.findForUpdate(command.accountId()))
                 .flatMap(account -> accounts.save(account.add(command.amount())))
                 .map(SettleSaleUseCase::toResult);

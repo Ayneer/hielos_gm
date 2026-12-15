@@ -2,7 +2,7 @@ package co.hielosgm.idempotency;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import co.hielosgm.model.idempotency.IdempotencyKey;
+import co.hielosgm.model.idempotency.value.IdempotencyKeyValue;
 import java.io.IOException;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
@@ -27,7 +27,7 @@ class IdempotencyContractTests {
     void contractDescribesTheHeader() throws IOException {
         Map<String, Object> parameter = parameter("IdempotencyKey");
 
-        assertThat(parameter).containsEntry("name", IdempotencyKey.HEADER)
+        assertThat(parameter).containsEntry("name", IdempotencyKeyValue.HEADER)
                 .containsEntry("in", "header")
                 .containsEntry("required", true);
         assertThat((Map<String, Object>) parameter.get("schema"))

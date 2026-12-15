@@ -15,7 +15,10 @@ import org.junit.jupiter.params.provider.CsvSource;
 /**
  * NFR-MNT-001: packages and class names follow the layer suffixes of ADR-004 (Bancolombia scaffold).
  *
- * <p>Gateways end with {@code Repository} or {@code Gateway}; each use case is a class with a single
+ * <p>The model of each module is split by kind of piece (ADR-007): records in {@code entity} and in
+ * {@code value} (named with {@code Value}), enumerations in {@code enums}, exceptions in
+ * {@code exception}, and its ports as interfaces in {@code gateways.repository} (named with
+ * {@code Repository}) and {@code gateways.service} (named with {@code Service}). Each use case is a class with a single
  * public method {@code execute}, next to its {@code Command}, {@code Query} and {@code Result}; adapters
  * end with {@code Adapter}; entry points only hold a {@code RouterRest}, a {@code Handler} and their
  * {@code Request} and {@code Response}.
@@ -40,14 +43,25 @@ class LayerNamingRulesTests {
         "modelwithoutmodule         | layerPackages",
         "modelsubpackage            | layerPackages",
         "adapterwithouttechnology   | layerPackages",
-        "gatewaywithoutsuffix       | gatewaySuffix",
-        "gatewayclass               | gatewaySuffix",
+        "gatewaywithoutkind         | layerPackages suffixPlacement",
+        "entityclass                | modelPieces",
+        "valueclass                 | modelPieces",
+        "valuewithoutsuffix         | modelPieces",
+        "enumsclass                 | modelPieces",
+        "exceptionnotthrowable      | modelPieces",
+        "valueoutsidevalue          | suffixPlacement",
+        "gatewaywithoutsuffix       | portNaming",
+        "gatewayclass               | portNaming",
+        "gatewaysuffix              | portNaming suffixPlacement",
+        "repositoryinservice        | portNaming suffixPlacement",
+        "serviceinrepository        | portNaming suffixPlacement",
         "repositoryoutsidegateways  | suffixPlacement",
         "usecasewithoutsuffix       | useCaseNaming",
         "usecasewithtwomethods      | useCaseNaming",
         "usecasewithoutexecute      | useCaseNaming",
         "usecaseinterface           | useCaseNaming",
-        "servicesuffix              | noServiceSuffix useCaseNaming",
+        "usecasewithnestedtype      | useCaseNaming",
+        "servicesuffix              | suffixPlacement useCaseNaming",
         "usecasedatawithoutsuffix   | useCaseNaming",
         "adapterwithoutsuffix       | adapterNaming",
         "adapterwithoutgateway      | adapterNaming",

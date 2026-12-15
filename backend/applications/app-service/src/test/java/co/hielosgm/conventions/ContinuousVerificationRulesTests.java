@@ -93,6 +93,7 @@ class ContinuousVerificationRulesTests {
         StringBuilder ignored = new StringBuilder();
         for (String subproject : List.of("domain/model", "domain/usecase",
                 "infrastructure/driven-adapters/r2dbc-postgresql", "infrastructure/driven-adapters/request-fingerprint",
+                "infrastructure/driven-adapters/password-token", "infrastructure/driven-adapters/mail-log",
                 "infrastructure/entry-points/reactive-web", "applications/app-service")) {
             ignored.append(ContinuousVerificationRules.ignoredFiles(Path.of("."), subproject + "/src"));
         }

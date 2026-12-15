@@ -13,7 +13,7 @@ import org.springframework.mock.env.MockEnvironment;
 import org.yaml.snakeyaml.Yaml;
 
 /**
- * NFR-DATA-002: the database connection comes from DB_URL, DB_USER and DB_PASSWORD, and the local
+ * NFR-DATA-002: the database connection comes from DB_URL, DB_USER and DB_PASSWORD, and the dev
  * profile defaults match the PostgreSQL of {@code compose.yaml} (ADR-001, section 5).
  */
 class DatabaseConfigurationTests {
@@ -32,13 +32,13 @@ class DatabaseConfigurationTests {
     }
 
     @Test
-    @DisplayName("NFR-DATA-002: the local profile defaults match the PostgreSQL of compose.yaml")
+    @DisplayName("NFR-DATA-002: the dev profile defaults match the PostgreSQL of compose.yaml")
     void localDefaultsMatchCompose() throws IOException {
         Map<String, Object> postgres = section(section(read(Files.newInputStream(COMPOSE)), "services"), "postgres");
         Map<String, Object> variables = section(postgres, "environment");
         String address = "//localhost:" + String.valueOf(postgres.get("ports")).replaceAll("\\D*(\\d+):.*", "$1")
                 + "/" + variables.get("POSTGRES_DB");
-        Map<String, Object> spring = section(resource("application-local.yml"), "spring");
+        Map<String, Object> spring = section(resource("application-dev.yml"), "spring");
         MockEnvironment withoutVariables = new MockEnvironment();
 
         assertThat(withoutVariables.resolvePlaceholders(String.valueOf(section(spring, "r2dbc").get("url"))))
@@ -56,9 +56,9 @@ class DatabaseConfigurationTests {
     }
 
     @Test
-    @DisplayName("NFR-DATA-002: the variables take precedence over the local profile defaults")
+    @DisplayName("NFR-DATA-002: the variables take precedence over the dev profile defaults")
     void variablesOverrideLocalDefaults() throws IOException {
-        Map<String, Object> r2dbc = section(section(resource("application-local.yml"), "spring"), "r2dbc");
+        Map<String, Object> r2dbc = section(section(resource("application-dev.yml"), "spring"), "r2dbc");
         MockEnvironment environment = new MockEnvironment()
                 .withProperty("DB_URL", "//db.example:6543/other")
                 .withProperty("DB_USER", "someone")

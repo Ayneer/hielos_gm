@@ -1,7 +1,7 @@
 package modulesfixture.invalid.entrypointtoadapter.drivenadapter.r2dbc.sales;
 
-import modulesfixture.invalid.entrypointtoadapter.model.sales.Sale;
-import modulesfixture.invalid.entrypointtoadapter.model.sales.gateways.SaleRepository;
+import modulesfixture.invalid.entrypointtoadapter.model.sales.entity.Sale;
+import modulesfixture.invalid.entrypointtoadapter.model.sales.gateways.repository.SaleRepository;
 
 /**
  * Adapter of the module sales.

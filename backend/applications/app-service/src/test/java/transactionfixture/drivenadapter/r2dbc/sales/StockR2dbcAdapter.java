@@ -3,7 +3,7 @@ package transactionfixture.drivenadapter.r2dbc.sales;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
-import transactionfixture.model.sales.gateways.StockRepository;
+import transactionfixture.model.sales.gateways.repository.StockRepository;
 
 /**
  * Stock with R2DBC. The table has a CHECK constraint, so the quantity can never become negative.

@@ -27,6 +27,18 @@ class TransactionRulesTests {
     private static final String TRANSACTION_FIXTURE = "transactionfixture";
 
     @Test
+    @DisplayName("FR-ACC-009: a startup task of the configuration may wait once for its flow")
+    void startupRunnerOfConfigurationMayBlock() {
+        String root = FIXTURE_ROOT + ".valid";
+        JavaClasses classes = new ClassFileImporter().importPackages(root + ".config");
+        assertThat(classes).isNotEmpty();
+
+        for (LayerNamingRules.NamedRule rule : TransactionRules.forRoot(root)) {
+            assertThat(rule.rule().evaluate(classes).hasViolation()).as(rule.id()).isFalse();
+        }
+    }
+
+    @Test
     @DisplayName("NFR-DATA-002: transactional use cases and flows returned without subscribing pass")
     void validModulePasses() {
         assertThat(violatedRules(FIXTURE_ROOT + ".valid")).isEmpty();
@@ -48,7 +60,9 @@ class TransactionRulesTests {
         "tostream                    | noOwnSubscription",
         "toiterable                  | noOwnSubscription",
         "methodreference             | noOwnSubscription",
-        "lambda                      | noOwnSubscription"
+        "lambda                      | noOwnSubscription",
+        "blockinconfig               | noOwnSubscription",
+        "runneroutsideconfig         | noOwnSubscription"
     })
     void invalidSampleIsRejected(String sample, String expectedRules) {
         Set<String> expected = new TreeSet<>(Set.of(expectedRules.split(" ")));

@@ -1,7 +1,7 @@
 package co.hielosgm.usecase.audit;
 
-import co.hielosgm.model.audit.AuditEntry;
-import co.hielosgm.model.audit.gateways.AuditLogRepository;
+import co.hielosgm.model.audit.entity.AuditEntry;
+import co.hielosgm.model.audit.gateways.repository.AuditLogRepository;
 import java.time.Clock;
 import java.time.Instant;
 import org.springframework.transaction.annotation.Transactional;

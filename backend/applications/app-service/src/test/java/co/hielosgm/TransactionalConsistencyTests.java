@@ -25,9 +25,9 @@ import reactor.core.scheduler.Schedulers;
 import reactor.test.StepVerifier;
 import transactionfixture.FaultPlan;
 import transactionfixture.TransactionFixtureConfiguration;
-import transactionfixture.model.finance.InsufficientBalanceException;
-import transactionfixture.model.finance.gateways.FinanceCheckpointGateway;
-import transactionfixture.model.sales.gateways.SaleCheckpointGateway;
+import transactionfixture.model.finance.exception.InsufficientBalanceException;
+import transactionfixture.model.finance.gateways.service.FinanceCheckpointService;
+import transactionfixture.model.sales.gateways.service.SaleCheckpointService;
 import transactionfixture.usecase.finance.AccountResult;
 import transactionfixture.usecase.finance.CorrectBalanceCommand;
 import transactionfixture.usecase.finance.CorrectBalanceUseCase;
@@ -112,11 +112,11 @@ class TransactionalConsistencyTests {
     @Test
     @DisplayName("NFR-DATA-002: a failure after writing cash and inventory leaves nothing saved")
     void failureAfterCashAndInventoryLeavesNothing() {
-        faultPlan.failAt(SaleCheckpointGateway.AFTER_CASH_AND_INVENTORY);
+        faultPlan.failAt(SaleCheckpointService.AFTER_CASH_AND_INVENTORY);
 
         StepVerifier.create(registerSale.execute(sale("sale 1")))
                 .expectErrorSatisfies(error -> assertThat(error).isInstanceOf(IllegalStateException.class)
-                        .hasMessageContaining(SaleCheckpointGateway.AFTER_CASH_AND_INVENTORY))
+                        .hasMessageContaining(SaleCheckpointService.AFTER_CASH_AND_INVENTORY))
                 .verify(TIMEOUT);
 
         assertNothingSaved();
@@ -135,11 +135,11 @@ class TransactionalConsistencyTests {
     @Test
     @DisplayName("NFR-DATA-002: a failure inside the use case of another module undoes the first module")
     void failureInsideOtherModuleUndoesBoth() {
-        faultPlan.failAt(FinanceCheckpointGateway.AFTER_CASH);
+        faultPlan.failAt(FinanceCheckpointService.AFTER_CASH);
 
         StepVerifier.create(registerSale.execute(sale("sale 1")))
                 .expectErrorSatisfies(error -> assertThat(error)
-                        .hasMessageContaining(FinanceCheckpointGateway.AFTER_CASH))
+                        .hasMessageContaining(FinanceCheckpointService.AFTER_CASH))
                 .verify(TIMEOUT);
 
         assertNothingSaved();
@@ -148,10 +148,10 @@ class TransactionalConsistencyTests {
     @Test
     @DisplayName("NFR-DATA-002: a flow cancelled halfway leaves nothing saved and its transaction is rolled back")
     void cancellationLeavesNothing() {
-        faultPlan.hangAt(SaleCheckpointGateway.AFTER_CASH_AND_INVENTORY);
+        faultPlan.hangAt(SaleCheckpointService.AFTER_CASH_AND_INVENTORY);
 
         Disposable flow = registerSale.execute(sale("sale 1")).subscribe();
-        faultPlan.whenReached(SaleCheckpointGateway.AFTER_CASH_AND_INVENTORY).block(TIMEOUT);
+        faultPlan.whenReached(SaleCheckpointService.AFTER_CASH_AND_INVENTORY).block(TIMEOUT);
         // The flow is waiting with its writes inside an open transaction.
         assertThat(openTransactions()).isEqualTo(1);
         flow.dispose();
@@ -181,7 +181,7 @@ class TransactionalConsistencyTests {
     @DisplayName("NFR-DATA-002: of two simultaneous withdrawals on one balance, one is rejected and none goes negative")
     void concurrentWithdrawalsNeverLeaveNegativeBalance() {
         // The first withdrawal keeps the row locked for a while, so the second one really waits for it.
-        faultPlan.pauseAt(FinanceCheckpointGateway.AFTER_LOCK, Duration.ofMillis(300));
+        faultPlan.pauseAt(FinanceCheckpointService.AFTER_LOCK, Duration.ofMillis(300));
         WithdrawCommand command = new WithdrawCommand(ACCOUNT, new BigDecimal("70.00"));
 
         List<String> outcomes = Flux.merge(attempt(command), attempt(command))

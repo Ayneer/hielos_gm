@@ -1,7 +1,7 @@
 package modulesfixture.invalid.entrypointtoadapter.entrypoint.api.sales;
 
 import modulesfixture.invalid.entrypointtoadapter.drivenadapter.r2dbc.sales.SaleR2dbcAdapter;
-import modulesfixture.invalid.entrypointtoadapter.model.sales.Sale;
+import modulesfixture.invalid.entrypointtoadapter.model.sales.entity.Sale;
 
 /**
  * A handler that uses the adapter.

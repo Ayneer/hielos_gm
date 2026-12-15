@@ -3,7 +3,7 @@
 **Estado:** aceptado  
 **Fecha:** 2026-12-14  
 **Reemplaza:** la parte backend de la sección 2 de [ADR-001](ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture) (paquetes por capa, tabla de dependencias y nombres del backend) y la regla de la sección 1 que hace de `port.in` la API pública de un módulo.  
-**Cambios:** 2026-12-14, [ADR-005](ADR-005-errores-api-y-shared-por-capa.md#4-un-shared-por-capa) permite un paquete `shared` en cada capa, no solo en el modelo.  
+**Cambios:** 2026-12-14, [ADR-005](ADR-005-errores-api-y-shared-por-capa.md#4-un-shared-por-capa) permite un paquete `shared` en cada capa, no solo en el modelo. 2026-12-15, [ADR-006](ADR-006-administrador-inicial-y-enlaces.md#2-única-excepción-a-no-suscribirse) agrega los subproyectos `:password-token` y `:mail-log`, y permite esperar un flujo solo en un `ApplicationRunner` de `config`. 2026-12-15, [ADR-007](ADR-007-modelo-por-tipo-de-pieza.md) divide el modelo y los gateways de cada módulo por tipo de pieza, cambia el sufijo `Gateway` por `Service` y lo permite solo en `gateways.service`.  
 **Requisitos relacionados:** [NFR-MNT-001](../requisitos/00-no-funcionales.md#nfr-mnt-001--idioma-técnico-y-de-documentación), [NFR-MNT-002](../requisitos/00-no-funcionales.md#nfr-mnt-002--módulos-con-límites-de-dominio-claros), [NFR-TST-001](../requisitos/00-no-funcionales.md#nfr-tst-001--pruebas-del-backend), [NFR-DATA-002](../requisitos/00-no-funcionales.md#nfr-data-002--consistencia-transaccional), [NFR-DATA-003](../requisitos/00-no-funcionales.md#nfr-data-003--reintentos-sin-duplicados)
 
 Los términos técnicos de este documento se definen en el [glosario técnico](../GLOSARIO-TECNICO.md).
@@ -29,7 +29,9 @@ backend/
 │   ├── driven-adapters/
 │   │   ├── r2dbc-postgresql/  gateways de repositorio con R2DBC
 │   │   ├── request-fingerprint/  huella de las solicitudes (NFR-DATA-003)
-│   │   └── password-hasher/      hash Argon2id de las contraseñas (NFR-SEC-001)
+│   │   ├── password-hasher/      hash Argon2id de las contraseñas (NFR-SEC-001)
+│   │   ├── password-token/       tokens de los enlaces de contraseña (FR-ACC-009)
+│   │   └── mail-log/             correo escrito en el log, sin enviarlo (FR-ACC-009)
 │   └── entry-points/
 │       └── reactive-web/      RouterRest y Handler por módulo (WebFlux)
 └── applications/
@@ -52,8 +54,8 @@ Los módulos de negocio de [ADR-001, sección 1](ADR-001-arquitectura-base.md#1-
 
 | Capa | Paquete |
 |---|---|
-| Modelo | `co.hielosgm.model.<module>` |
-| Gateways | `co.hielosgm.model.<module>.gateways` |
+| Modelo | `co.hielosgm.model.<module>.<piece>`, con `entity`, `value`, `enums` y `exception` ([ADR-007](ADR-007-modelo-por-tipo-de-pieza.md)) |
+| Gateways | `co.hielosgm.model.<module>.gateways.repository` y `.gateways.service` ([ADR-007](ADR-007-modelo-por-tipo-de-pieza.md)) |
 | Casos de uso | `co.hielosgm.usecase.<module>` |
 | Adaptadores de salida | `co.hielosgm.drivenadapter.<technology>.<module>` |
 | Puntos de entrada | `co.hielosgm.entrypoint.<technology>.<module>` |
@@ -83,7 +85,7 @@ Reglas entre módulos, que reemplazan la regla de `port.in` de ADR-001, sección
 
 - **Sin puertos de entrada.** El `Handler` llama directamente al `UseCase`. Cada `UseCase` es una clase con un único método público, `execute`, porque un caso de uso es una sola acción; esto conserva la idea de la [precisión del 2026-12-09](../planes/REFACTOR-backend-input-ports.md).
 - **Registro de los casos de uso.** Los `UseCase` no llevan estereotipos de Spring (`@Component`); `UseCasesConfig` en `app-service` los registra como beans con un `@ComponentScan` filtrado por el sufijo `UseCase`, como hace el scaffold.
-- **Transacción.** Cada clase `*UseCase` lleva `@Transactional` en la clase; `drivenadapter` y `entrypoint` no lo usan nunca. Cuando un caso de uso llama al caso de uso de otro módulo, este se une a la transacción abierta, que viaja en el contexto de Reactor. Siguen prohibidas las suscripciones propias (`subscribe`, `block`, …) en el código de producción. Se mantiene sin cambios la decisión de ADR-001, sección 2 (`NFR-DATA-002`).
+- **Transacción.** Cada clase `*UseCase` lleva `@Transactional` en la clase; `drivenadapter` y `entrypoint` no lo usan nunca. Cuando un caso de uso llama al caso de uso de otro módulo, este se une a la transacción abierta, que viaja en el contexto de Reactor. Siguen prohibidas las suscripciones propias (`subscribe`, `block`, …) en el código de producción. Se mantiene sin cambios la decisión de ADR-001, sección 2 (`NFR-DATA-002`). *Precisión del 2026-12-15 ([ADR-006](ADR-006-administrador-inicial-y-enlaces.md#2-única-excepción-a-no-suscribirse)):* la única clase que puede esperar un flujo (`block`) es un `ApplicationRunner` de `config`, que corre una vez al arrancar, antes de atender solicitudes.
 - **Rutas.** Cada módulo declara sus rutas en un `<Module>RouterRest` (`@Configuration` con un `@Bean` de `RouterFunction`) y las atiende un `<Module>Handler`. El nombre lleva el módulo porque dos clases `@Configuration` llamadas `RouterRest` chocan como beans de Spring con el mismo nombre.
 - Las filas R2DBC (`*Row`) viven en `drivenadapter.r2dbc.<module>` y los DTO de la API (`*Request`, `*Response`) en `entrypoint`, separados de las entidades del `model`.
 - `model` y `usecase` se prueban con dobles de los gateways, sin base de datos ni servidor, en su propio subproyecto. Las pruebas de integración de punta a punta y las de convenciones viven en `app-service`, que tiene todos los subproyectos en el classpath.
@@ -92,7 +94,9 @@ Reglas entre módulos, que reemplazan la regla de `port.in` de ADR-001, sección
 
 | Backend | Sufijo | Ejemplo |
 |---|---|---|
-| Gateway (interfaz en `model.<module>.gateways`) | `Repository` o `Gateway` | `SaleRepository`, `MailSenderGateway` |
+| Puerto hacia la base (interfaz en `model.<module>.gateways.repository`) | `Repository` | `SaleRepository` |
+| Puerto hacia otro servicio (interfaz en `model.<module>.gateways.service`, [ADR-007](ADR-007-modelo-por-tipo-de-pieza.md)) | `Service` | `MailSenderService` |
+| Objeto de valor (`record` en `model.<module>.value`, [ADR-007](ADR-007-modelo-por-tipo-de-pieza.md)) | `Value` | `MoneyValue`, `EmailAddressValue` |
 | Caso de uso (clase en `usecase.<module>`, un único método público `execute`) | `UseCase` | `RegisterSaleUseCase` |
 | Datos del caso de uso (en `usecase.<module>`) | `Command`, `Query`, `Result` | `RegisterSaleCommand`, `FindSalesQuery`, `SaleResult` |
 | Adaptador de salida (en `drivenadapter`, implementa un gateway) | `Adapter` | `SaleR2dbcAdapter`, `SmtpMailSenderAdapter` |
@@ -101,7 +105,7 @@ Reglas entre módulos, que reemplazan la regla de `port.in` de ADR-001, sección
 | Atención de las rutas (en `entrypoint`) | `Handler` | `SalesHandler` |
 | DTO de la API (en `entrypoint`) | `Request`, `Response` | `RegisterSaleRequest`, `SaleResponse` |
 
-No se usan `@RestController`, el sufijo `Controller` ni el sufijo `Service`. Cada sufijo solo se usa en su capa.
+No se usan `@RestController`, el sufijo `Controller` ni el sufijo `Gateway`. El sufijo `Service` solo se usa en una interfaz de `gateways.service` ([ADR-007](ADR-007-modelo-por-tipo-de-pieza.md)). Cada sufijo solo se usa en su capa.
 
 ### 5. Verificación
 

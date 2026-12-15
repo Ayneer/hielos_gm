@@ -2,9 +2,9 @@ package transactionfixture.usecase.finance;
 
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Mono;
-import transactionfixture.model.finance.Account;
-import transactionfixture.model.finance.gateways.AccountRepository;
-import transactionfixture.model.finance.gateways.CashMovementRepository;
+import transactionfixture.model.finance.entity.Account;
+import transactionfixture.model.finance.gateways.repository.AccountRepository;
+import transactionfixture.model.finance.gateways.repository.CashMovementRepository;
 
 /**
  * Records the difference as a cash movement and saves the balance with the version the user read.

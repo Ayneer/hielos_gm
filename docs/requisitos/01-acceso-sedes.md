@@ -8,13 +8,15 @@ Orden: 16 · Depende de: NFR-SEC-001
 
 **Criterio de aceptación:** La instalación nueva tiene un usuario con rol `ADMINISTRATOR`, nombre y correo; crea su contraseña por un enlace enviado a ese correo antes de usar la aplicación. El resto del perfil puede completarse después.
 
-**Backend** · [ ] pendiente
+**Backend** · [x] hecho
 - Provisión inicial y envío del enlace.
 - Pruebas: Instalación nueva; acceso bloqueado sin contraseña.
+- Nota: al arrancar, `InitialAdministratorRunner` llama a `ProvisionInitialAdministratorUseCase`, que crea en una transacción la organización sin nombre, el usuario `PENDING_PASSWORD` sin contraseña, el rol `ADMINISTRATOR` de organización, el enlace (solo el SHA-256 de su token, 30 minutos) y la auditoría, y envía el correo. Con un administrador ya existente no hace nada; una instalación nueva sin `INITIAL_ADMIN_NAME`, `INITIAL_ADMIN_EMAIL` o `APP_PUBLIC_URL` válidos no arranca. Perfiles `dev`, `qa` y `pdn`, con el correo en el log fuera de `pdn` ([ADR-006](../adr/ADR-006-administrador-inicial-y-enlaces.md), [plan](../planes/FR-ACC-009-backend.md)).
 
 **Frontend** · [ ] pendiente
 - Pantalla para crear la contraseña.
 - Pruebas: Enlace válido e inválido.
+- Nota: el enlace es `{APP_PUBLIC_URL}/auth/create-password?token=…` ([ADR-006](../adr/ADR-006-administrador-inicial-y-enlaces.md#3-enlaces-de-contraseña)). La pantalla usa el consumo del enlace (`POST /auth/password-reset`), que llega con el backend de [FR-ACC-002](#fr-acc-002--crear-y-recuperar-contraseña-por-correo).
 
 ## FR-ACC-002 · Crear y recuperar contraseña por correo
 
@@ -25,6 +27,7 @@ Orden: 17 · Depende de: FR-ACC-009
 **Backend** · [ ] pendiente
 - Emisión, almacenamiento con hash y consumo del enlace.
 - Pruebas: Enlace vigente, usado y vencido.
+- Nota: la emisión y el almacenamiento con hash ya existen desde [FR-ACC-009](#fr-acc-009--administrador-inicial) (`PasswordTokenService`, `PasswordResetToken` y la tabla `access.password_reset_token`, [ADR-006](../adr/ADR-006-administrador-inicial-y-enlaces.md#3-enlaces-de-contraseña)). Aquí faltan la solicitud de recuperación, el consumo (`POST /auth/password-reset`, que guarda el hash Argon2id y deja al usuario `ACTIVE`) y la prueba de que la base no guarda la contraseña.
 
 **Frontend** · [ ] pendiente
 - Solicitud de recuperación y nueva contraseña.

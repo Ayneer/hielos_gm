@@ -1,6 +1,6 @@
 package modulesfixture.valid.entrypoint.api.shared;
 
-import modulesfixture.valid.model.shared.Money;
+import modulesfixture.valid.model.shared.value.MoneyValue;
 import org.springframework.web.reactive.function.server.ServerRequest;
 
 /**
@@ -15,7 +15,7 @@ public final class PathValues {
         return request.pathVariable("productId");
     }
 
-    public static String text(Money money) {
+    public static String text(MoneyValue money) {
         return money.amount().toPlainString();
     }
 }

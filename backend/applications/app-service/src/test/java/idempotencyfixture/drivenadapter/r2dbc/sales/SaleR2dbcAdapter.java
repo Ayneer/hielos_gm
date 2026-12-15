@@ -1,7 +1,7 @@
 package idempotencyfixture.drivenadapter.r2dbc.sales;
 
-import idempotencyfixture.model.sales.Sale;
-import idempotencyfixture.model.sales.gateways.SaleRepository;
+import idempotencyfixture.model.sales.entity.Sale;
+import idempotencyfixture.model.sales.gateways.repository.SaleRepository;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;

@@ -8,6 +8,8 @@ val modules = mapOf(
     ":r2dbc-postgresql" to "infrastructure/driven-adapters/r2dbc-postgresql",
     ":request-fingerprint" to "infrastructure/driven-adapters/request-fingerprint",
     ":password-hasher" to "infrastructure/driven-adapters/password-hasher",
+    ":password-token" to "infrastructure/driven-adapters/password-token",
+    ":mail-log" to "infrastructure/driven-adapters/mail-log",
     ":reactive-web" to "infrastructure/entry-points/reactive-web",
     ":app-service" to "applications/app-service",
 )
