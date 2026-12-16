@@ -24,12 +24,13 @@ import reactor.core.publisher.Mono;
 @Transactional
 public class ApplyIdempotencyUseCase {
 
-    private final IdempotencyRecordRepository records;
-    private final RequestFingerprintService fingerprints;
+    private final IdempotencyRecordRepository recordsRepository;
+    private final RequestFingerprintService fingerprintsService;
 
-    public ApplyIdempotencyUseCase(IdempotencyRecordRepository records, RequestFingerprintService fingerprints) {
-        this.records = records;
-        this.fingerprints = fingerprints;
+    public ApplyIdempotencyUseCase(IdempotencyRecordRepository recordsRepository,
+            RequestFingerprintService fingerprintsService) {
+        this.recordsRepository = recordsRepository;
+        this.fingerprintsService = fingerprintsService;
     }
 
     /**
@@ -45,8 +46,8 @@ public class ApplyIdempotencyUseCase {
      */
     public <T> Mono<T> execute(ApplyIdempotencyCommand command, Class<T> resultType, Supplier<Mono<T>> operation) {
         return Mono.fromSupplier(() -> new IdempotencyRecord(command.organizationId(), command.key(),
-                command.operation(), fingerprints.fingerprint(command.request())))
-                .flatMap(record -> records.claim(record)
+                command.operation(), fingerprintsService.fingerprint(command.request())))
+                .flatMap(record -> recordsRepository.saveKeyIfAbsent(record)
                         .flatMap(claimed -> claimed ? runAndSave(record, operation) : replay(record, resultType)));
     }
 
@@ -54,11 +55,12 @@ public class ApplyIdempotencyUseCase {
         return Mono.defer(operation)
                 .map(Optional::of)
                 .defaultIfEmpty(Optional.empty())
-                .flatMap(result -> records.complete(record, result.orElse(null)).then(Mono.justOrEmpty(result)));
+                .flatMap(result -> recordsRepository.saveResult(record, result.orElse(null))
+                        .then(Mono.justOrEmpty(result)));
     }
 
     private <T> Mono<T> replay(IdempotencyRecord record, Class<T> resultType) {
-        return records.find(record, resultType)
+        return recordsRepository.findStoredOutcome(record, resultType)
                 .switchIfEmpty(Mono.error(() -> new IllegalStateException(
                         "The idempotency key " + record.key().value() + " was claimed but cannot be read")))
                 .flatMap(stored -> sameRequest(record, stored)

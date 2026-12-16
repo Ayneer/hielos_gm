@@ -57,13 +57,13 @@ class TransactionalConsistencyTests {
     private static final BigDecimal INITIAL_BALANCE = new BigDecimal("100.00");
 
     @Autowired
-    private RegisterSaleUseCase registerSale;
+    private RegisterSaleUseCase registerSaleUseCase;
 
     @Autowired
-    private WithdrawUseCase withdraw;
+    private WithdrawUseCase withdrawUseCase;
 
     @Autowired
-    private CorrectBalanceUseCase correctBalance;
+    private CorrectBalanceUseCase correctBalanceUseCase;
 
     @Autowired
     private FaultPlan faultPlan;
@@ -94,7 +94,7 @@ class TransactionalConsistencyTests {
     @Test
     @DisplayName("NFR-DATA-002: a sale saves cash, inventory, balance, state and audit together")
     void successSavesEverything() {
-        StepVerifier.create(registerSale.execute(sale("sale 1")))
+        StepVerifier.create(registerSaleUseCase.execute(sale("sale 1")))
                 .assertNext(result -> {
                     assertThat(result.status()).isEqualTo("COMPLETED");
                     assertThat(result.accountBalance()).isEqualByComparingTo("130.00");
@@ -114,7 +114,7 @@ class TransactionalConsistencyTests {
     void failureAfterCashAndInventoryLeavesNothing() {
         faultPlan.failAt(SaleCheckpointService.AFTER_CASH_AND_INVENTORY);
 
-        StepVerifier.create(registerSale.execute(sale("sale 1")))
+        StepVerifier.create(registerSaleUseCase.execute(sale("sale 1")))
                 .expectErrorSatisfies(error -> assertThat(error).isInstanceOf(IllegalStateException.class)
                         .hasMessageContaining(SaleCheckpointService.AFTER_CASH_AND_INVENTORY))
                 .verify(TIMEOUT);
@@ -125,7 +125,7 @@ class TransactionalConsistencyTests {
     @Test
     @DisplayName("NFR-DATA-002: a failure in the audit, the last step, leaves nothing saved")
     void failureInAuditLeavesNothing() {
-        StepVerifier.create(registerSale.execute(sale(null)))
+        StepVerifier.create(registerSaleUseCase.execute(sale(null)))
                 .expectError(DataIntegrityViolationException.class)
                 .verify(TIMEOUT);
 
@@ -137,7 +137,7 @@ class TransactionalConsistencyTests {
     void failureInsideOtherModuleUndoesBoth() {
         faultPlan.failAt(FinanceCheckpointService.AFTER_CASH);
 
-        StepVerifier.create(registerSale.execute(sale("sale 1")))
+        StepVerifier.create(registerSaleUseCase.execute(sale("sale 1")))
                 .expectErrorSatisfies(error -> assertThat(error)
                         .hasMessageContaining(FinanceCheckpointService.AFTER_CASH))
                 .verify(TIMEOUT);
@@ -150,7 +150,7 @@ class TransactionalConsistencyTests {
     void cancellationLeavesNothing() {
         faultPlan.hangAt(SaleCheckpointService.AFTER_CASH_AND_INVENTORY);
 
-        Disposable flow = registerSale.execute(sale("sale 1")).subscribe();
+        Disposable flow = registerSaleUseCase.execute(sale("sale 1")).subscribe();
         faultPlan.whenReached(SaleCheckpointService.AFTER_CASH_AND_INVENTORY).block(TIMEOUT);
         // The flow is waiting with its writes inside an open transaction.
         assertThat(openTransactions()).isEqualTo(1);
@@ -162,12 +162,14 @@ class TransactionalConsistencyTests {
     @Test
     @DisplayName("NFR-DATA-002: an update with an old version is rejected and the whole transaction is undone")
     void staleVersionIsRejected() {
-        StepVerifier.create(correctBalance.execute(new CorrectBalanceCommand(ACCOUNT, new BigDecimal("80.00"), 0)))
+        StepVerifier.create(correctBalanceUseCase.execute(
+                        new CorrectBalanceCommand(ACCOUNT, new BigDecimal("80.00"), 0)))
                 .assertNext(result -> assertThat(result.version()).isEqualTo(1))
                 .expectComplete()
                 .verify(TIMEOUT);
 
-        StepVerifier.create(correctBalance.execute(new CorrectBalanceCommand(ACCOUNT, new BigDecimal("50.00"), 0)))
+        StepVerifier.create(correctBalanceUseCase.execute(
+                        new CorrectBalanceCommand(ACCOUNT, new BigDecimal("50.00"), 0)))
                 .expectError(OptimisticLockingFailureException.class)
                 .verify(TIMEOUT);
 
@@ -206,7 +208,7 @@ class TransactionalConsistencyTests {
     }
 
     private Mono<String> attempt(WithdrawCommand command) {
-        return withdraw.execute(command)
+        return withdrawUseCase.execute(command)
                 .subscribeOn(Schedulers.parallel())
                 .map(AccountResult::balance)
                 .map(BigDecimal::toPlainString)

@@ -17,11 +17,11 @@ import reactor.core.publisher.Mono;
 @Transactional
 public class RecordAuditUseCase {
 
-    private final AuditLogRepository log;
+    private final AuditLogRepository auditLogRepository;
     private final Clock clock;
 
-    public RecordAuditUseCase(AuditLogRepository log, Clock clock) {
-        this.log = log;
+    public RecordAuditUseCase(AuditLogRepository auditLogRepository, Clock clock) {
+        this.auditLogRepository = auditLogRepository;
         this.clock = clock;
     }
 
@@ -36,6 +36,6 @@ public class RecordAuditUseCase {
         return Mono.fromSupplier(() -> new AuditEntry(command.entityType(), command.entityId(),
                         command.action(), command.previousValue(), command.newValue(), command.createdBy(),
                         Instant.now(clock), command.reason()))
-                .flatMap(log::append);
+                .flatMap(auditLogRepository::append);
     }
 }

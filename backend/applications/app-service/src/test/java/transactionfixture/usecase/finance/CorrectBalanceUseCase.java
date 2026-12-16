@@ -13,18 +13,19 @@ import transactionfixture.model.finance.gateways.repository.CashMovementReposito
 @Transactional
 public class CorrectBalanceUseCase {
 
-    private final AccountRepository accounts;
-    private final CashMovementRepository cashMovements;
+    private final AccountRepository accountsRepository;
+    private final CashMovementRepository cashMovementsRepository;
 
-    public CorrectBalanceUseCase(AccountRepository accounts, CashMovementRepository cashMovements) {
-        this.accounts = accounts;
-        this.cashMovements = cashMovements;
+    public CorrectBalanceUseCase(AccountRepository accountsRepository, CashMovementRepository cashMovementsRepository) {
+        this.accountsRepository = accountsRepository;
+        this.cashMovementsRepository = cashMovementsRepository;
     }
 
     public Mono<AccountResult> execute(CorrectBalanceCommand command) {
-        return accounts.find(command.accountId())
-                .flatMap(stored -> cashMovements.record(stored.id(), command.balance().subtract(stored.balance())))
-                .then(Mono.defer(() -> accounts.save(
+        return accountsRepository.findById(command.accountId())
+                .flatMap(stored -> cashMovementsRepository.record(stored.id(),
+                        command.balance().subtract(stored.balance())))
+                .then(Mono.defer(() -> accountsRepository.save(
                         new Account(command.accountId(), command.balance(), command.readVersion()))))
                 .map(SettleSaleUseCase::toResult);
     }

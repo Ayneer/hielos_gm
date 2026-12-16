@@ -14,10 +14,10 @@ import reactor.core.publisher.Mono;
 @Transactional
 public class CreateOrganizationUseCase {
 
-    private final OrganizationRepository organizations;
+    private final OrganizationRepository organizationsRepository;
 
-    public CreateOrganizationUseCase(OrganizationRepository organizations) {
-        this.organizations = organizations;
+    public CreateOrganizationUseCase(OrganizationRepository organizationsRepository) {
+        this.organizationsRepository = organizationsRepository;
     }
 
     /**
@@ -26,6 +26,6 @@ public class CreateOrganizationUseCase {
      * @return the organization with the id that the database gave it
      */
     public Mono<Organization> execute() {
-        return organizations.createWithoutProfile();
+        return organizationsRepository.createWithoutProfile();
     }
 }

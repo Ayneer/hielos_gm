@@ -20,16 +20,16 @@ public class RegisterSaleUseCase {
 
     static final String OPERATION = "sales.register-sale";
 
-    private final ApplyIdempotencyUseCase applyIdempotency;
-    private final SaleRepository sales;
-    private final SaleCheckpointService checkpoints;
+    private final ApplyIdempotencyUseCase applyIdempotencyUseCase;
+    private final SaleRepository salesRepository;
+    private final SaleCheckpointService checkpointsService;
     private final Clock clock;
 
-    public RegisterSaleUseCase(ApplyIdempotencyUseCase applyIdempotency, SaleRepository sales,
-            SaleCheckpointService checkpoints, Clock clock) {
-        this.applyIdempotency = applyIdempotency;
-        this.sales = sales;
-        this.checkpoints = checkpoints;
+    public RegisterSaleUseCase(ApplyIdempotencyUseCase applyIdempotencyUseCase, SaleRepository salesRepository,
+            SaleCheckpointService checkpointsService, Clock clock) {
+        this.applyIdempotencyUseCase = applyIdempotencyUseCase;
+        this.salesRepository = salesRepository;
+        this.checkpointsService = checkpointsService;
         this.clock = clock;
     }
 
@@ -40,14 +40,14 @@ public class RegisterSaleUseCase {
             Map<String, Object> request = Map.of("customer", command.customer(), "amount", command.amount());
             ApplyIdempotencyCommand idempotency = new ApplyIdempotencyCommand(command.organizationId(),
                     command.key(), OPERATION, request);
-            return applyIdempotency.execute(idempotency, SaleResult.class, () -> register(command));
+            return applyIdempotencyUseCase.execute(idempotency, SaleResult.class, () -> register(command));
         });
     }
 
     private Mono<SaleResult> register(RegisterSaleCommand command) {
         Sale sale = new Sale(null, command.organizationId(), command.customer(), command.amount(), Instant.now(clock));
-        return sales.save(sale)
-                .flatMap(saved -> checkpoints.check(SaleCheckpointService.SALE_SAVED).thenReturn(saved))
+        return salesRepository.save(sale)
+                .flatMap(saved -> checkpointsService.check(SaleCheckpointService.SALE_SAVED).thenReturn(saved))
                 .map(saved -> new SaleResult("OP-%06d".formatted(saved.id()), saved.customer(), saved.amount(),
                         saved.createdAt()));
     }

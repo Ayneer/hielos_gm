@@ -14,22 +14,22 @@ import transactionfixture.model.finance.gateways.service.FinanceCheckpointServic
 @Transactional
 public class SettleSaleUseCase {
 
-    private final AccountRepository accounts;
-    private final CashMovementRepository cashMovements;
-    private final FinanceCheckpointService checkpoint;
+    private final AccountRepository accountsRepository;
+    private final CashMovementRepository cashMovementsRepository;
+    private final FinanceCheckpointService checkpointService;
 
-    public SettleSaleUseCase(AccountRepository accounts, CashMovementRepository cashMovements,
-            FinanceCheckpointService checkpoint) {
-        this.accounts = accounts;
-        this.cashMovements = cashMovements;
-        this.checkpoint = checkpoint;
+    public SettleSaleUseCase(AccountRepository accountsRepository, CashMovementRepository cashMovementsRepository,
+            FinanceCheckpointService checkpointService) {
+        this.accountsRepository = accountsRepository;
+        this.cashMovementsRepository = cashMovementsRepository;
+        this.checkpointService = checkpointService;
     }
 
     public Mono<AccountResult> execute(SettleSaleCommand command) {
-        return cashMovements.record(command.accountId(), command.amount())
-                .then(checkpoint.reach(FinanceCheckpointService.AFTER_CASH))
-                .then(accounts.findForUpdate(command.accountId()))
-                .flatMap(account -> accounts.save(account.add(command.amount())))
+        return cashMovementsRepository.record(command.accountId(), command.amount())
+                .then(checkpointService.reach(FinanceCheckpointService.AFTER_CASH))
+                .then(accountsRepository.findForUpdate(command.accountId()))
+                .flatMap(account -> accountsRepository.save(account.add(command.amount())))
                 .map(SettleSaleUseCase::toResult);
     }
 

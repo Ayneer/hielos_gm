@@ -14,27 +14,28 @@ import transactionfixture.model.finance.gateways.service.FinanceCheckpointServic
 @Transactional
 public class WithdrawUseCase {
 
-    private final AccountRepository accounts;
-    private final CashMovementRepository cashMovements;
-    private final FinanceCheckpointService checkpoint;
+    private final AccountRepository accountsRepository;
+    private final CashMovementRepository cashMovementsRepository;
+    private final FinanceCheckpointService checkpointService;
 
-    public WithdrawUseCase(AccountRepository accounts, CashMovementRepository cashMovements,
-            FinanceCheckpointService checkpoint) {
-        this.accounts = accounts;
-        this.cashMovements = cashMovements;
-        this.checkpoint = checkpoint;
+    public WithdrawUseCase(AccountRepository accountsRepository, CashMovementRepository cashMovementsRepository,
+            FinanceCheckpointService checkpointService) {
+        this.accountsRepository = accountsRepository;
+        this.cashMovementsRepository = cashMovementsRepository;
+        this.checkpointService = checkpointService;
     }
 
     public Mono<AccountResult> execute(WithdrawCommand command) {
-        return accounts.findForUpdate(command.accountId())
-                .flatMap(account -> checkpoint.reach(FinanceCheckpointService.AFTER_LOCK).thenReturn(account))
+        return accountsRepository.findForUpdate(command.accountId())
+                .flatMap(account -> checkpointService.reach(FinanceCheckpointService.AFTER_LOCK).thenReturn(account))
                 .flatMap(account -> {
                     if (account.balance().compareTo(command.amount()) < 0) {
                         return Mono.error(new InsufficientBalanceException(account.id()));
                     }
-                    return accounts.save(account.add(command.amount().negate()));
+                    return accountsRepository.save(account.add(command.amount().negate()));
                 })
-                .flatMap(saved -> cashMovements.record(saved.id(), command.amount().negate()).thenReturn(saved))
+                .flatMap(saved -> cashMovementsRepository.record(saved.id(), command.amount().negate())
+                        .thenReturn(saved))
                 .map(SettleSaleUseCase::toResult);
     }
 }

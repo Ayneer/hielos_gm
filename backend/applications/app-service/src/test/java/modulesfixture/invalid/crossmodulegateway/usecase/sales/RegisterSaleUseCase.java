@@ -7,10 +7,10 @@ import modulesfixture.invalid.crossmodulegateway.model.inventory.gateways.reposi
  */
 public class RegisterSaleUseCase {
 
-    private final StockRepository stock;
+    private final StockRepository stockRepository;
 
-    public RegisterSaleUseCase(StockRepository stock) {
-        this.stock = stock;
+    public RegisterSaleUseCase(StockRepository stockRepository) {
+        this.stockRepository = stockRepository;
     }
 
     public String execute(String code) {

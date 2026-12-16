@@ -169,7 +169,7 @@ class BusinessTimeValueTests {
         BusinessTimeValue time = at("2026-12-08T15:30:00Z");
         Instant effectiveAt = Instant.parse("2026-11-30T22:00:00Z");
 
-        EventTimeValue event = time.capture(effectiveAt);
+        EventTimeValue event = time.captureEventTime(effectiveAt);
 
         assertThat(event.effectiveAt()).isEqualTo(effectiveAt);
         assertThat(event.recordedAt()).isEqualTo(Instant.parse("2026-12-08T15:30:00Z"));
@@ -184,7 +184,7 @@ class BusinessTimeValueTests {
 
         assertThatThrownBy(() -> new BusinessTimeValue(null)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("clock");
-        assertThatThrownBy(() -> time.capture(null)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> time.captureEventTime(null)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("effectiveAt");
         assertThatThrownBy(() -> BusinessTimeValue.businessDateOf(null)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> BusinessTimeValue.startOfDay(null)).isInstanceOf(IllegalArgumentException.class);

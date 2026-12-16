@@ -8,13 +8,13 @@ import modulesfixture.invalid.entrypointtoadapter.model.sales.entity.Sale;
  */
 public class SalesHandler {
 
-    private final SaleR2dbcAdapter sales;
+    private final SaleR2dbcAdapter salesAdapter;
 
-    public SalesHandler(SaleR2dbcAdapter sales) {
-        this.sales = sales;
+    public SalesHandler(SaleR2dbcAdapter salesAdapter) {
+        this.salesAdapter = salesAdapter;
     }
 
     Sale register(String id) {
-        return sales.save(new Sale(id));
+        return salesAdapter.save(new Sale(id));
     }
 }

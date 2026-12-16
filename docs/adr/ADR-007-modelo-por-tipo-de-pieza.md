@@ -62,6 +62,8 @@ Un `UseCase` coordina el modelo y los gateways, y nada más. No declara tipos in
 | `shared.ErrorCode`, `SystemActor` (`class` con la constante `ID`) | `shared.enums.ErrorCode`, `SystemActor` (`enum`; el actor es `SystemActor.APPLICATION.id()`) |
 | `shared.BusinessRuleException` | `shared.exception.BusinessRuleException` |
 
+*Precisión del 2026-12-16 (`FR-ACC-002`, [ADR-004, sección 4](ADR-004-estructura-scaffold-backend.md#4-nombres)):* los métodos pasan a nombres que dicen qué hacen. `PasswordLinkTokenValue.createPasswordLink` es ahora `buildCreatePasswordLink`, `PublicUrlValue.link` es `buildLink`, `RecordAuditCommand.creation` es `forCreatedRecord` (y el nuevo `forChangedRecord`), `BusinessTimeValue.capture` es `captureEventTime`, `PasswordHasherService.hash` y `matches` son `hashPassword` y `passwordMatchesHash`, e `IdempotencyRecordRepository.claim`, `complete` y `find` son `saveKeyIfAbsent`, `saveResult` y `findStoredOutcome`.
+
 `RawPasswordValue` y `PasswordLinkTokenValue` también pasan de `class` a `record`. Los planes anteriores a esta decisión (`docs/planes/`) conservan los nombres de su momento.
 
 Los esquemas de [OpenAPI](../openapi/hielos-gm.yaml) no cambian: el esquema `Money` y el parámetro `IdempotencyKey` describen el contrato de la API, no las clases de Java.
@@ -74,6 +76,7 @@ Los esquemas de [OpenAPI](../openapi/hielos-gm.yaml) no cambian: el esquema `Mon
 - `modelPieces`: `entity` solo tiene `record`; `value`, `record` que terminan en `Value`; `enums`, `enum`; y `exception`, subclases de `Throwable`.
 - `portNaming`: los puertos son interfaces, que terminan en `Repository` en `gateways.repository` y en `Service` en `gateways.service`.
 - `suffixPlacement`: `Repository`, `Service` y `Value` solo se usan en su paquete, y `Gateway` no se usa en ningún lado.
+- `referenceNaming` (precisión del 2026-12-16, ADR-004): un campo que guarda un `Repository`, `Service`, `UseCase`, `Adapter`, `Handler` o `RouterRest` termina con ese sufijo (muestra `referencewithoutsuffix`).
 - `useCaseNaming`: además de su único `execute`, un `UseCase` no declara tipos internos (muestra `usecasewithnestedtype`). Que un método privado no valide ni arme textos se revisa en la revisión de código, porque una regla automática no distingue un paso del flujo de una validación.
 
 `ScaffoldLocation` reconoce el tipo de pieza. Las reglas entre módulos de `ModuleBoundaryRules` no cambian, porque la capa (`model` o `gateways`) y el módulo se leen igual que antes.

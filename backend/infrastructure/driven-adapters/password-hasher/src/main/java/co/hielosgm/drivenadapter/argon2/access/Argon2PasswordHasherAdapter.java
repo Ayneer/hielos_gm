@@ -32,7 +32,7 @@ public class Argon2PasswordHasherAdapter implements PasswordHasherService {
             new Argon2PasswordEncoder(SALT_LENGTH, HASH_LENGTH, PARALLELISM, MEMORY_KIB, ITERATIONS);
 
     @Override
-    public Mono<String> hash(RawPasswordValue password) {
+    public Mono<String> hashPassword(RawPasswordValue password) {
         if (password == null) {
             return Mono.error(new IllegalArgumentException("A password is required to hash it"));
         }
@@ -41,7 +41,7 @@ public class Argon2PasswordHasherAdapter implements PasswordHasherService {
     }
 
     @Override
-    public Mono<Boolean> matches(RawPasswordValue password, String passwordHash) {
+    public Mono<Boolean> passwordMatchesHash(RawPasswordValue password, String passwordHash) {
         if (password == null) {
             return Mono.error(new IllegalArgumentException("A password is required to check it"));
         }

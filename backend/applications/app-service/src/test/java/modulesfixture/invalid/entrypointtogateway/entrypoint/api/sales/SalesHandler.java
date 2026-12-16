@@ -8,13 +8,13 @@ import modulesfixture.invalid.entrypointtogateway.model.sales.gateways.repositor
  */
 public class SalesHandler {
 
-    private final SaleRepository sales;
+    private final SaleRepository salesRepository;
 
-    public SalesHandler(SaleRepository sales) {
-        this.sales = sales;
+    public SalesHandler(SaleRepository salesRepository) {
+        this.salesRepository = salesRepository;
     }
 
     Sale register(String id) {
-        return sales.save(new Sale(id));
+        return salesRepository.save(new Sale(id));
     }
 }

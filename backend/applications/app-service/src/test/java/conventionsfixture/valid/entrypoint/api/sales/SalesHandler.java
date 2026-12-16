@@ -8,13 +8,13 @@ import conventionsfixture.valid.usecase.sales.RegisterSaleUseCase;
  */
 public class SalesHandler {
 
-    private final RegisterSaleUseCase registerSale;
+    private final RegisterSaleUseCase registerSaleUseCase;
 
-    public SalesHandler(RegisterSaleUseCase registerSale) {
-        this.registerSale = registerSale;
+    public SalesHandler(RegisterSaleUseCase registerSaleUseCase) {
+        this.registerSaleUseCase = registerSaleUseCase;
     }
 
     SaleResponse register(RegisterSaleRequest request) {
-        return new SaleResponse(registerSale.execute(new RegisterSaleCommand(request.customerId())).saleId());
+        return new SaleResponse(registerSaleUseCase.execute(new RegisterSaleCommand(request.customerId())).saleId());
     }
 }

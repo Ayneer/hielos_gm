@@ -15,22 +15,23 @@ import reactor.core.publisher.Mono;
  */
 public class SalesHandler {
 
-    private final RegisterSaleUseCase registerSale;
-    private final ReserveStockUseCase reserveStock;
+    private final RegisterSaleUseCase registerSaleUseCase;
+    private final ReserveStockUseCase reserveStockUseCase;
 
-    public SalesHandler(RegisterSaleUseCase registerSale, ReserveStockUseCase reserveStock) {
-        this.registerSale = registerSale;
-        this.reserveStock = reserveStock;
+    public SalesHandler(RegisterSaleUseCase registerSaleUseCase, ReserveStockUseCase reserveStockUseCase) {
+        this.registerSaleUseCase = registerSaleUseCase;
+        this.reserveStockUseCase = reserveStockUseCase;
     }
 
     public Mono<ServerResponse> register(ServerRequest request) {
         return request.bodyToMono(RegisterSaleRequest.class)
-                .flatMap(body -> registerSale.execute(new RegisterSaleCommand(body.productId(), body.quantity())))
+                .flatMap(body -> registerSaleUseCase.execute(
+                        new RegisterSaleCommand(body.productId(), body.quantity())))
                 .flatMap(sale -> ServerResponse.ok().bodyValue(new SaleResponse(sale.saleId())));
     }
 
     public Mono<ServerResponse> reserve(ServerRequest request) {
-        return reserveStock.execute(new ReserveStockCommand(PathValues.productId(request), 1))
+        return reserveStockUseCase.execute(new ReserveStockCommand(PathValues.productId(request), 1))
                 .map(Stock::productId)
                 .flatMap(productId -> ServerResponse.ok().bodyValue(productId));
     }

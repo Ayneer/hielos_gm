@@ -16,18 +16,18 @@ import reactor.core.publisher.Mono;
 @Transactional
 public class RegisterSaleUseCase {
 
-    private final ReserveStockUseCase reserveStock;
-    private final SaleRepository sales;
+    private final ReserveStockUseCase reserveStockUseCase;
+    private final SaleRepository salesRepository;
 
-    public RegisterSaleUseCase(ReserveStockUseCase reserveStock, SaleRepository sales) {
-        this.reserveStock = reserveStock;
-        this.sales = sales;
+    public RegisterSaleUseCase(ReserveStockUseCase reserveStockUseCase, SaleRepository salesRepository) {
+        this.reserveStockUseCase = reserveStockUseCase;
+        this.salesRepository = salesRepository;
     }
 
     public Mono<SaleResult> execute(RegisterSaleCommand command) {
-        return reserveStock.execute(new ReserveStockCommand(command.productId(),
+        return reserveStockUseCase.execute(new ReserveStockCommand(command.productId(),
                         Quantities.atLeastOne(command.quantity())))
-                .flatMap((Stock stock) -> sales.save(new Sale(stock.productId(), stock.unitCost())))
+                .flatMap((Stock stock) -> salesRepository.save(new Sale(stock.productId(), stock.unitCost())))
                 .map(sale -> new SaleResult(sale.id(), sale.total()));
     }
 }

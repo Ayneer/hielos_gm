@@ -1,4 +1,4 @@
-// NFR-UX-001: stable codes of a failed request (ADR-005). The first five are the ErrorCode schema of
+// NFR-UX-001: stable codes of a failed request (ADR-005). The first eight are the ErrorCode schema of
 // the OpenAPI contract, in the same order; NETWORK_ERROR and UNKNOWN_ERROR only exist in the
 // frontend, for a request without answer or with an answer it cannot read. Screens use the code
 // to decide what to do, never to choose the text: the text is the detail of the backend.
@@ -9,6 +9,9 @@ export enum ApiErrorCode {
   RESOURCE_NOT_FOUND = 'RESOURCE_NOT_FOUND',
   IDEMPOTENCY_KEY_REUSED = 'IDEMPOTENCY_KEY_REUSED',
   CONCURRENT_MODIFICATION = 'CONCURRENT_MODIFICATION',
+  PASSWORD_LINK_INVALID = 'PASSWORD_LINK_INVALID',
+  PASSWORD_LINK_EXPIRED = 'PASSWORD_LINK_EXPIRED',
+  PASSWORD_TOO_WEAK = 'PASSWORD_TOO_WEAK',
   INTERNAL_ERROR = 'INTERNAL_ERROR',
   NETWORK_ERROR = 'NETWORK_ERROR',
   UNKNOWN_ERROR = 'UNKNOWN_ERROR',

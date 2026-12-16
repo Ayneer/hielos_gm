@@ -2,18 +2,19 @@ package co.hielosgm.usecase.access;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import co.hielosgm.model.access.value.MailMessageValue;
-import co.hielosgm.model.access.value.PasswordLinkTokenValue;
 import co.hielosgm.model.access.entity.PasswordResetToken;
 import co.hielosgm.model.access.entity.Role;
-import co.hielosgm.model.access.enums.RoleScope;
 import co.hielosgm.model.access.entity.User;
+import co.hielosgm.model.access.enums.RoleScope;
 import co.hielosgm.model.access.enums.UserStatus;
-import co.hielosgm.model.access.gateways.service.MailSenderService;
 import co.hielosgm.model.access.gateways.repository.PasswordResetTokenRepository;
-import co.hielosgm.model.access.gateways.service.PasswordTokenService;
 import co.hielosgm.model.access.gateways.repository.RoleRepository;
 import co.hielosgm.model.access.gateways.repository.UserRepository;
+import co.hielosgm.model.access.gateways.service.MailSenderService;
+import co.hielosgm.model.access.gateways.service.PasswordTokenService;
+import co.hielosgm.model.access.value.EmailAddressValue;
+import co.hielosgm.model.access.value.MailMessageValue;
+import co.hielosgm.model.access.value.PasswordLinkTokenValue;
 import co.hielosgm.model.audit.entity.AuditEntry;
 import co.hielosgm.model.organization.entity.Organization;
 import co.hielosgm.model.shared.enums.SystemActor;
@@ -57,7 +58,7 @@ class ProvisionInitialAdministratorUseCaseTests {
     private boolean administratorExists;
     private RuntimeException mailFailure;
 
-    private final UserRepository userRepository = new UserRepository() {
+    private final UserRepository usersRepository = new UserRepository() {
         @Override
         public Mono<Boolean> existsAdministrator() {
             return Mono.fromSupplier(() -> administratorExists);
@@ -72,9 +73,24 @@ class ProvisionInitialAdministratorUseCaseTests {
                         user.status(), user.createdAt());
             });
         }
+
+        @Override
+        public Mono<User> findByEmail(EmailAddressValue email) {
+            return Mono.error(new UnsupportedOperationException("not used to provision"));
+        }
+
+        @Override
+        public Mono<User> findById(UUID id) {
+            return Mono.error(new UnsupportedOperationException("not used to provision"));
+        }
+
+        @Override
+        public Mono<Void> updatePasswordHashAndStatus(User user) {
+            return Mono.error(new UnsupportedOperationException("not used to provision"));
+        }
     };
 
-    private final RoleRepository roleRepository = new RoleRepository() {
+    private final RoleRepository rolesRepository = new RoleRepository() {
         @Override
         public Mono<Role> create(Role role) {
             return Mono.fromSupplier(() -> {
@@ -90,19 +106,49 @@ class ProvisionInitialAdministratorUseCaseTests {
         }
     };
 
-    private final PasswordResetTokenRepository linkRepository =
-            link -> Mono.fromRunnable(() -> {
+    private final PasswordResetTokenRepository tokensRepository = new PasswordResetTokenRepository() {
+        @Override
+        public Mono<Void> save(PasswordResetToken link) {
+            return Mono.fromRunnable(() -> {
                 steps.add("link");
                 links.add(link);
             });
-    private final PasswordTokenService tokens = () -> Mono.fromSupplier(() -> PasswordLinkTokenValue.of(TOKEN, HASH));
-    private final MailSenderService mailSender = message -> Mono.defer(() -> {
+        }
+
+        @Override
+        public Mono<PasswordResetToken> findByTokenHash(String tokenHash) {
+            return Mono.error(new UnsupportedOperationException("not used to provision"));
+        }
+
+        @Override
+        public Mono<PasswordResetToken> markUsedIfUnused(PasswordResetToken used) {
+            return Mono.error(new UnsupportedOperationException("not used to provision"));
+        }
+
+        @Override
+        public Mono<Void> revokeUnusedTokensOfUser(UUID userId, Instant at) {
+            return Mono.error(new UnsupportedOperationException("not used to provision"));
+        }
+    };
+
+    private final PasswordTokenService tokensService = new PasswordTokenService() {
+        @Override
+        public Mono<PasswordLinkTokenValue> generateToken() {
+            return Mono.fromSupplier(() -> PasswordLinkTokenValue.of(TOKEN, HASH));
+        }
+
+        @Override
+        public Mono<PasswordLinkTokenValue> hashReceivedToken(String token) {
+            return Mono.error(new UnsupportedOperationException("not used to provision"));
+        }
+    };
+    private final MailSenderService mailSenderService = message -> Mono.defer(() -> {
         steps.add("mail");
         return mailFailure == null ? Mono.fromRunnable(() -> mails.add(message)) : Mono.error(mailFailure);
     });
 
     private final ProvisionInitialAdministratorUseCase useCase = new ProvisionInitialAdministratorUseCase(
-            userRepository, roleRepository, linkRepository, tokens, mailSender,
+            usersRepository, rolesRepository, tokensRepository, tokensService, mailSenderService,
             new CreateOrganizationUseCase(() -> Mono.fromSupplier(() -> {
                 steps.add("organization");
                 return new Organization(ORGANIZATION, null);

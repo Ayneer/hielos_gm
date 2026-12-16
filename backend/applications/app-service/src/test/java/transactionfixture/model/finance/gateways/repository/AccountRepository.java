@@ -12,7 +12,7 @@ public interface AccountRepository {
     Mono<Account> findForUpdate(long accountId);
 
     /** Reads the account without locking it. */
-    Mono<Account> find(long accountId);
+    Mono<Account> findById(long accountId);
 
     /** Saves the account if its version is still the stored one; the result has the next version. */
     Mono<Account> save(Account account);

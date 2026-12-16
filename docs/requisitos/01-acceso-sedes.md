@@ -16,7 +16,7 @@ Orden: 16 · Depende de: NFR-SEC-001
 **Frontend** · [ ] pendiente
 - Pantalla para crear la contraseña.
 - Pruebas: Enlace válido e inválido.
-- Nota: el enlace es `{APP_PUBLIC_URL}/auth/create-password?token=…` ([ADR-006](../adr/ADR-006-administrador-inicial-y-enlaces.md#3-enlaces-de-contraseña)). La pantalla usa el consumo del enlace (`POST /auth/password-reset`), que llega con el backend de [FR-ACC-002](#fr-acc-002--crear-y-recuperar-contraseña-por-correo).
+- Nota: el enlace es `{APP_PUBLIC_URL}/auth/create-password?token=…` ([ADR-006](../adr/ADR-006-administrador-inicial-y-enlaces.md#3-enlaces-de-contraseña)). La pantalla usa el consumo del enlace (`POST /auth/password-reset`), que ya existe con el backend de [FR-ACC-002](#fr-acc-002--crear-y-recuperar-contraseña-por-correo).
 
 ## FR-ACC-002 · Crear y recuperar contraseña por correo
 
@@ -24,14 +24,15 @@ Orden: 17 · Depende de: FR-ACC-009
 
 **Criterio de aceptación:** Enlace de un solo uso, válido 30 minutos y almacenado de forma segura; usado o vencido no sirve.
 
-**Backend** · [ ] pendiente
+**Backend** · [x] hecho
 - Emisión, almacenamiento con hash y consumo del enlace.
 - Pruebas: Enlace vigente, usado y vencido.
-- Nota: la emisión y el almacenamiento con hash ya existen desde [FR-ACC-009](#fr-acc-009--administrador-inicial) (`PasswordTokenService`, `PasswordResetToken` y la tabla `access.password_reset_token`, [ADR-006](../adr/ADR-006-administrador-inicial-y-enlaces.md#3-enlaces-de-contraseña)). Aquí faltan la solicitud de recuperación, el consumo (`POST /auth/password-reset`, que guarda el hash Argon2id y deja al usuario `ACTIVE`) y la prueba de que la base no guarda la contraseña.
+- Nota: la emisión y el almacenamiento con hash vienen de [FR-ACC-009](#fr-acc-009--administrador-inicial). `POST /auth/password-recovery` (`RequestPasswordRecoveryUseCase`) responde siempre 202 y, si el correo tiene cuenta, revoca sus enlaces sin usar y envía uno nuevo a `{APP_PUBLIC_URL}/auth/reset-password?token=…`. `POST /auth/password-reset` (`ResetPasswordUseCase`) responde 204: marca el enlace usado con una actualización condicional, guarda solo el hash Argon2id, deja al usuario `ACTIVE`, revoca los demás enlaces y audita `access.reset-password` cuando cambia el estado. Un enlace usado o inexistente responde `PASSWORD_LINK_INVALID`, uno vencido `PASSWORD_LINK_EXPIRED` y una contraseña fuera de la política (8 a 128 caracteres, con mayúscula, minúscula, número y carácter especial) `PASSWORD_TOO_WEAK`, todos con 400. Sin `Idempotency-Key` ni sesión ([ADR-006](../adr/ADR-006-administrador-inicial-y-enlaces.md#3-enlaces-de-contraseña), [plan](../planes/FR-ACC-002-backend.md)).
 
 **Frontend** · [ ] pendiente
 - Solicitud de recuperación y nueva contraseña.
 - Pruebas: Mensajes de enlace vencido y validaciones.
+- Nota: el enlace de recuperación es `{APP_PUBLIC_URL}/auth/reset-password?token=…`, y su pantalla llama a `POST /auth/password-reset`, como la de crear. Los códigos `PASSWORD_LINK_INVALID`, `PASSWORD_LINK_EXPIRED` y `PASSWORD_TOO_WEAK` ya están en `ApiErrorCode`; la política de contraseñas está en el esquema `PasswordResetRequest` de [OpenAPI](../openapi/hielos-gm.yaml).
 - Nota: la contraseña escrita viaja como `RawPassword`, y la prueba de principio a fin comprueba con `e2e/support/browser-storage.ts` que no queda en el almacenamiento del navegador ([NFR-SEC-001](00-no-funcionales.md#nfr-sec-001--almacenamiento-seguro-de-contraseñas)).
 
 ## FR-ACC-001 · Inicio de sesión

@@ -31,7 +31,7 @@ public class AccountR2dbcAdapter implements AccountRepository {
     }
 
     @Override
-    public Mono<Account> find(long accountId) {
+    public Mono<Account> findById(long accountId) {
         return read(SELECT, accountId);
     }
 

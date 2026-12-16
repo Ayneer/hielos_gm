@@ -34,7 +34,7 @@ class PublicUrlValueTests {
     @Test
     @DisplayName("FR-ACC-009: a link is the address followed by the path")
     void buildsLinks() {
-        assertThat(new PublicUrlValue("https://app.hielosgm.co/").link("/auth/create-password?token=abc"))
+        assertThat(new PublicUrlValue("https://app.hielosgm.co/").buildLink("/auth/create-password?token=abc"))
                 .isEqualTo("https://app.hielosgm.co/auth/create-password?token=abc");
     }
 

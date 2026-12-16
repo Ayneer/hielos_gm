@@ -21,7 +21,7 @@ import org.junit.jupiter.params.provider.CsvSource;
  * {@code Repository}) and {@code gateways.service} (named with {@code Service}). Each use case is a class with a single
  * public method {@code execute}, next to its {@code Command}, {@code Query} and {@code Result}; adapters
  * end with {@code Adapter}; entry points only hold a {@code RouterRest}, a {@code Handler} and their
- * {@code Request} and {@code Response}.
+ * {@code Request} and {@code Response}. A field that holds a collaborator keeps the suffix of its type.
  *
  * <p>The sample module {@code sales} under {@code conventionsfixture} is evaluated with the
  * same rules as the production code, and the test asserts exactly which rules report each sample.
@@ -71,7 +71,8 @@ class LayerNamingRulesTests {
         "dtowithoutsuffix           | entryPointNaming",
         "suffixoutsidelayer         | suffixPlacement",
         "sharedwithforeignsuffix    | suffixPlacement",
-        "sharedusecasewithtwomethods | useCaseNaming"
+        "sharedusecasewithtwomethods | useCaseNaming",
+        "referencewithoutsuffix     | referenceNaming"
     })
     void invalidSampleIsRejected(String sample, String expectedRules) {
         Set<String> expected = new TreeSet<>(Set.of(expectedRules.split(" ")));

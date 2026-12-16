@@ -9,14 +9,14 @@ import modulesfixture.invalid.adaptertousecase.usecase.sales.RegisterSaleUseCase
  */
 public class SaleR2dbcAdapter implements SaleRepository {
 
-    private final RegisterSaleUseCase registerSale;
+    private final RegisterSaleUseCase registerSaleUseCase;
 
-    public SaleR2dbcAdapter(RegisterSaleUseCase registerSale) {
-        this.registerSale = registerSale;
+    public SaleR2dbcAdapter(RegisterSaleUseCase registerSaleUseCase) {
+        this.registerSaleUseCase = registerSaleUseCase;
     }
 
     @Override
     public Sale save(Sale sale) {
-        return new Sale(registerSale.execute(sale.id()));
+        return new Sale(registerSaleUseCase.execute(sale.id()));
     }
 }

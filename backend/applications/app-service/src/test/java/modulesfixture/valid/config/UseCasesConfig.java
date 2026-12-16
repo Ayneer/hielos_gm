@@ -9,7 +9,7 @@ import modulesfixture.valid.usecase.sales.RegisterSaleUseCase;
  */
 public class UseCasesConfig {
 
-    RegisterSaleUseCase registerSale(ReserveStockUseCase reserveStock, SaleR2dbcAdapter sales) {
-        return new RegisterSaleUseCase(reserveStock, sales);
+    RegisterSaleUseCase registerSale(ReserveStockUseCase reserveStockUseCase, SaleR2dbcAdapter salesAdapter) {
+        return new RegisterSaleUseCase(reserveStockUseCase, salesAdapter);
     }
 }

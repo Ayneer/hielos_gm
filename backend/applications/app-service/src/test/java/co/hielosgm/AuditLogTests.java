@@ -42,10 +42,10 @@ class AuditLogTests {
     private static final BigDecimal INITIAL_AMOUNT = new BigDecimal("100.00");
 
     @Autowired
-    private CorrectPaymentUseCase correctPayment;
+    private CorrectPaymentUseCase correctPaymentUseCase;
 
     @Autowired
-    private PaymentCheckpointAdapter checkpoints;
+    private PaymentCheckpointAdapter checkpointsAdapter;
 
     @Autowired
     private DatabaseClient database;
@@ -64,7 +64,7 @@ class AuditLogTests {
     void correctionSavesOneEvent() {
         Instant before = Instant.now().truncatedTo(ChronoUnit.MICROS);
 
-        StepVerifier.create(correctPayment.execute(correction("80.00", "Typing error")))
+        StepVerifier.create(correctPaymentUseCase.execute(correction("80.00", "Typing error")))
                 .verifyComplete();
 
         List<Map<String, Object>> events = events();
@@ -85,7 +85,7 @@ class AuditLogTests {
     @Test
     @DisplayName("NFR-SEC-004: the event keeps only the changed fields")
     void eventKeepsOnlyChangedFields() {
-        correctPayment.execute(correction("80.00", null)).block(TIMEOUT);
+        correctPaymentUseCase.execute(correction("80.00", null)).block(TIMEOUT);
 
         assertThat(events()).singleElement().satisfies(event -> {
             assertThat(event).containsEntry("previous_fields", "[\"amount\"]")
@@ -97,8 +97,8 @@ class AuditLogTests {
     @Test
     @DisplayName("NFR-SEC-004: each action generates its own event")
     void eachActionGeneratesAnEvent() {
-        correctPayment.execute(correction("80.00", null)).block(TIMEOUT);
-        correctPayment.execute(correction("75.50", null)).block(TIMEOUT);
+        correctPaymentUseCase.execute(correction("80.00", null)).block(TIMEOUT);
+        correctPaymentUseCase.execute(correction("75.50", null)).block(TIMEOUT);
 
         List<Map<String, Object>> events = events();
         assertThat(events).extracting(event -> event.get("new_amount")).containsExactly("80.00", "75.50");
@@ -108,9 +108,9 @@ class AuditLogTests {
     @Test
     @DisplayName("NFR-SEC-004: an action that fails after its event leaves neither the change nor the event")
     void failedActionLeavesNoEvent() {
-        checkpoints.failNextAfterAudit();
+        checkpointsAdapter.failNextAfterAudit();
 
-        StepVerifier.create(correctPayment.execute(correction("80.00", null)))
+        StepVerifier.create(correctPaymentUseCase.execute(correction("80.00", null)))
                 .expectErrorMessage("failure after the audit event")
                 .verify(TIMEOUT);
 
@@ -121,7 +121,7 @@ class AuditLogTests {
     @Test
     @DisplayName("NFR-SEC-004: an event that cannot be saved, here without actor, undoes the action")
     void invalidEventUndoesTheAction() {
-        StepVerifier.create(correctPayment.execute(new CorrectPaymentCommand(paymentId, new BigDecimal("80.00"),
+        StepVerifier.create(correctPaymentUseCase.execute(new CorrectPaymentCommand(paymentId, new BigDecimal("80.00"),
                         null, null)))
                 .expectError(IllegalArgumentException.class)
                 .verify(TIMEOUT);
@@ -133,7 +133,7 @@ class AuditLogTests {
     @Test
     @DisplayName("NFR-SEC-004: an event cannot be edited, not even with a direct UPDATE")
     void eventCannotBeUpdated() {
-        correctPayment.execute(correction("80.00", null)).block(TIMEOUT);
+        correctPaymentUseCase.execute(correction("80.00", null)).block(TIMEOUT);
 
         assertRejected("UPDATE audit.audit_log SET reason = 'changed' WHERE entity_id = '" + paymentId + "'");
 
@@ -143,7 +143,7 @@ class AuditLogTests {
     @Test
     @DisplayName("NFR-SEC-004: an event cannot be deleted, not even with a direct DELETE")
     void eventCannotBeDeleted() {
-        correctPayment.execute(correction("80.00", null)).block(TIMEOUT);
+        correctPaymentUseCase.execute(correction("80.00", null)).block(TIMEOUT);
 
         assertRejected("DELETE FROM audit.audit_log WHERE entity_id = '" + paymentId + "'");
 
@@ -153,7 +153,7 @@ class AuditLogTests {
     @Test
     @DisplayName("NFR-SEC-004: the audit log cannot be emptied with TRUNCATE")
     void logCannotBeTruncated() {
-        correctPayment.execute(correction("80.00", null)).block(TIMEOUT);
+        correctPaymentUseCase.execute(correction("80.00", null)).block(TIMEOUT);
 
         assertRejected("TRUNCATE audit.audit_log");
 

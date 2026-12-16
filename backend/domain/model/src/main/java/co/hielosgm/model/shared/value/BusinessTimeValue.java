@@ -60,7 +60,7 @@ public record BusinessTimeValue(Clock clock) {
     /**
      * Keeps the instant when the event happened together with the current instant, when it is recorded.
      */
-    public EventTimeValue capture(Instant effectiveAt) {
+    public EventTimeValue captureEventTime(Instant effectiveAt) {
         return new EventTimeValue(requireArgument(effectiveAt, "effectiveAt"), now());
     }
 

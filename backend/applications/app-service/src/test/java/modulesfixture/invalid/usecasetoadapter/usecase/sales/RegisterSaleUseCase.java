@@ -7,10 +7,10 @@ import modulesfixture.invalid.usecasetoadapter.drivenadapter.r2dbc.sales.SaleR2d
  */
 public class RegisterSaleUseCase {
 
-    private final SaleR2dbcAdapter sales;
+    private final SaleR2dbcAdapter salesAdapter;
 
-    public RegisterSaleUseCase(SaleR2dbcAdapter sales) {
-        this.sales = sales;
+    public RegisterSaleUseCase(SaleR2dbcAdapter salesAdapter) {
+        this.salesAdapter = salesAdapter;
     }
 
     public String execute(String code) {
