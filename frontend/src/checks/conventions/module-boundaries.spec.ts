@@ -87,7 +87,7 @@ const sales = {
   useCases: 'features/sales/use-cases/register-sale.use-case.ts',
   presenters: 'features/sales/presenters/sale-list.presenter.ts',
   pages: 'features/sales/pages/sale-list/sale-list.page.ts',
-  components: 'features/sales/components/sale-card/sale-card.component.ts',
+  components: 'features/sales/components/organisms/sale-card/sale-card.component.ts',
   arguments: 'features/sales/arguments/sale-card.args.ts',
   config: 'features/sales/config/sales.config.ts',
   routes: 'features/sales/sales.routes.ts',
@@ -101,13 +101,16 @@ const stock = {
 const shared = {
   model: 'shared/model/money.model.ts',
   interfaces: 'shared/interfaces/api-error.dto.ts',
-  components: 'shared/components/money-input.component.ts',
+  atoms: 'shared/components/atoms/money-input.component.ts',
+  molecules: 'shared/components/molecules/form-field.component.ts',
+  organisms: 'shared/components/organisms/data-table.component.ts',
   arguments: 'shared/arguments/money-input.args.ts',
   helpers: 'shared/helpers/format-cop.helper.ts',
   pipes: 'shared/pipes/cop.pipe.ts',
 };
 const core = 'core/interceptors/error.interceptor.ts';
 const connection = 'core/connection/connection-status.service.ts';
+const appEnvironment = 'core/config/app-environment.ts';
 const layout = 'layouts/main.layout.ts';
 
 // Allowed dependencies: the table of ADR-001, section 2, plus the notes of 2026-12-07.
@@ -145,7 +148,9 @@ const accepted: [string, string, string[]][] = [
       sales.presenters,
       sales.components,
       sales.arguments,
-      shared.components,
+      shared.atoms,
+      shared.molecules,
+      shared.organisms,
       shared.pipes,
       shared.helpers,
     ],
@@ -156,14 +161,32 @@ const accepted: [string, string, string[]][] = [
     [sales.presenters, connection],
   ],
   [
+    'pages use the values of the environment in core/config, such as the business name (FR-ACC-002)',
+    'features/sales/pages/sale-receipt/sale-receipt.page.ts',
+    [sales.presenters, appEnvironment],
+  ],
+  [
+    'pages use the model of their module to validate what the user types (FR-ACC-002)',
+    'features/sales/pages/sale-entry/sale-entry.page.ts',
+    [sales.presenters, sales.model, shared.model],
+  ],
+  [
     'the connection status uses core and shared like the rest of core',
     connection,
     [core, shared.model],
   ],
   [
-    'components use arguments, model and shared',
+    'organisms of a module use arguments, model and the shared components (ADR-008)',
     sales.components,
-    [sales.arguments, sales.model, shared.components, shared.arguments, shared.model],
+    [
+      sales.arguments,
+      sales.model,
+      shared.atoms,
+      shared.molecules,
+      shared.organisms,
+      shared.arguments,
+      shared.model,
+    ],
   ],
   ['arguments use model', sales.arguments, [sales.model, shared.model]],
   [
@@ -178,15 +201,30 @@ const accepted: [string, string, string[]][] = [
   ],
   [
     'shared uses only shared',
-    shared.components,
+    shared.molecules,
     [shared.arguments, shared.helpers, shared.model, shared.interfaces],
+  ],
+  [
+    'an atom uses shared arguments, helpers and model, but no component (ADR-008)',
+    shared.atoms,
+    [shared.arguments, shared.helpers, shared.model, '@angular/core'],
+  ],
+  [
+    'a molecule uses atoms (ADR-008)',
+    'shared/components/molecules/password-field.component.ts',
+    [shared.atoms, shared.arguments],
+  ],
+  [
+    'a shared organism uses molecules, atoms and other organisms (ADR-008)',
+    'shared/components/organisms/main-menu.component.ts',
+    [shared.molecules, shared.atoms, shared.organisms],
   ],
   ['shared/model uses only shared/model', 'shared/model/quantity.model.ts', [shared.model]],
   ['core uses core and shared', 'core/config/locale.ts', [core, shared.helpers, shared.interfaces]],
   [
     'layouts use layouts, core and shared',
     layout,
-    ['layouts/auth.layout.ts', core, connection, shared.components],
+    ['layouts/auth.layout.ts', core, connection, shared.atoms, shared.molecules, shared.organisms],
   ],
   [
     'the root files use core, layouts and shared',
@@ -197,6 +235,11 @@ const accepted: [string, string, string[]][] = [
     'the root routes load each module lazily through its routes file',
     'app.routes.ts',
     [`lazy:${sales.routes}`, `lazy:${stock.routes}`],
+  ],
+  [
+    'the test of a module routes file uses its routes, its pages and packages',
+    'features/sales/sales.routes.spec.ts',
+    [sales.routes, sales.pages, '@angular/router', '@angular/core/testing'],
   ],
   [
     'a test uses any layer of its own module',
@@ -256,13 +299,13 @@ const rejected: [string, string, string[], string[]][] = [
   ],
   [
     'a component imports a use case',
-    'features/sales/components/sale-row/sale-row.component.ts',
+    'features/sales/components/organisms/sale-row/sale-row.component.ts',
     [sales.useCases],
     ['boundaries/dependencies'],
   ],
   [
     'a component imports a presenter',
-    'features/sales/components/sale-total/sale-total.component.ts',
+    'features/sales/components/organisms/sale-total/sale-total.component.ts',
     [sales.presenters],
     ['boundaries/dependencies'],
   ],
@@ -322,14 +365,26 @@ const rejected: [string, string, string[], string[]][] = [
   ],
   [
     'a component imports the connection status',
-    'features/sales/components/sale-save/sale-save.component.ts',
+    'features/sales/components/organisms/sale-save/sale-save.component.ts',
     [connection],
     ['boundaries/dependencies'],
   ],
   [
     'shared imports the connection status',
-    'shared/components/save-button.component.ts',
+    'shared/components/atoms/save-button.component.ts',
     [connection],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a presenter imports the values of the environment',
+    'features/sales/presenters/sale-header/sale-header.presenter.ts',
+    [appEnvironment],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a component imports the values of the environment',
+    'features/sales/components/organisms/sale-header/sale-header.component.ts',
+    [appEnvironment],
     ['boundaries/dependencies'],
   ],
   [
@@ -364,7 +419,7 @@ const rejected: [string, string, string[], string[]][] = [
   ],
   [
     'shared imports a module',
-    'shared/components/sale-badge.component.ts',
+    'shared/components/molecules/sale-badge.component.ts',
     [sales.model],
     ['boundaries/dependencies'],
   ],
@@ -376,7 +431,7 @@ const rejected: [string, string, string[], string[]][] = [
   ],
   [
     'shared imports a layout',
-    'shared/components/frame.component.ts',
+    'shared/components/organisms/frame.component.ts',
     [layout],
     ['boundaries/dependencies'],
   ],
@@ -409,6 +464,30 @@ const rejected: [string, string, string[], string[]][] = [
     'the root routes load a module page instead of its routes file',
     'app-pages.routes.ts',
     [`lazy:${sales.pages}`],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'an atom uses a molecule (ADR-008)',
+    'shared/components/atoms/icon-button.component.ts',
+    [shared.molecules],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a molecule uses an organism (ADR-008)',
+    'shared/components/molecules/search-field.component.ts',
+    [shared.organisms],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a shared helper uses a component (ADR-008)',
+    'shared/helpers/render-cop.helper.ts',
+    [shared.atoms],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'shared arguments use a component (ADR-008)',
+    'shared/arguments/form-field.args.ts',
+    [shared.molecules],
     ['boundaries/dependencies'],
   ],
   [

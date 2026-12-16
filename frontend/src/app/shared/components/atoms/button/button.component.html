@@ -1,0 +1,13 @@
+<button
+  class="btn app-button"
+  [class]="'btn-' + (args().look ?? 'primary')"
+  [type]="args().type"
+  [disabled]="args().disabled || args().busy"
+  [attr.aria-busy]="args().busy ? 'true' : null"
+  [attr.aria-label]="args().accessibleName ?? null"
+  [attr.aria-pressed]="args().pressed === undefined ? null : args().pressed"
+  [attr.aria-controls]="args().controls ?? null"
+  (click)="pressed.emit()"
+>
+  {{ label() }}
+</button>

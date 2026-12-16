@@ -13,10 +13,11 @@ Orden: 16 · Depende de: NFR-SEC-001
 - Pruebas: Instalación nueva; acceso bloqueado sin contraseña.
 - Nota: al arrancar, `InitialAdministratorRunner` llama a `ProvisionInitialAdministratorUseCase`, que crea en una transacción la organización sin nombre, el usuario `PENDING_PASSWORD` sin contraseña, el rol `ADMINISTRATOR` de organización, el enlace (solo el SHA-256 de su token, 30 minutos) y la auditoría, y envía el correo. Con un administrador ya existente no hace nada; una instalación nueva sin `INITIAL_ADMIN_NAME`, `INITIAL_ADMIN_EMAIL` o `APP_PUBLIC_URL` válidos no arranca. Perfiles `dev`, `qa` y `pdn`, con el correo en el log fuera de `pdn` ([ADR-006](../adr/ADR-006-administrador-inicial-y-enlaces.md), [plan](../planes/FR-ACC-009-backend.md)).
 
-**Frontend** · [ ] pendiente
+**Frontend** · [x] hecho
 - Pantalla para crear la contraseña.
 - Pruebas: Enlace válido e inválido.
 - Nota: el enlace es `{APP_PUBLIC_URL}/auth/create-password?token=…` ([ADR-006](../adr/ADR-006-administrador-inicial-y-enlaces.md#3-enlaces-de-contraseña)). La pantalla usa el consumo del enlace (`POST /auth/password-reset`), que ya existe con el backend de [FR-ACC-002](#fr-acc-002--crear-y-recuperar-contraseña-por-correo).
+- Nota: se hizo junto con el frontend de [FR-ACC-002](#fr-acc-002--crear-y-recuperar-contraseña-por-correo), con la aprobación del responsable (2026-12-15). `/auth/create-password` abre `ResetPasswordPage` con el título "Crea tu contraseña"; lo prueban `reset-password.page.spec.ts`, `access.routes.spec.ts` y `e2e/password-reset.e2e.ts` ([plan](../planes/FR-ACC-002-frontend.md)).
 
 ## FR-ACC-002 · Crear y recuperar contraseña por correo
 
@@ -29,11 +30,12 @@ Orden: 17 · Depende de: FR-ACC-009
 - Pruebas: Enlace vigente, usado y vencido.
 - Nota: la emisión y el almacenamiento con hash vienen de [FR-ACC-009](#fr-acc-009--administrador-inicial). `POST /auth/password-recovery` (`RequestPasswordRecoveryUseCase`) responde siempre 202 y, si el correo tiene cuenta, revoca sus enlaces sin usar y envía uno nuevo a `{APP_PUBLIC_URL}/auth/reset-password?token=…`. `POST /auth/password-reset` (`ResetPasswordUseCase`) responde 204: marca el enlace usado con una actualización condicional, guarda solo el hash Argon2id, deja al usuario `ACTIVE`, revoca los demás enlaces y audita `access.reset-password` cuando cambia el estado. Un enlace usado o inexistente responde `PASSWORD_LINK_INVALID`, uno vencido `PASSWORD_LINK_EXPIRED` y una contraseña fuera de la política (8 a 128 caracteres, con mayúscula, minúscula, número y carácter especial) `PASSWORD_TOO_WEAK`, todos con 400. Sin `Idempotency-Key` ni sesión ([ADR-006](../adr/ADR-006-administrador-inicial-y-enlaces.md#3-enlaces-de-contraseña), [plan](../planes/FR-ACC-002-backend.md)).
 
-**Frontend** · [ ] pendiente
+**Frontend** · [x] hecho
 - Solicitud de recuperación y nueva contraseña.
 - Pruebas: Mensajes de enlace vencido y validaciones.
 - Nota: el enlace de recuperación es `{APP_PUBLIC_URL}/auth/reset-password?token=…`, y su pantalla llama a `POST /auth/password-reset`, como la de crear. Los códigos `PASSWORD_LINK_INVALID`, `PASSWORD_LINK_EXPIRED` y `PASSWORD_TOO_WEAK` ya están en `ApiErrorCode`; la política de contraseñas está en el esquema `PasswordResetRequest` de [OpenAPI](../openapi/hielos-gm.yaml).
 - Nota: la contraseña escrita viaja como `RawPassword`, y la prueba de principio a fin comprueba con `e2e/support/browser-storage.ts` que no queda en el almacenamiento del navegador ([NFR-SEC-001](00-no-funcionales.md#nfr-sec-001--almacenamiento-seguro-de-contraseñas)).
+- Nota: módulo `features/access` bajo `/auth`, dentro de `AuthLayout`. `/auth/reset-password?token=…` (`ResetPasswordPage`) marca las reglas de la contraseña mientras se escribe (`NewPassword`, las mismas de `NewPasswordValue`), pide repetirla y solo guarda con todas las reglas, las dos iguales y conexión. Un enlace usado o vencido muestra el `detail` del backend y ofrece "Pedir un enlace nuevo"; una contraseña rechazada o una falla de red conservan lo escrito. `/auth/forgot-password` (`ForgotPasswordPage`) muestra la misma respuesta exista o no el correo. La página valida mientras se escribe e implementa la vista de su presentador, que llama al caso de uso y decide por el código de error; el nombre del negocio sale de los archivos de entorno (`dev`, `qa`, `pdn`). Los componentes siguen atomic design, cada uno en su carpeta ([ADR-001](../adr/ADR-001-arquitectura-base.md#frontend), [ADR-008](../adr/ADR-008-atomic-design-frontend.md), [plan](../planes/FR-ACC-002-frontend.md)).
 
 ## FR-ACC-001 · Inicio de sesión
 

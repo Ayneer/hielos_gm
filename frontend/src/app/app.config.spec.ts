@@ -1,7 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { TitleStrategy } from '@angular/router';
 import { appConfig } from './app.config';
+import { BusinessTitleStrategy } from './core/config/business-title.strategy';
 import { withIdempotencyKey } from './core/interceptors/idempotency.interceptor';
 import { ApiError } from './shared/model/api-error.model';
 import { IdempotencyKey } from './shared/model/idempotency-key.model';
@@ -39,5 +41,13 @@ describe('NFR-UX-001 application HTTP configuration', () => {
 
     expect(await result).toEqual(ApiError.network());
     backend.verify();
+  });
+});
+
+describe('FR-ACC-002 application title configuration', () => {
+  it('FR-ACC-002 titles every screen with the business name of the environment', () => {
+    TestBed.configureTestingModule({ providers: appConfig.providers });
+
+    expect(TestBed.inject(TitleStrategy)).toBeInstanceOf(BusinessTitleStrategy);
   });
 });

@@ -1,0 +1,7 @@
+<div class="mb-3">
+  <label class="form-label" [for]="args().id">{{ args().label }}</label>
+  <app-text-input [args]="inputArgs()" (valueChange)="valueChange.emit($event)" />
+  @if (args().error) {
+    <div class="invalid-feedback d-block" [id]="errorId()">{{ args().error }}</div>
+  }
+</div>

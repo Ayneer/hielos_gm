@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { APP_ENVIRONMENT } from '../../core/config/app-environment';
 import { MainLayout } from './main.layout';
 
 // NFR-UX-003: the main layout opens and closes its menu with a hamburger button on any screen and
@@ -48,7 +49,12 @@ describe('NFR-UX-003 main layout', () => {
   beforeEach(async () => {
     jest.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
     screen(false);
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: APP_ENVIRONMENT, useValue: { name: 'dev', businessName: 'Hielos Prueba' } },
+      ],
+    });
     await render();
   });
 
@@ -56,8 +62,8 @@ describe('NFR-UX-003 main layout', () => {
     jest.restoreAllMocks();
   });
 
-  it('NFR-UX-003 shows the business name, the main menu and the content of the route', () => {
-    expect(element.querySelector('header h1')?.textContent?.trim()).toBe('Hielos G&M');
+  it('NFR-UX-003 shows the business name of the environment, the main menu and the content of the route', () => {
+    expect(element.querySelector('header h1')?.textContent?.trim()).toBe('Hielos Prueba');
     expect(menu().getAttribute('aria-label')).toBe('Menú principal');
     expect(element.querySelector('main router-outlet')).not.toBeNull();
     expect(element.querySelector('main')?.textContent).toContain(
@@ -163,7 +169,12 @@ describe('NFR-UX-003 main layout', () => {
   it('NFR-UX-003 warns from the start when the page opens without connection', async () => {
     jest.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: APP_ENVIRONMENT, useValue: { name: 'dev', businessName: 'Hielos Prueba' } },
+      ],
+    });
 
     await render();
 

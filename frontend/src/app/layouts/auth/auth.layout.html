@@ -1,0 +1,17 @@
+<div class="app-connection" role="status">
+  @if (!online()) {
+    <app-offline-notice />
+  }
+</div>
+
+<header class="app-header text-white">
+  <div class="container-fluid py-3">
+    <h1 class="app-title mb-0">{{ businessName }}</h1>
+  </div>
+</header>
+
+<main class="app-content">
+  <div class="app-card">
+    <router-outlet />
+  </div>
+</main>

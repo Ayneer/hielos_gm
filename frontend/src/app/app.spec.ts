@@ -6,7 +6,8 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { App } from './app';
 import { appConfig } from './app.config';
 import { routes } from './app.routes';
-import { MainLayout } from './layouts/main.layout';
+import { AuthLayout } from './layouts/auth/auth.layout';
+import { MainLayout } from './layouts/main/main.layout';
 
 describe('NFR-FE-001 application startup', () => {
   beforeEach(async () => {
@@ -50,11 +51,27 @@ describe('NFR-FE-001 application startup', () => {
     expect(TestBed.inject(Router).url).toBe('/');
   });
 
-  it('NFR-UX-003 shows every page inside the main layout', async () => {
+  it('NFR-UX-003 shows every page after signing in inside the main layout', async () => {
     const harness = await RouterTestingHarness.create('/');
 
-    expect(routes[0]).toEqual(expect.objectContaining({ path: '', component: MainLayout }));
+    expect(routes).toContainEqual(expect.objectContaining({ path: '', component: MainLayout }));
     expect(harness.routeDebugElement?.componentInstance).toBeInstanceOf(MainLayout);
+  });
+
+  it('FR-ACC-002 shows the password screens inside the auth layout, loading the access module lazily', async () => {
+    const harness = await RouterTestingHarness.create('/auth/forgot-password');
+    const element = harness.routeNativeElement as HTMLElement;
+
+    expect(routes).toContainEqual(
+      expect.objectContaining({
+        path: 'auth',
+        component: AuthLayout,
+        loadChildren: expect.any(Function),
+      }),
+    );
+    expect(harness.routeDebugElement?.componentInstance).toBeInstanceOf(AuthLayout);
+    expect(element.querySelector('nav')).toBeNull();
+    expect(element.querySelector('h2')?.textContent?.trim()).toBe('Recupera tu contraseña');
   });
 
   it('NFR-UX-003 leaves only the router outlet in the root component', async () => {

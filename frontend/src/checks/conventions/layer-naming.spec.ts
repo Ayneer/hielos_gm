@@ -21,12 +21,13 @@ const sampleTable = {
       exportedFunction: 'provide{Module}Feature',
     },
     { folder: 'features/*/model', file: '*.model.ts' },
+    { folder: 'features/*/pages', file: '*.page.ts', classSuffix: 'Page', ownFolder: true },
   ],
   closedFolders: [
     { folder: '', folders: ['features'], files: ['app.ts'] },
     {
       folder: 'features/*',
-      folders: ['use-cases', 'interfaces', 'config', 'model'],
+      folders: ['use-cases', 'interfaces', 'config', 'model', 'pages'],
       files: ['{module}.routes.ts'],
     },
   ],
@@ -191,6 +192,33 @@ describe('NFR-MNT-001 layer naming rule driven by a folder table', () => {
     ]);
   });
 
+  it('NFR-MNT-001 accepts a file in its own folder, with its test beside it', async () => {
+    for (const path of [
+      'features/sales/pages/sale-list/sale-list.page.ts',
+      'features/sales/pages/sale-list/sale-list.page.spec.ts',
+    ]) {
+      expect(await lintWithSample('export class SaleListPage {}', path)).toEqual([]);
+    }
+  });
+
+  it('NFR-MNT-001 rejects a file loose in its layer or in a folder with another name', async () => {
+    expect(
+      await lintWithSample(
+        'export class SaleListPage {}',
+        'features/sales/pages/sale-list.page.ts',
+      ),
+    ).toEqual(['ownFolder']);
+    expect(
+      await lintWithSample(
+        'export class SaleListPage {}',
+        'features/sales/pages/sales/sale-list.page.ts',
+      ),
+    ).toEqual(['ownFolder']);
+    expect(
+      await lintWithSample('const checked = true;', 'features/sales/pages/sale-list.page.spec.ts'),
+    ).toEqual(['ownFolder']);
+  });
+
   it('NFR-MNT-001 ignores files outside the source root', async () => {
     const messages = await lint(
       ruleConfig(sampleTable),
@@ -226,8 +254,19 @@ const projectAccepts: [string, string][] = [
   ['app.config.ts', 'export const appConfig = {};\n'],
   ['app.routes.ts', 'export const routes = [];\n'],
   ['core/interceptors/error.interceptor.ts', 'export const errorInterceptor = 1;\n'],
-  ['layouts/main.layout.ts', 'export class MainLayout {}\n'],
-  ['shared/components/money-input.component.ts', 'export class MoneyInputComponent {}\n'],
+  ['layouts/main/main.layout.ts', 'export class MainLayout {}\n'],
+  [
+    'shared/components/atoms/money-input/money-input.component.ts',
+    'export class MoneyInputComponent {}\n',
+  ],
+  [
+    'shared/components/molecules/form-field/form-field.component.ts',
+    'export class FormFieldComponent {}\n',
+  ],
+  [
+    'shared/components/organisms/data-table/data-table.component.ts',
+    'export class DataTableComponent {}\n',
+  ],
   [
     'shared/arguments/money-input.args.ts',
     'export interface MoneyInputArgs {\n  value: number;\n}\n',
@@ -254,10 +293,17 @@ const projectAccepts: [string, string][] = [
   ['features/sales/mappers/sale.mapper.ts', 'export class SaleMapper {}\n'],
   ['features/sales/services/sales-http.service.ts', 'export class SalesHttpService {}\n'],
   ['features/sales/use-cases/register-sale.use-case.ts', 'export class RegisterSaleUseCase {}\n'],
-  ['features/sales/presenters/sale-list.presenter.ts', 'export class SaleListPresenter {}\n'],
+  [
+    'features/sales/presenters/sale-list/sale-list.presenter.ts',
+    'export class SaleListPresenter {}\n',
+  ],
+  [
+    'features/sales/presenters/sale-list/sale-list.view.ts',
+    'export interface SaleListView {\n  showSales(): void;\n}\n',
+  ],
   ['features/sales/pages/sale-list/sale-list.page.ts', 'export class SaleListPage {}\n'],
   [
-    'features/sales/components/sale-card/sale-card.component.ts',
+    'features/sales/components/organisms/sale-card/sale-card.component.ts',
     'export class SaleCardComponent {}\n',
   ],
   [
@@ -273,12 +319,58 @@ const projectAccepts: [string, string][] = [
 const projectRejects: [string, string, string[]][] = [
   ['main-menu.ts', 'export const menu = [];\n', ['unexpectedFile']],
   ['helpers/round.ts', 'export const round = 1;\n', ['unknownFolder']],
-  ['layouts/main.ts', 'export class MainLayout {}\n', ['fileName']],
-  ['layouts/main.layout.ts', 'export class MainLayoutComponent {}\n', ['nameSuffix']],
+  ['layouts/main/main.ts', 'export class MainLayout {}\n', ['fileName']],
+  ['layouts/main/main.layout.ts', 'export class MainLayoutComponent {}\n', ['nameSuffix']],
   ['shared/money.ts', 'export const money = 1;\n', ['unexpectedFile']],
   ['shared/utils/round.ts', 'export const round = 1;\n', ['unknownFolder']],
-  ['shared/components/money-input.ts', 'export class MoneyInputComponent {}\n', ['fileName']],
-  ['shared/components/money-input.component.ts', 'export class MoneyInput {}\n', ['nameSuffix']],
+  [
+    'shared/components/atoms/money-input/money-input.ts',
+    'export class MoneyInputComponent {}\n',
+    ['fileName'],
+  ],
+  [
+    'shared/components/atoms/money-input/money-input.component.ts',
+    'export class MoneyInput {}\n',
+    ['nameSuffix'],
+  ],
+  [
+    'features/sales/presenters/sale-list/sale-list.view.ts',
+    'export interface SaleListScreen {\n  showSales(): void;\n}\n',
+    ['nameSuffix'],
+  ],
+  [
+    'features/sales/presenters/sale-list.view.ts',
+    'export interface SaleListView {\n  showSales(): void;\n}\n',
+    ['ownFolder'],
+  ],
+  // ADR-008: shared components live in a folder per level of atomic design.
+  ['layouts/main.layout.ts', 'export class MainLayout {}\n', ['ownFolder']],
+  [
+    'shared/components/atoms/money-input.component.ts',
+    'export class MoneyInputComponent {}\n',
+    ['ownFolder'],
+  ],
+  [
+    'features/sales/components/organisms/sale-card.component.ts',
+    'export class SaleCardComponent {}\n',
+    ['ownFolder'],
+  ],
+  ['features/sales/pages/sale-list.page.ts', 'export class SaleListPage {}\n', ['ownFolder']],
+  [
+    'features/sales/presenters/sale-list.presenter.ts',
+    'export class SaleListPresenter {}\n',
+    ['ownFolder'],
+  ],
+  [
+    'shared/components/money-input/money-input.component.ts',
+    'export class MoneyInputComponent {}\n',
+    ['unknownFolder'],
+  ],
+  [
+    'shared/components/widgets/money-input/money-input.component.ts',
+    'export class MoneyInputComponent {}\n',
+    ['unknownFolder'],
+  ],
   [
     'shared/arguments/money-input.ts',
     'export interface MoneyInputArgs {\n  value: number;\n}\n',
@@ -347,22 +439,45 @@ const projectRejects: [string, string, string[]][] = [
     ['nameSuffix'],
   ],
   [
-    'features/sales/presenters/sale-list.component.ts',
+    'features/sales/presenters/sale-list/sale-list.component.ts',
     'export class SaleListPresenter {}\n',
     ['fileName'],
   ],
   [
-    'features/sales/presenters/sale-list.presenter.ts',
+    'features/sales/presenters/sale-list/sale-list.presenter.ts',
     'export class SaleList {}\n',
     ['nameSuffix'],
   ],
-  ['features/sales/pages/sale-list.component.ts', 'export class SaleListPage {}\n', ['fileName']],
-  ['features/sales/pages/sale-list.page.ts', 'export class SaleListComponent {}\n', ['nameSuffix']],
-  ['features/sales/components/sale-card.ts', 'export class SaleCardComponent {}\n', ['fileName']],
   [
-    'features/sales/components/sale-card.component.ts',
+    'features/sales/pages/sale-list/sale-list.component.ts',
+    'export class SaleListPage {}\n',
+    ['fileName'],
+  ],
+  [
+    'features/sales/pages/sale-list/sale-list.page.ts',
+    'export class SaleListComponent {}\n',
+    ['nameSuffix'],
+  ],
+  [
+    'features/sales/components/organisms/sale-card/sale-card.ts',
+    'export class SaleCardComponent {}\n',
+    ['fileName'],
+  ],
+  [
+    'features/sales/components/organisms/sale-card/sale-card.component.ts',
     'export class SaleCard {}\n',
     ['nameSuffix'],
+  ],
+  // ADR-008: a module keeps only organisms; atoms and molecules are shared.
+  [
+    'features/sales/components/sale-card/sale-card.component.ts',
+    'export class SaleCardComponent {}\n',
+    ['unknownFolder'],
+  ],
+  [
+    'features/sales/components/molecules/sale-total/sale-total.component.ts',
+    'export class SaleTotalComponent {}\n',
+    ['unknownFolder'],
   ],
   [
     'features/sales/arguments/sale-card.ts',
@@ -393,5 +508,32 @@ describe('NFR-MNT-001 layer naming in the project configuration (ADR-001, sectio
 
   it.each(projectRejects)('NFR-MNT-001 rejects %s', async (path, code, expected) => {
     expect(await lintWithProject(code, path)).toEqual(expected);
+  });
+});
+
+describe('ADR-008 templates and styles in their own files', () => {
+  const inline = [
+    "import { Component } from '@angular/core';",
+    "@Component({ selector: 'app-sale-card', template: '<p>Venta</p>' })",
+    'export class SaleCardComponent {}',
+  ].join('\n');
+  const path = 'features/sales/components/organisms/sale-card/sale-card.component.ts';
+
+  it('ADR-008 rejects a component with its template or styles inside the .ts', async () => {
+    const inlineStyles = inline.replace("template: '<p>Venta</p>'", "styles: 'p { margin: 0; }'");
+
+    expect(await lintWithProject(inline, path)).toEqual(['componentMaxInlineDeclarations']);
+    expect(await lintWithProject(inlineStyles, path)).toEqual(['componentMaxInlineDeclarations']);
+  });
+
+  it('ADR-008 accepts a templateUrl, and an inline template in a test host', async () => {
+    const separate = inline.replace(
+      "template: '<p>Venta</p>'",
+      "templateUrl: './sale-card.component.html'",
+    );
+    const spec = path.replace('.component.ts', '.component.spec.ts');
+
+    expect(await lintWithProject(separate, path)).toEqual([]);
+    expect(await lintWithProject(inline, spec)).toEqual([]);
   });
 });

@@ -7,8 +7,9 @@
 
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { ConnectionStatusService } from '../core/connection/connection-status.service';
-import { OfflineNoticeComponent } from '../shared/components/offline-notice.component';
+import { APP_ENVIRONMENT } from '../../core/config/app-environment';
+import { ConnectionStatusService } from '../../core/connection/connection-status.service';
+import { OfflineNoticeComponent } from '../../shared/components/molecules/offline-notice/offline-notice.component';
 
 @Component({
   imports: [RouterOutlet, RouterLink, RouterLinkActive, OfflineNoticeComponent],
@@ -17,6 +18,7 @@ import { OfflineNoticeComponent } from '../shared/components/offline-notice.comp
   templateUrl: './main.layout.html',
 })
 export class MainLayout {
+  protected readonly businessName = inject(APP_ENVIRONMENT).businessName;
   protected readonly online = inject(ConnectionStatusService).online;
   protected readonly menuOpen = signal(MainLayout.wideScreen());
   protected readonly menuItems: readonly { label: string; path: string; icon: string }[] = [

@@ -1,3 +1,5 @@
+import { environment } from './app/core/config/environments/environment';
+
 describe('NFR-TST-002 application entry point', () => {
   afterEach(() => {
     document.body.innerHTML = '';
@@ -11,8 +13,13 @@ describe('NFR-TST-002 application entry point', () => {
       await import('./main');
     });
 
-    await new Promise((resolve) => setTimeout(resolve));
-    expect(document.querySelector('app-root h1')?.textContent?.trim()).toBe('Hielos G&M');
+    // The business name comes from the environment, bound once the first navigation renders.
+    const title = (): string | undefined =>
+      document.querySelector('app-root h1')?.textContent?.trim();
+    for (let tick = 0; tick < 50 && !title(); tick++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    expect(title()).toBe(environment.businessName);
   });
 
   it('NFR-TST-002 reports a failed start on the console', async () => {
