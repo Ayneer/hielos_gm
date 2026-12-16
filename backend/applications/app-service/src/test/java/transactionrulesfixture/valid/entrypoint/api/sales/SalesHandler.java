@@ -8,13 +8,13 @@ import transactionrulesfixture.valid.usecase.sales.RegisterSaleUseCase;
  */
 public class SalesHandler {
 
-    private final RegisterSaleUseCase registerSale;
+    private final RegisterSaleUseCase registerSaleUseCase;
 
-    public SalesHandler(RegisterSaleUseCase registerSale) {
-        this.registerSale = registerSale;
+    public SalesHandler(RegisterSaleUseCase registerSaleUseCase) {
+        this.registerSaleUseCase = registerSaleUseCase;
     }
 
     public Mono<String> register(String code) {
-        return registerSale.execute(code);
+        return registerSaleUseCase.execute(code);
     }
 }

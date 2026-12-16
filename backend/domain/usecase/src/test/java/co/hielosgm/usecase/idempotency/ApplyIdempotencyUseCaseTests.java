@@ -118,15 +118,15 @@ class ApplyIdempotencyUseCaseTests {
     @Test
     @DisplayName("NFR-DATA-003: a key that was claimed but cannot be read is reported as an error")
     void claimedKeyWithoutRecordIsAnError() {
-        IdempotencyRecordRepository lost = new InMemoryRecords() {
+        IdempotencyRecordRepository lostRepository = new InMemoryRecords() {
             @Override
-            public Mono<Boolean> claim(IdempotencyRecord record) {
+            public Mono<Boolean> saveKeyIfAbsent(IdempotencyRecord record) {
                 return Mono.just(false);
             }
         };
-        RequestFingerprintService fingerprints = Object::toString;
+        RequestFingerprintService fingerprintsService = Object::toString;
 
-        StepVerifier.create(new ApplyIdempotencyUseCase(lost, fingerprints)
+        StepVerifier.create(new ApplyIdempotencyUseCase(lostRepository, fingerprintsService)
                         .execute(command("sale A"), String.class, () -> sale("OP-000001")))
                 .expectError(IllegalStateException.class)
                 .verify();
@@ -159,12 +159,12 @@ class ApplyIdempotencyUseCaseTests {
         private final List<Optional<Object>> results = new ArrayList<>();
 
         @Override
-        public Mono<Boolean> claim(IdempotencyRecord record) {
+        public Mono<Boolean> saveKeyIfAbsent(IdempotencyRecord record) {
             return Mono.fromSupplier(() -> claimed.putIfAbsent(id(record), record) == null);
         }
 
         @Override
-        public Mono<Void> complete(IdempotencyRecord record, Object result) {
+        public Mono<Void> saveResult(IdempotencyRecord record, Object result) {
             return Mono.fromRunnable(() -> {
                 stored.put(id(record), Optional.ofNullable(result));
                 results.add(Optional.ofNullable(result));
@@ -172,7 +172,7 @@ class ApplyIdempotencyUseCaseTests {
         }
 
         @Override
-        public <T> Mono<StoredOutcomeValue<T>> find(IdempotencyRecord record, Class<T> resultType) {
+        public <T> Mono<StoredOutcomeValue<T>> findStoredOutcome(IdempotencyRecord record, Class<T> resultType) {
             return Mono.justOrEmpty(claimed.get(id(record)))
                     .map(saved -> new StoredOutcomeValue<>(saved, stored.get(id(record)).map(resultType::cast)));
         }

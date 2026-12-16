@@ -27,21 +27,21 @@ public class InitialAdministratorRunner implements ApplicationRunner {
 
     private static final Logger LOG = LoggerFactory.getLogger(InitialAdministratorRunner.class);
 
-    private final ProvisionInitialAdministratorUseCase provision;
+    private final ProvisionInitialAdministratorUseCase provisionInitialAdministratorUseCase;
     private final ProvisionInitialAdministratorCommand command;
 
-    public InitialAdministratorRunner(ProvisionInitialAdministratorUseCase provision,
+    public InitialAdministratorRunner(ProvisionInitialAdministratorUseCase provisionInitialAdministratorUseCase,
             @Value("${app.initial-administrator.name:}") String name,
             @Value("${app.initial-administrator.email:}") String email,
             @Value("${app.public-url:}") String publicUrl) {
-        this.provision = provision;
+        this.provisionInitialAdministratorUseCase = provisionInitialAdministratorUseCase;
         this.command = new ProvisionInitialAdministratorCommand(name, email, publicUrl);
     }
 
     @Override
     public void run(ApplicationArguments args) {
         try {
-            provision.execute(command)
+            provisionInitialAdministratorUseCase.execute(command)
                     .filter(ProvisionInitialAdministratorResult::provisioned)
                     .blockOptional(TIMEOUT)
                     .ifPresent(result -> LOG.info("Initial administrator {} provisioned; the link to create the"

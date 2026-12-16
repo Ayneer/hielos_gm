@@ -11,11 +11,11 @@ public interface PasswordHasherService {
     /**
      * Returns a new hash of the password, with its own random salt and parameters (ADR-003).
      */
-    Mono<String> hash(RawPasswordValue password);
+    Mono<String> hashPassword(RawPasswordValue password);
 
     /**
      * Tells whether the password is the one that produced the hash; a missing or invalid hash never
      * matches.
      */
-    Mono<Boolean> matches(RawPasswordValue password, String passwordHash);
+    Mono<Boolean> passwordMatchesHash(RawPasswordValue password, String passwordHash);
 }

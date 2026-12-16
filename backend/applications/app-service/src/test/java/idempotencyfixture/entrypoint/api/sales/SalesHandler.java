@@ -22,10 +22,10 @@ public class SalesHandler {
     /** Header of the sample that stands for the organization of the session. */
     public static final String ORGANIZATION_HEADER = "X-Fixture-Organization";
 
-    private final RegisterSaleUseCase registerSale;
+    private final RegisterSaleUseCase registerSaleUseCase;
 
-    public SalesHandler(RegisterSaleUseCase registerSale) {
-        this.registerSale = registerSale;
+    public SalesHandler(RegisterSaleUseCase registerSaleUseCase) {
+        this.registerSaleUseCase = registerSaleUseCase;
     }
 
     /**
@@ -35,7 +35,7 @@ public class SalesHandler {
         return Mono.fromSupplier(() -> new IdempotencyKeyValue(uuidHeader(request, IdempotencyKeyValue.HEADER)))
                 .zipWith(Mono.fromSupplier(() -> uuidHeader(request, ORGANIZATION_HEADER)))
                 .flatMap(keyAndOrganization -> request.bodyToMono(RegisterSaleRequest.class)
-                        .flatMap(body -> registerSale.execute(new RegisterSaleCommand(keyAndOrganization.getT2(),
+                        .flatMap(body -> registerSaleUseCase.execute(new RegisterSaleCommand(keyAndOrganization.getT2(),
                                 keyAndOrganization.getT1(), body.customer(), body.amount()))))
                 .map(sale -> new SaleResponse(sale.number(), sale.customer(), sale.amount(), sale.createdAt()))
                 .flatMap(sale -> ServerResponse.created(URI.create("/api/v1/fixture/sales/" + sale.number()))

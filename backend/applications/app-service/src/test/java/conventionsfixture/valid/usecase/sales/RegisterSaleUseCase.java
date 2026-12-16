@@ -9,17 +9,17 @@ import conventionsfixture.valid.model.sales.gateways.repository.SaleRepository;
  */
 public class RegisterSaleUseCase {
 
-    private final SaleRepository sales;
-    private final ReceiptService receipts;
+    private final SaleRepository salesRepository;
+    private final ReceiptService receiptsService;
 
-    public RegisterSaleUseCase(SaleRepository sales, ReceiptService receipts) {
-        this.sales = sales;
-        this.receipts = receipts;
+    public RegisterSaleUseCase(SaleRepository salesRepository, ReceiptService receiptsService) {
+        this.salesRepository = salesRepository;
+        this.receiptsService = receiptsService;
     }
 
     public SaleResult execute(RegisterSaleCommand command) {
-        Sale sale = sales.save(new Sale(command.customerId()));
-        receipts.send(sale);
+        Sale sale = salesRepository.save(new Sale(command.customerId()));
+        receiptsService.send(sale);
         return toResult(sale);
     }
 

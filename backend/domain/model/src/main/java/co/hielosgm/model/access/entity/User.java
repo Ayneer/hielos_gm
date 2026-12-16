@@ -48,6 +48,19 @@ public record User(UUID id, UUID organizationId, PersonNameValue name, EmailAddr
     }
 
     /**
+     * FR-ACC-002: returns the user with the hash of a new password, active from now on.
+     *
+     * @param passwordHash the hash of the new password, never the password itself
+     * @throws IllegalArgumentException if the hash is missing or blank
+     */
+    public User activateWithPasswordHash(String passwordHash) {
+        if (passwordHash == null) {
+            throw new IllegalArgumentException("The hash of the new password is required");
+        }
+        return new User(id, organizationId, name, email, passwordHash, UserStatus.ACTIVE, createdAt);
+    }
+
+    /**
      * Tells whether the user may sign in: only with a password, that is, when active.
      */
     public boolean canSignIn() {

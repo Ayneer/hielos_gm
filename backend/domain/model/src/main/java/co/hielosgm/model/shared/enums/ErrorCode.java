@@ -21,6 +21,15 @@ public enum ErrorCode {
     /** Someone else changed the record since it was read (NFR-DATA-002). */
     CONCURRENT_MODIFICATION,
 
+    /** The password link does not exist or was already used (FR-ACC-002). */
+    PASSWORD_LINK_INVALID,
+
+    /** The password link expired (FR-ACC-002). */
+    PASSWORD_LINK_EXPIRED,
+
+    /** The new password breaks the password rules (FR-ACC-002). */
+    PASSWORD_TOO_WEAK,
+
     /** An unexpected error; the details are only in the log. */
     INTERNAL_ERROR
 }

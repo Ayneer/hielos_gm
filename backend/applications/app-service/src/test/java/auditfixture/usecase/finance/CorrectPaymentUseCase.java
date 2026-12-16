@@ -17,23 +17,23 @@ public class CorrectPaymentUseCase {
 
     static final String ACTION = "finance.correct-payment";
 
-    private final PaymentRepository payments;
-    private final PaymentCheckpointService checkpoints;
-    private final RecordAuditUseCase recordAudit;
+    private final PaymentRepository paymentsRepository;
+    private final PaymentCheckpointService checkpointsService;
+    private final RecordAuditUseCase recordAuditUseCase;
 
-    public CorrectPaymentUseCase(PaymentRepository payments, PaymentCheckpointService checkpoints,
-            RecordAuditUseCase recordAudit) {
-        this.payments = payments;
-        this.checkpoints = checkpoints;
-        this.recordAudit = recordAudit;
+    public CorrectPaymentUseCase(PaymentRepository paymentsRepository, PaymentCheckpointService checkpointsService,
+            RecordAuditUseCase recordAuditUseCase) {
+        this.paymentsRepository = paymentsRepository;
+        this.checkpointsService = checkpointsService;
+        this.recordAuditUseCase = recordAuditUseCase;
     }
 
     public Mono<Void> execute(CorrectPaymentCommand command) {
-        return payments.findAmount(command.paymentId())
-                .flatMap(previous -> payments.updateAmount(command.paymentId(), command.amount())
-                        .then(recordAudit.execute(new RecordAuditCommand("payment",
+        return paymentsRepository.findAmount(command.paymentId())
+                .flatMap(previous -> paymentsRepository.updateAmount(command.paymentId(), command.amount())
+                        .then(recordAuditUseCase.execute(new RecordAuditCommand("payment",
                                 String.valueOf(command.paymentId()), ACTION, Map.of("amount", previous),
                                 Map.of("amount", command.amount()), command.actorId(), command.reason()))))
-                .then(checkpoints.afterAudit());
+                .then(checkpointsService.afterAudit());
     }
 }

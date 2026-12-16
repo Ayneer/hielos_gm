@@ -7,10 +7,10 @@ import modulesfixture.invalid.crossmoduleadapter.drivenadapter.r2dbc.inventory.S
  */
 public class RegisterSaleUseCase {
 
-    private final StockR2dbcAdapter stock;
+    private final StockR2dbcAdapter stockAdapter;
 
-    public RegisterSaleUseCase(StockR2dbcAdapter stock) {
-        this.stock = stock;
+    public RegisterSaleUseCase(StockR2dbcAdapter stockAdapter) {
+        this.stockAdapter = stockAdapter;
     }
 
     public String execute(String code) {

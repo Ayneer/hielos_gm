@@ -37,7 +37,9 @@ import java.util.Set;
  * that ends with {@code UseCase} and has a single public method {@code execute}, next to its
  * {@code Command}, {@code Query} and {@code Result}; the implementations of a gateway end with
  * {@code Adapter}; entry points only hold a {@code RouterRest}, a {@code Handler} and their
- * {@code Request} and {@code Response}. The package {@code shared} of each layer (ADR-005) holds
+ * {@code Request} and {@code Response}. A field that holds one of these collaborators keeps the
+ * suffix of its type ({@code UserRepository usersRepository}, {@code PasswordTokenService
+ * tokensService}). The package {@code shared} of each layer (ADR-005) holds
  * helpers that need no layer suffix, but a class there that takes a suffix still follows its rule
  * and never takes the suffix of another layer. Dependency rules between modules and layers belong to
  * NFR-MNT-002 and live in {@link ModuleBoundaryRules}.
@@ -48,6 +50,8 @@ final class LayerNamingRules {
     private static final String R2DBC = "r2dbc";
     private static final String REST_CONTROLLER = "org.springframework.web.bind.annotation.RestController";
     private static final Set<JavaModifier> GENERATED = Set.of(JavaModifier.SYNTHETIC, JavaModifier.BRIDGE);
+    private static final List<String> REFERENCE_SUFFIXES =
+            List.of("Repository", "Service", "UseCase", "Adapter", "Handler", "RouterRest");
 
     private LayerNamingRules() {
     }
@@ -80,7 +84,11 @@ final class LayerNamingRules {
                                 && (!location.isLayer(ENTRY_POINT) || location.isShared()
                                         || endsWithAny(type, "RouterRest", "Handler", "Request", "Response"))),
                 rule("suffixPlacement", root, "use each layer suffix only in its layer",
-                        LayerNamingRules::suffixMatchesLayer));
+                        LayerNamingRules::suffixMatchesLayer),
+                rule("referenceNaming", root,
+                        "name each field that holds a Repository, Service, UseCase, Adapter, Handler or RouterRest"
+                                + " with the same suffix",
+                        (location, type) -> referencesKeepTheirSuffix(type)));
     }
 
     private static NamedRule rule(String id, String root, String description, NameCondition condition) {
@@ -146,8 +154,24 @@ final class LayerNamingRules {
         return type.reflect().getDeclaredClasses().length == 0;
     }
 
-        private static boolean isAdapter(ScaffoldLocation location, JavaClass type) {
+    private static boolean isAdapter(ScaffoldLocation location, JavaClass type) {
         return location.isLayer(DRIVEN_ADAPTER) && type.getSimpleName().endsWith("Adapter");
+    }
+
+    /**
+     * A field that holds a collaborator ends with the suffix of its type, so that two collaborators
+     * about the same thing can live together and say what they are, for example
+     * {@code tokensRepository} and {@code tokensService}.
+     */
+    private static boolean referencesKeepTheirSuffix(JavaClass type) {
+        return type.getFields().stream()
+                .filter(field -> !field.getModifiers().contains(JavaModifier.STATIC))
+                .filter(field -> field.getModifiers().stream().noneMatch(GENERATED::contains))
+                .allMatch(field -> REFERENCE_SUFFIXES.stream()
+                        .filter(field.getRawType().getSimpleName()::endsWith)
+                        .findFirst()
+                        .map(field.getName()::endsWith)
+                        .orElse(true));
     }
 
     private static boolean isR2dbcAdapter(ScaffoldLocation location) {

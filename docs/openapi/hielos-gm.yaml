@@ -7,7 +7,72 @@ info:
     Cada endpoint se describe aquí antes de implementarse.
 servers:
   - url: /api/v1
-paths: {}
+paths:
+  /auth/password-recovery:
+    post:
+      operationId: requestPasswordRecovery
+      tags: [access]
+      summary: Pedir un enlace para crear o restablecer la contraseña
+      description: >-
+        FR-ACC-002. Si el correo pertenece a un usuario (activo o pendiente de crear su contraseña),
+        anula sus enlaces sin usar y le envía uno nuevo, de un solo uso y válido 30 minutos, a
+        {APP_PUBLIC_URL}/auth/reset-password?token=…. Responde 202 exista o no el correo, para no
+        revelar qué correos tienen cuenta. No exige sesión ni Idempotency-Key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordRecoveryRequest'
+      responses:
+        '202':
+          description: >-
+            Solicitud recibida. Si el correo tiene cuenta, el enlace va en camino; la respuesta es la
+            misma si no la tiene.
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /auth/password-reset:
+    post:
+      operationId: resetPassword
+      tags: [access]
+      summary: Crear o restablecer la contraseña con un enlace
+      description: >-
+        FR-ACC-002. Consume el enlace enviado por correo (FR-ACC-009 o la recuperación): guarda solo el
+        hash Argon2id de la contraseña (NFR-SEC-001), marca el enlace como usado, anula los demás enlaces
+        sin usar del usuario y deja al usuario ACTIVE. El enlace sirve una vez y vence a los 30
+        minutos. Si la contraseña no cumple las reglas, no se cambia nada y el enlace sigue sirviendo.
+        No exige sesión ni Idempotency-Key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequest'
+      responses:
+        '204':
+          description: Contraseña guardada; el usuario ya puede iniciar sesión (FR-ACC-001).
+        '400':
+          description: >-
+            No se guardó nada. El enlace no existe o ya se usó (PASSWORD_LINK_INVALID), venció
+            (PASSWORD_LINK_EXPIRED), la contraseña no cumple las reglas (PASSWORD_TOO_WEAK) o la
+            solicitud está mal formada (INVALID_REQUEST).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              examples:
+                expiredLink:
+                  value:
+                    type: about:blank
+                    title: Enlace vencido
+                    status: 400
+                    detail: Este enlace ya venció. Pide uno nuevo con "Olvidé mi contraseña".
+                    instance: /api/v1/auth/password-reset
+                    code: PASSWORD_LINK_EXPIRED
+        '500':
+          $ref: '#/components/responses/InternalError'
 components:
   parameters:
     IdempotencyKey:
@@ -83,6 +148,42 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    PasswordRecoveryRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          examples:
+            - admin@hielosgm.co
+          description: >-
+            Correo con el que el usuario inicia sesión. Se compara sin espacios alrededor y sin
+            distinguir mayúsculas. Un correo sin la forma nombre@dominio.tld es INVALID_REQUEST.
+      description: Solicitud de un enlace nuevo para crear o restablecer la contraseña (FR-ACC-002).
+    PasswordResetRequest:
+      type: object
+      required: [token, password]
+      properties:
+        token:
+          type: string
+          examples:
+            - q9Vx3mLr8TzK2pWb7NcY5hJd4FgS6aEu1oIyR0tUkXw
+          description: >-
+            Token del enlace, tal como llega en el parámetro token de la página. Un texto que no es un
+            token de la aplicación responde PASSWORD_LINK_INVALID.
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 128
+          description: >-
+            Contraseña nueva, tal como la escribió el usuario, con espacios incluidos. Tiene de 8 a 128
+            caracteres, con al menos una mayúscula, una minúscula, un número y un carácter especial (todo
+            lo que no sea letra ni número, incluido el espacio; las letras con tilde y la ñ son letras).
+            Si no cumple, la respuesta es PASSWORD_TOO_WEAK. Nunca se guarda ni se escribe en el log.
+      description: Consumo de un enlace de contraseña (FR-ACC-002).
     ErrorCode:
       type: string
       enum:
@@ -90,6 +191,9 @@ components:
         - RESOURCE_NOT_FOUND
         - IDEMPOTENCY_KEY_REUSED
         - CONCURRENT_MODIFICATION
+        - PASSWORD_LINK_INVALID
+        - PASSWORD_LINK_EXPIRED
+        - PASSWORD_TOO_WEAK
         - INTERNAL_ERROR
       description: >-
         Código estable de un error (NFR-UX-001, ADR-005). Es un identificador en inglés que no cambia

@@ -41,6 +41,9 @@ Los códigos son el enum `ErrorCode` de `model.shared.enums`, igual a la lista d
 | `RESOURCE_NOT_FOUND` | 404 | La ruta o el registro no existe. |
 | `IDEMPOTENCY_KEY_REUSED` | 409 | La clave de idempotencia ya se usó con otros datos (`NFR-DATA-003`). |
 | `CONCURRENT_MODIFICATION` | 409 | Otra persona cambió el registro desde que se leyó (`OptimisticLockingFailureException`, `NFR-DATA-002`). |
+| `PASSWORD_LINK_INVALID` | 400 | El enlace de contraseña no existe o ya se usó (`FR-ACC-002`, agregado el 2026-12-15). |
+| `PASSWORD_LINK_EXPIRED` | 400 | El enlace de contraseña venció (`FR-ACC-002`, agregado el 2026-12-15). |
+| `PASSWORD_TOO_WEAK` | 400 | La contraseña nueva no cumple la política de contraseñas (`FR-ACC-002`, agregado el 2026-12-15). |
 | `INTERNAL_ERROR` | 500 | Cualquier otro error. |
 
 - Cada regla de negocio que el usuario pueda romper es una subclase de `BusinessRuleException` (`model.shared.exception`, solo Java) con su `ErrorCode`. Un requisito funcional que agregue una regla agrega su código al enum, al esquema y a la tabla de textos. Su estado HTTP se decide con ese requisito.

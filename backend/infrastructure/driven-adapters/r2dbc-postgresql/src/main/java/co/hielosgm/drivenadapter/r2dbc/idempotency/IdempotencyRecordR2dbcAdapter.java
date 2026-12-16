@@ -45,7 +45,7 @@ public class IdempotencyRecordR2dbcAdapter implements IdempotencyRecordRepositor
     }
 
     @Override
-    public Mono<Boolean> claim(IdempotencyRecord record) {
+    public Mono<Boolean> saveKeyIfAbsent(IdempotencyRecord record) {
         return client.sql(CLAIM)
                 .bind("organizationId", record.organizationId())
                 .bind("key", record.key().value())
@@ -58,7 +58,7 @@ public class IdempotencyRecordR2dbcAdapter implements IdempotencyRecordRepositor
     }
 
     @Override
-    public Mono<Void> complete(IdempotencyRecord record, Object result) {
+    public Mono<Void> saveResult(IdempotencyRecord record, Object result) {
         DatabaseClient.GenericExecuteSpec update = client.sql(COMPLETE)
                 .bind("organizationId", record.organizationId())
                 .bind("key", record.key().value());
@@ -69,7 +69,7 @@ public class IdempotencyRecordR2dbcAdapter implements IdempotencyRecordRepositor
     }
 
     @Override
-    public <T> Mono<StoredOutcomeValue<T>> find(IdempotencyRecord record, Class<T> resultType) {
+    public <T> Mono<StoredOutcomeValue<T>> findStoredOutcome(IdempotencyRecord record, Class<T> resultType) {
         return client.sql(FIND)
                 .bind("organizationId", record.organizationId())
                 .bind("key", record.key().value())

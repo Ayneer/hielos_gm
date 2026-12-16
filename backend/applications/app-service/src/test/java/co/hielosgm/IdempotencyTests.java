@@ -62,10 +62,10 @@ class IdempotencyTests {
     private StepGate gate;
 
     @Autowired
-    private RegisterSaleUseCase registerSale;
+    private RegisterSaleUseCase registerSaleUseCase;
 
     @Autowired
-    private ApplyIdempotencyUseCase applyIdempotency;
+    private ApplyIdempotencyUseCase applyIdempotencyUseCase;
 
     private WebTestClient client;
 
@@ -120,10 +120,10 @@ class IdempotencyTests {
     @DisplayName("NFR-DATA-003: the same key with a different sale is rejected and nothing new is saved")
     void sameKeyDifferentSaleIsRejected() {
         IdempotencyKeyValue key = new IdempotencyKeyValue(UUID.randomUUID());
-        StepVerifier.create(registerSale.execute(command(ORGANIZATION, key, "12500.00"))).expectNextCount(1)
+        StepVerifier.create(registerSaleUseCase.execute(command(ORGANIZATION, key, "12500.00"))).expectNextCount(1)
                 .expectComplete().verify(TIMEOUT);
 
-        StepVerifier.create(registerSale.execute(command(ORGANIZATION, key, "99000.00")))
+        StepVerifier.create(registerSaleUseCase.execute(command(ORGANIZATION, key, "99000.00")))
                 .expectError(IdempotencyKeyReusedException.class)
                 .verify(TIMEOUT);
 
@@ -166,7 +166,7 @@ class IdempotencyTests {
         AtomicInteger runs = new AtomicInteger();
 
         for (int attempt = 0; attempt < 2; attempt++) {
-            StepVerifier.create(applyIdempotency.execute(command, String.class,
+            StepVerifier.create(applyIdempotencyUseCase.execute(command, String.class,
                             () -> Mono.<String>fromRunnable(runs::incrementAndGet)))
                     .expectComplete()
                     .verify(TIMEOUT);
@@ -190,8 +190,8 @@ class IdempotencyTests {
     void keysAreUniquePerOrganization() {
         IdempotencyKeyValue key = new IdempotencyKeyValue(UUID.randomUUID());
 
-        StepVerifier.create(registerSale.execute(command(ORGANIZATION, key, "12500.00"))
-                        .zipWith(registerSale.execute(command(OTHER_ORGANIZATION, key, "12500.00"))))
+        StepVerifier.create(registerSaleUseCase.execute(command(ORGANIZATION, key, "12500.00"))
+                        .zipWith(registerSaleUseCase.execute(command(OTHER_ORGANIZATION, key, "12500.00"))))
                 .assertNext(both -> assertThat(both.getT1().number()).isNotEqualTo(both.getT2().number()))
                 .expectComplete()
                 .verify(TIMEOUT);

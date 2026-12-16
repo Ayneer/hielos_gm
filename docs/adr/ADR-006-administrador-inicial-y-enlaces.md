@@ -39,6 +39,7 @@ Al planear `FR-ACC-009` quedaron cuatro vacíos:
 - Solo se guarda su hash SHA-256 en hexadecimal (`access.password_reset_token.token_hash`), con vencimiento a los 30 minutos y `used_at` vacío. Un token aleatorio de 256 bits no se puede adivinar, así que basta un hash rápido. Argon2id es para contraseñas, que eligen las personas.
 - El enlace es `{APP_PUBLIC_URL}/auth/create-password?token=<token>`. El plan del frontend confirma la ruta.
 - `FR-ACC-009` emite y envía el enlace. `FR-ACC-002` agrega su consumo (`POST /auth/password-reset`) y la recuperación. Por eso el frontend de `FR-ACC-009` espera al backend de `FR-ACC-002`.
+- *Precisión del 2026-12-15 ([FR-ACC-002](../requisitos/01-acceso-sedes.md#fr-acc-002--crear-y-recuperar-contraseña-por-correo), [plan](../planes/FR-ACC-002-backend.md)):* el consumo y la recuperación ya existen. `POST /auth/password-recovery` responde siempre 202 y, si el correo tiene cuenta, envía `{APP_PUBLIC_URL}/auth/reset-password?token=<token>` con el asunto "Restablece tu contraseña de Hielos G&M". Pedir un enlace nuevo o usar uno revoca los demás enlaces sin usar del usuario: su vencimiento pasa a ese instante. El enlace se marca usado con una actualización condicional (`WHERE used_at IS NULL`), así que de dos usos a la vez solo uno guarda la contraseña. Como la recuperación puede pedirse en cualquier momento, `APP_PUBLIC_URL` es obligatoria en todo arranque (`PublicUrlConfiguration`), no solo en una instalación nueva.
 
 ### 4. Ambientes `dev`, `qa` y `pdn`
 
@@ -85,7 +86,7 @@ Mailpit, el buzón de prueba opcional de ADR-001, sección 6, no se agrega por a
 **Negativas y riesgos**
 
 - `pdn` no arranca hasta que se implemente el envío real (`smtp`), con el ADR de despliegue.
-- Si el enlace vence antes de que exista la recuperación (`FR-ACC-002`), no hay forma de pedir otro sin intervenir la base.
+- Si el enlace vence antes de que exista la recuperación (`FR-ACC-002`), no hay forma de pedir otro sin intervenir la base. *Resuelto el 2026-12-15:* con `FR-ACC-002`, el administrador pide otro enlace con "Olvidé mi contraseña".
 - Dos instancias que arranquen a la vez sobre una base vacía competirían por la provisión: la segunda falla por el correo único y se deshace. El MVP corre en una sola instancia.
 
 ## Seguimiento

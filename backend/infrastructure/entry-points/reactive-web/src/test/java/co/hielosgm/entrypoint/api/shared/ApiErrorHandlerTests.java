@@ -2,11 +2,15 @@ package co.hielosgm.entrypoint.api.shared;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import co.hielosgm.model.idempotency.value.IdempotencyKeyValue;
+import co.hielosgm.model.access.exception.PasswordLinkExpiredException;
+import co.hielosgm.model.access.exception.PasswordLinkInvalidException;
+import co.hielosgm.model.access.exception.PasswordTooWeakException;
 import co.hielosgm.model.idempotency.exception.IdempotencyKeyReusedException;
-import co.hielosgm.model.shared.exception.BusinessRuleException;
+import co.hielosgm.model.idempotency.value.IdempotencyKeyValue;
 import co.hielosgm.model.shared.enums.ErrorCode;
+import co.hielosgm.model.shared.exception.BusinessRuleException;
 import com.jayway.jsonpath.JsonPath;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -49,6 +53,10 @@ class ApiErrorHandlerTests {
                         "INVALID_REQUEST"),
                 Arguments.of(new IdempotencyKeyReusedException(key), 409, "IDEMPOTENCY_KEY_REUSED"),
                 Arguments.of(new OptimisticLockingFailureException(INTERNAL_DETAIL), 409, "CONCURRENT_MODIFICATION"),
+                Arguments.of(new PasswordLinkInvalidException(), 400, "PASSWORD_LINK_INVALID"),
+                Arguments.of(new PasswordLinkExpiredException(Instant.parse("2026-12-15T15:30:00Z")), 400,
+                        "PASSWORD_LINK_EXPIRED"),
+                Arguments.of(new PasswordTooWeakException(INTERNAL_DETAIL), 400, "PASSWORD_TOO_WEAK"),
                 Arguments.of(new IllegalArgumentException(INTERNAL_DETAIL), 500, "INTERNAL_ERROR"),
                 Arguments.of(new IllegalStateException(INTERNAL_DETAIL), 500, "INTERNAL_ERROR"),
                 Arguments.of(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, INTERNAL_DETAIL), 500,
@@ -82,6 +90,9 @@ class ApiErrorHandlerTests {
         "RESOURCE_NOT_FOUND      | 404 | Recurso no encontrado",
         "IDEMPOTENCY_KEY_REUSED  | 409 | Solicitud repetida con otros datos",
         "CONCURRENT_MODIFICATION | 409 | Registro modificado por otra persona",
+        "PASSWORD_LINK_INVALID   | 400 | Enlace no válido",
+        "PASSWORD_LINK_EXPIRED   | 400 | Enlace vencido",
+        "PASSWORD_TOO_WEAK       | 400 | Contraseña insegura",
         "INTERNAL_ERROR          | 500 | Error inesperado"
     })
     void translatesEveryCodeToSpanish(ErrorCode code, int status, String title) {

@@ -17,28 +17,29 @@ import transactionfixture.usecase.finance.SettleSaleUseCase;
 @Transactional
 public class RegisterSaleUseCase {
 
-    private final SaleRepository sales;
-    private final StockRepository stock;
-    private final AuditLogService audit;
-    private final SettleSaleUseCase settleSale;
-    private final SaleCheckpointService checkpoint;
+    private final SaleRepository salesRepository;
+    private final StockRepository stockRepository;
+    private final AuditLogService auditService;
+    private final SettleSaleUseCase settleSaleUseCase;
+    private final SaleCheckpointService checkpointService;
 
-    public RegisterSaleUseCase(SaleRepository sales, StockRepository stock, AuditLogService audit,
-            SettleSaleUseCase settleSale, SaleCheckpointService checkpoint) {
-        this.sales = sales;
-        this.stock = stock;
-        this.audit = audit;
-        this.settleSale = settleSale;
-        this.checkpoint = checkpoint;
+    public RegisterSaleUseCase(SaleRepository salesRepository, StockRepository stockRepository,
+            AuditLogService auditService, SettleSaleUseCase settleSaleUseCase,
+            SaleCheckpointService checkpointService) {
+        this.salesRepository = salesRepository;
+        this.stockRepository = stockRepository;
+        this.auditService = auditService;
+        this.settleSaleUseCase = settleSaleUseCase;
+        this.checkpointService = checkpointService;
     }
 
     public Mono<SaleResult> execute(RegisterSaleCommand command) {
-        return sales.create(Sale.pending())
-                .flatMap(sale -> stock.take(command.productId(), command.quantity())
-                        .then(settleSale.execute(new SettleSaleCommand(command.accountId(), command.amount())))
-                        .flatMap(account -> checkpoint.reach(SaleCheckpointService.AFTER_CASH_AND_INVENTORY)
-                                .then(Mono.defer(() -> sales.save(sale.complete())))
-                                .flatMap(completed -> audit.record(completed.id(), command.auditNote())
+        return salesRepository.create(Sale.pending())
+                .flatMap(sale -> stockRepository.take(command.productId(), command.quantity())
+                        .then(settleSaleUseCase.execute(new SettleSaleCommand(command.accountId(), command.amount())))
+                        .flatMap(account -> checkpointService.reach(SaleCheckpointService.AFTER_CASH_AND_INVENTORY)
+                                .then(Mono.defer(() -> salesRepository.save(sale.complete())))
+                                .flatMap(completed -> auditService.record(completed.id(), command.auditNote())
                                         .thenReturn(new SaleResult(completed.id(), completed.status().name(),
                                                 account.balance())))));
     }

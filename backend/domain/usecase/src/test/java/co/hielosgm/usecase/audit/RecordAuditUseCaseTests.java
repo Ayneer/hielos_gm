@@ -73,10 +73,10 @@ class RecordAuditUseCaseTests {
     @Test
     @DisplayName("NFR-SEC-004: an error of the audit log reaches the action, so the action is undone too")
     void repositoryErrorReachesTheAction() {
-        RecordAuditUseCase failing = new RecordAuditUseCase(
+        RecordAuditUseCase failingRecordAuditUseCase = new RecordAuditUseCase(
                 entry -> Mono.error(new IllegalStateException("audit log down")), Clock.fixed(NOW, ZoneOffset.UTC));
 
-        StepVerifier.create(failing.execute(command(null)))
+        StepVerifier.create(failingRecordAuditUseCase.execute(command(null)))
                 .expectErrorMessage("audit log down")
                 .verify();
     }

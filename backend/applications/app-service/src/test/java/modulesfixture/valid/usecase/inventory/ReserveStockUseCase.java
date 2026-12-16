@@ -11,13 +11,13 @@ import reactor.core.publisher.Mono;
 @Transactional
 public class ReserveStockUseCase {
 
-    private final StockRepository stock;
+    private final StockRepository stockRepository;
 
-    public ReserveStockUseCase(StockRepository stock) {
-        this.stock = stock;
+    public ReserveStockUseCase(StockRepository stockRepository) {
+        this.stockRepository = stockRepository;
     }
 
     public Mono<Stock> execute(ReserveStockCommand command) {
-        return stock.reserve(command.productId(), command.quantity());
+        return stockRepository.reserve(command.productId(), command.quantity());
     }
 }

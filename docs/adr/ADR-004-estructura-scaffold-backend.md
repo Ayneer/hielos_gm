@@ -107,10 +107,12 @@ Reglas entre módulos, que reemplazan la regla de `port.in` de ADR-001, sección
 
 No se usan `@RestController`, el sufijo `Controller` ni el sufijo `Gateway`. El sufijo `Service` solo se usa en una interfaz de `gateways.service` ([ADR-007](ADR-007-modelo-por-tipo-de-pieza.md)). Cada sufijo solo se usa en su capa.
 
+*Precisión del 2026-12-16 (`FR-ACC-002`, revisión del responsable):* el sufijo también se conserva en el nombre de la referencia. Un campo que guarda un `Repository`, un `Service`, un `UseCase`, un `Adapter`, un `Handler` o un `RouterRest` termina con ese mismo sufijo: `UserRepository usersRepository`, `PasswordTokenService tokensService`, `RecordAuditUseCase recordAuditUseCase`. Así conviven `tokensRepository` y `tokensService` y cada nombre dice qué es. Los métodos se nombran por lo que hacen y sobre qué, de modo que se entiendan sin abrirlos: `hashReceivedToken` y no `read`, `markUsedIfStillValid` y no `use`, `saveKeyIfAbsent` y no `claim`. La regla `referenceNaming` de `LayerNamingRules` verifica los campos (muestra `referencewithoutsuffix`); los nombres de los métodos se revisan en la revisión de código, porque una regla automática no juzga si un nombre es claro.
+
 ### 5. Verificación
 
 - Gradle impide las dependencias entre subproyectos que la tabla de la sección 1 no permite.
-- ArchUnit (`LayerNamingRules`, `ModuleBoundaryRules` y `TransactionRules`, en `app-service`) verifica los paquetes, los sufijos, las reglas entre módulos, las bibliotecas por capa y la transacción. Como los ejemplos de esas pruebas viven en un solo conjunto de fuentes, `ModuleBoundaryRules` también repite la dirección de las capas.
+- ArchUnit (`LayerNamingRules`, `ModuleBoundaryRules` y `TransactionRules`, en `app-service`) verifica los paquetes, los sufijos (también en los campos que guardan un colaborador), las reglas entre módulos, las bibliotecas por capa y la transacción. Como los ejemplos de esas pruebas viven en un solo conjunto de fuentes, `ModuleBoundaryRules` también repite la dirección de las capas.
 - La cobertura de JaCoCo se mide con un reporte agregado en `app-service` (`jacoco-report-aggregation`), que incluye el código de producción de todos los subproyectos; el mínimo sigue siendo 80 % de líneas y ramas (`NFR-TST-001`).
 - Checkstyle usa el mismo `config/checkstyle/checkstyle.xml` en todos los subproyectos (`NFR-MNT-001`).
 - `.github/workflows/verify.yml` no cambia: `./gradlew build` en `backend/` construye y prueba todos los subproyectos (ADR-002).

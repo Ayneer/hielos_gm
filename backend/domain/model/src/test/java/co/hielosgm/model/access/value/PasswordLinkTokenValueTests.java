@@ -55,10 +55,19 @@ class PasswordLinkTokenValueTests {
 
     @Test
     @DisplayName("FR-ACC-009: the link to create the password carries the token on the public address")
-    void createPasswordLink() {
+    void buildCreatePasswordLink() {
         PasswordLinkTokenValue token = PasswordLinkTokenValue.of(VALUE, HASH);
 
-        assertThat(token.createPasswordLink(new PublicUrlValue("https://app.hielosgm.co/")))
+        assertThat(token.buildCreatePasswordLink(new PublicUrlValue("https://app.hielosgm.co/")))
                 .isEqualTo("https://app.hielosgm.co/auth/create-password?token=" + VALUE);
+    }
+
+    @Test
+    @DisplayName("FR-ACC-002: the link to reset the password carries the token on the public address")
+    void buildResetPasswordLink() {
+        PasswordLinkTokenValue token = PasswordLinkTokenValue.of(VALUE, HASH);
+
+        assertThat(token.buildResetPasswordLink(new PublicUrlValue("https://app.hielosgm.co/")))
+                .isEqualTo("https://app.hielosgm.co/auth/reset-password?token=" + VALUE);
     }
 }

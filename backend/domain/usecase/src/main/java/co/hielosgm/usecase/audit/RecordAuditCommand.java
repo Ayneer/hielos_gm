@@ -22,8 +22,17 @@ public record RecordAuditCommand(String entityType, String entityId, String acti
     /**
      * Returns the audit of a created record: only its new values, without previous values or reason.
      */
-    public static RecordAuditCommand creation(String entityType, String entityId, String action,
+    public static RecordAuditCommand forCreatedRecord(String entityType, String entityId, String action,
             Map<String, Object> newValue, UUID createdBy) {
         return new RecordAuditCommand(entityType, entityId, action, Map.of(), newValue, createdBy, null);
+    }
+
+    /**
+     * Returns the audit of a changed record: the previous and the new values of the changed fields,
+     * without reason.
+     */
+    public static RecordAuditCommand forChangedRecord(String entityType, String entityId, String action,
+            Map<String, Object> previousValue, Map<String, Object> newValue, UUID createdBy) {
+        return new RecordAuditCommand(entityType, entityId, action, previousValue, newValue, createdBy, null);
     }
 }

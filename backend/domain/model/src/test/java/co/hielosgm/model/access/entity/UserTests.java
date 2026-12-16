@@ -82,4 +82,37 @@ class UserTests {
         assertThatThrownBy(() -> new User(ID, ORGANIZATION, ANA, EMAIL, null, null, NOW))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    @DisplayName("FR-ACC-002: creating the password keeps its hash and makes the user active")
+    void withPasswordActivates() {
+        User pending = new User(ID, ORGANIZATION, ANA, EMAIL, null, UserStatus.PENDING_PASSWORD, NOW);
+
+        User active = pending.activateWithPasswordHash(HASH);
+
+        assertThat(active.passwordHash()).isEqualTo(HASH);
+        assertThat(active.status()).isEqualTo(UserStatus.ACTIVE);
+        assertThat(active.canSignIn()).isTrue();
+        assertThat(active).usingRecursiveComparison().ignoringFields("passwordHash", "status").isEqualTo(pending);
+    }
+
+    @Test
+    @DisplayName("FR-ACC-002: a new password replaces the hash of an active user, who stays active")
+    void withPasswordReplacesHash() {
+        User active = new User(ID, ORGANIZATION, ANA, EMAIL, HASH, UserStatus.ACTIVE, NOW);
+
+        User changed = active.activateWithPasswordHash("$argon2id$v=19$m=19456,t=2,p=1$b3RyYQ$bnVldm8");
+
+        assertThat(changed.passwordHash()).isNotEqualTo(HASH);
+        assertThat(changed.status()).isEqualTo(UserStatus.ACTIVE);
+    }
+
+    @Test
+    @DisplayName("FR-ACC-002: a password hash is required to set the password")
+    void withPasswordNeedsHash() {
+        User pending = User.withoutPassword(ORGANIZATION, ANA, EMAIL, NOW);
+
+        assertThatThrownBy(() -> pending.activateWithPasswordHash(null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> pending.activateWithPasswordHash(" ")).isInstanceOf(IllegalArgumentException.class);
+    }
 }

@@ -37,25 +37,26 @@ public class ProvisionInitialAdministratorUseCase {
     private static final String AUDIT_ENTITY = "user";
     private static final String AUDIT_ACTION = "access.provision-initial-administrator";
 
-    private final UserRepository users;
-    private final RoleRepository roles;
-    private final PasswordResetTokenRepository links;
-    private final PasswordTokenService tokens;
-    private final MailSenderService mail;
-    private final CreateOrganizationUseCase createOrganization;
-    private final RecordAuditUseCase recordAudit;
+    private final UserRepository usersRepository;
+    private final RoleRepository rolesRepository;
+    private final PasswordResetTokenRepository tokensRepository;
+    private final PasswordTokenService tokensService;
+    private final MailSenderService mailSenderService;
+    private final CreateOrganizationUseCase createOrganizationUseCase;
+    private final RecordAuditUseCase recordAuditUseCase;
     private final Clock clock;
 
-    public ProvisionInitialAdministratorUseCase(UserRepository users, RoleRepository roles,
-            PasswordResetTokenRepository links, PasswordTokenService tokens, MailSenderService mail,
-            CreateOrganizationUseCase createOrganization, RecordAuditUseCase recordAudit, Clock clock) {
-        this.users = users;
-        this.roles = roles;
-        this.links = links;
-        this.tokens = tokens;
-        this.mail = mail;
-        this.createOrganization = createOrganization;
-        this.recordAudit = recordAudit;
+    public ProvisionInitialAdministratorUseCase(UserRepository usersRepository, RoleRepository rolesRepository,
+            PasswordResetTokenRepository tokensRepository, PasswordTokenService tokensService,
+            MailSenderService mailSenderService, CreateOrganizationUseCase createOrganizationUseCase,
+            RecordAuditUseCase recordAuditUseCase, Clock clock) {
+        this.usersRepository = usersRepository;
+        this.rolesRepository = rolesRepository;
+        this.tokensRepository = tokensRepository;
+        this.tokensService = tokensService;
+        this.mailSenderService = mailSenderService;
+        this.createOrganizationUseCase = createOrganizationUseCase;
+        this.recordAuditUseCase = recordAuditUseCase;
         this.clock = clock;
     }
 
@@ -68,7 +69,7 @@ public class ProvisionInitialAdministratorUseCase {
      *     and the data are missing or invalid
      */
     public Mono<ProvisionInitialAdministratorResult> execute(ProvisionInitialAdministratorCommand command) {
-        return users.existsAdministrator().flatMap(exists -> exists
+        return usersRepository.existsAdministrator().flatMap(exists -> exists
                 ? Mono.just(ProvisionInitialAdministratorResult.alreadyProvisioned())
                 : Mono.defer(() -> provision(new PersonNameValue(command.name()),
                         new EmailAddressValue(command.email()), new PublicUrlValue(command.publicUrl()))));
@@ -81,18 +82,19 @@ public class ProvisionInitialAdministratorUseCase {
     private Mono<ProvisionInitialAdministratorResult> provision(PersonNameValue name, EmailAddressValue email,
             PublicUrlValue publicUrl) {
         Instant now = Instant.now(clock);
-        return createOrganization.execute()
-                .flatMap(organization -> users.create(User.withoutPassword(organization.id(), name, email, now)))
-                .flatMap(user -> roles.create(Role.administrator(user.organizationId()))
-                        .flatMap(role -> roles.assignToOrganization(user.id(), role.id()))
-                        .then(tokens.generate())
-                        .flatMap(token -> links.save(PasswordResetToken.issue(user.id(), token, now))
-                                .then(recordAudit.execute(RecordAuditCommand.creation(AUDIT_ENTITY,
+        return createOrganizationUseCase.execute()
+                .flatMap(organization -> usersRepository.create(
+                        User.withoutPassword(organization.id(), name, email, now)))
+                .flatMap(user -> rolesRepository.create(Role.administrator(user.organizationId()))
+                        .flatMap(role -> rolesRepository.assignToOrganization(user.id(), role.id()))
+                        .then(tokensService.generateToken())
+                        .flatMap(token -> tokensRepository.save(PasswordResetToken.issue(user.id(), token, now))
+                                .then(recordAuditUseCase.execute(RecordAuditCommand.forCreatedRecord(AUDIT_ENTITY,
                                         user.id().toString(), AUDIT_ACTION,
                                         Map.of("role", Role.ADMINISTRATOR, "status", user.status().name()),
                                         SystemActor.APPLICATION.id())))
-                                .then(mail.send(MailMessageValue.createPasswordInvitation(user.name(), user.email(),
-                                        token.createPasswordLink(publicUrl)))))
+                                .then(mailSenderService.send(MailMessageValue.createPasswordInvitation(user.name(),
+                                        user.email(), token.buildCreatePasswordLink(publicUrl)))))
                         .thenReturn(ProvisionInitialAdministratorResult.provisioned(user.id())));
     }
 }

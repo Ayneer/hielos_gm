@@ -42,7 +42,7 @@ public record PublicUrlValue(String value) {
      *
      * @param path the path, starting with a slash, with its query if it has one
      */
-    public String link(String path) {
+    public String buildLink(String path) {
         return value + path;
     }
 

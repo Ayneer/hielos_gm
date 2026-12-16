@@ -19,6 +19,9 @@ public record PasswordLinkTokenValue(String value, String hash) {
     /** Path of the frontend page where the user creates the password; the token goes as a parameter. */
     public static final String CREATE_PASSWORD_PATH = "/auth/create-password?token=";
 
+    /** Path of the frontend page where the user sets a new password (FR-ACC-002). */
+    public static final String RESET_PASSWORD_PATH = "/auth/reset-password?token=";
+
     private static final String MASK = "***";
 
     /**
@@ -48,8 +51,16 @@ public record PasswordLinkTokenValue(String value, String hash) {
      * Returns the link that the user opens to create the password, on the public address of the
      * application.
      */
-    public String createPasswordLink(PublicUrlValue publicUrl) {
-        return publicUrl.link(CREATE_PASSWORD_PATH + value);
+    public String buildCreatePasswordLink(PublicUrlValue publicUrl) {
+        return publicUrl.buildLink(CREATE_PASSWORD_PATH + value);
+    }
+
+    /**
+     * FR-ACC-002: returns the link that the user opens to set a new password, on the public address of
+     * the application.
+     */
+    public String buildResetPasswordLink(PublicUrlValue publicUrl) {
+        return publicUrl.buildLink(RESET_PASSWORD_PATH + value);
     }
 
     /**

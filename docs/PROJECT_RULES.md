@@ -45,6 +45,7 @@ El `README.md` de la raíz es el índice general del repositorio. Cada proyecto 
 - Todo término técnico que aparezca en la documentación se define en el [glosario técnico](GLOSARIO-TECNICO.md).
 - Todo identificador técnico que forme parte del código o de sus contratos se escribe en inglés: paquetes, clases, interfaces, métodos, variables, campos de base de datos, rutas API, esquemas OpenAPI y comentarios de código.
 - Los estados y enums persistidos o intercambiados por la API usan valores en inglés. Para entregas se distinguen `PENDING`, `PARTIALLY_DELIVERED`, `COMPLETED`, `COMPLETED_PARTIALLY`, `CANCELLED` y `ANNULLED`; la interfaz muestra etiquetas distintas en español según su significado.
+- Un campo que guarda un colaborador conserva el sufijo de su tipo (`UserRepository usersRepository`, `PasswordTokenService tokensService`), y los métodos se nombran por lo que hacen y sobre qué (`hashReceivedToken`, `markUsedIfStillValid`), para entenderlos sin abrir su código ([ADR-004, sección 4](adr/ADR-004-estructura-scaffold-backend.md#4-nombres)).
 - Las etiquetas, mensajes y documentos visibles para los usuarios de Hielos G&M se presentan en español.
 - En los documentos de diseño, el texto explicativo se escribe en español y los identificadores técnicos se muestran en inglés.
 

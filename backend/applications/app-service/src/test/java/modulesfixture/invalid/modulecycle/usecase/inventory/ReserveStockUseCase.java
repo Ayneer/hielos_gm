@@ -7,10 +7,10 @@ import modulesfixture.invalid.modulecycle.usecase.sales.RegisterSaleUseCase;
  */
 public class ReserveStockUseCase {
 
-    private final RegisterSaleUseCase registerSale;
+    private final RegisterSaleUseCase registerSaleUseCase;
 
-    public ReserveStockUseCase(RegisterSaleUseCase registerSale) {
-        this.registerSale = registerSale;
+    public ReserveStockUseCase(RegisterSaleUseCase registerSaleUseCase) {
+        this.registerSaleUseCase = registerSaleUseCase;
     }
 
     public String execute(String code) {

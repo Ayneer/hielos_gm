@@ -46,4 +46,18 @@ class MailMessageValueTests {
         assertThat(message.subject()).isEqualTo("Crea tu contraseña de Hielos G&M");
         assertThat(message.body()).startsWith("Hola, Ana Gómez.").contains(link).contains("30 minutos");
     }
+
+    @Test
+    @DisplayName("FR-ACC-002: the recovery email greets the user and explains the link, in Spanish")
+    void createPasswordRecovery() {
+        String link = "https://app.hielosgm.co/auth/reset-password?token=abc";
+
+        MailMessageValue message =
+                MailMessageValue.createPasswordRecovery(new PersonNameValue("Ana Gómez"), TO, link);
+
+        assertThat(message.to()).isEqualTo(TO);
+        assertThat(message.subject()).isEqualTo("Restablece tu contraseña de Hielos G&M");
+        assertThat(message.body()).startsWith("Hola, Ana Gómez.").contains(link).contains("30 minutos")
+                .contains("ignora este correo");
+    }
 }
