@@ -7,6 +7,9 @@
 // patterns also accept `*`, plus `{module}` and `{Module}` for the folder matched by the first
 // `*` in kebab-case or PascalCase. The rule holds no folder list of its own: the table lives in
 // eslint.config.js, so the layers can change without touching this file.
+//
+// A layer with `ownFolder` keeps each file in a folder named after it, for example
+// `pages/sale-list/sale-list.page.ts`, beside its template, styles and test (ADR-008).
 
 const SPEC_FILE = /\.spec(\.[^.]+)$/;
 
@@ -87,6 +90,7 @@ const layerSchema = {
     classSuffix: { type: 'string' },
     typeSuffix: { type: 'string' },
     exportedFunction: { type: 'string' },
+    ownFolder: { type: 'boolean' },
   },
   required: ['folder', 'file'],
   additionalProperties: false,
@@ -127,6 +131,8 @@ module.exports = {
       fileName: "File '{{file}}' in '{{folder}}' must be named {{allowed}}.",
       nameSuffix: "'{{name}}' in '{{folder}}' must end with '{{suffix}}'.",
       functionName: "Exported function '{{name}}' in '{{folder}}' must be named '{{expected}}'.",
+      ownFolder:
+        "File '{{file}}' must be in its own folder '{{expected}}', with its template and test.",
     },
   },
 
@@ -155,6 +161,13 @@ module.exports = {
           const problem = closedFolderProblem(sourceRoot, closed, folders, baseName);
           if (problem) {
             context.report({ node, ...problem });
+          }
+        }
+        if (layer?.entry.ownFolder) {
+          // ADR-008: a page, component, presenter or layout lives in a folder with its own name.
+          const expected = baseName.split('.')[0];
+          if (folders[folders.length - 1] !== expected) {
+            context.report({ node, messageId: 'ownFolder', data: { file: baseName, expected } });
           }
         }
         if (candidates.length > 0 && layer === undefined) {

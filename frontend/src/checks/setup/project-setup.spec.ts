@@ -106,3 +106,19 @@ describe('NFR-FE-001 project setup', () => {
     );
   });
 });
+
+describe('FR-ACC-002 local development against the backend', () => {
+  interface AngularJson {
+    projects: { frontend: { architect: { serve: { options?: { proxyConfig?: string } } } } };
+  }
+
+  it('FR-ACC-002 sends /api from ng serve to the backend on port 8080, in the same origin', () => {
+    const angularJson = JSON.parse(readProjectFile('angular.json')) as AngularJson;
+    const proxyConfig = angularJson.projects.frontend.architect.serve.options?.proxyConfig;
+
+    expect(proxyConfig).toBe('proxy.conf.json');
+    expect(JSON.parse(readProjectFile('proxy.conf.json'))).toEqual({
+      '/api': { target: 'http://localhost:8080', secure: false },
+    });
+  });
+});

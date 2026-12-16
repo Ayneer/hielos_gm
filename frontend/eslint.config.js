@@ -30,17 +30,35 @@ const layerTable = {
     { folder: 'features/*/mappers', file: '*.mapper.ts', classSuffix: 'Mapper' },
     { folder: 'features/*/services', file: '*-http.service.ts', classSuffix: 'HttpService' },
     { folder: 'features/*/use-cases', file: '*.use-case.ts', classSuffix: 'UseCase' },
-    { folder: 'features/*/presenters', file: '*.presenter.ts', classSuffix: 'Presenter' },
-    { folder: 'features/*/pages', file: '*.page.ts', classSuffix: 'Page' },
-    { folder: 'features/*/components', file: '*.component.ts', classSuffix: 'Component' },
+    // ADR-008: presenters, pages, components and layouts live each in a folder with their name.
+    {
+      folder: 'features/*/presenters',
+      file: '*.presenter.ts',
+      classSuffix: 'Presenter',
+      ownFolder: true,
+    },
+    // The interface that the page of a presenter implements (ADR-001, section 2).
+    { folder: 'features/*/presenters', file: '*.view.ts', typeSuffix: 'View', ownFolder: true },
+    { folder: 'features/*/pages', file: '*.page.ts', classSuffix: 'Page', ownFolder: true },
+    {
+      folder: 'features/*/components',
+      file: '*.component.ts',
+      classSuffix: 'Component',
+      ownFolder: true,
+    },
     { folder: 'features/*/arguments', file: '*.args.ts', classSuffix: 'Args', typeSuffix: 'Args' },
     {
       folder: 'features/*/config',
       file: '{module}.config.ts',
       exportedFunction: 'provide{Module}Feature',
     },
-    { folder: 'layouts', file: '*.layout.ts', classSuffix: 'Layout' },
-    { folder: 'shared/components', file: '*.component.ts', classSuffix: 'Component' },
+    { folder: 'layouts', file: '*.layout.ts', classSuffix: 'Layout', ownFolder: true },
+    {
+      folder: 'shared/components',
+      file: '*.component.ts',
+      classSuffix: 'Component',
+      ownFolder: true,
+    },
     { folder: 'shared/arguments', file: '*.args.ts', classSuffix: 'Args', typeSuffix: 'Args' },
     { folder: 'shared/helpers', file: '*.helper.ts' },
     ...interfaceLayers('shared/interfaces'),
@@ -57,6 +75,10 @@ const layerTable = {
       folders: ['components', 'arguments', 'helpers', 'interfaces', 'model', 'pipes', 'directives'],
       files: [],
     },
+    // ADR-008: shared components go in one folder per level of atomic design, and a module keeps
+    // only its organisms; its atoms and molecules would be shared ones.
+    { folder: 'shared/components', folders: ['atoms', 'molecules', 'organisms'], files: [] },
+    { folder: 'features/*/components', folders: ['organisms'], files: [] },
     {
       folder: 'features/*',
       folders: [
@@ -103,10 +125,14 @@ const boundaryElements = [
   ...featureLayers.map((layer) => element(layer, `features/*/${layer}`, ['module'])),
   element('module', 'features/*', ['module']),
   element('core-connection', 'core/connection'),
+  element('core-config', 'core/config'),
   element('core', 'core'),
   element('layouts', 'layouts'),
   element('shared-model', 'shared/model'),
   element('shared-interfaces', 'shared/interfaces'),
+  element('shared-atoms', 'shared/components/atoms'),
+  element('shared-molecules', 'shared/components/molecules'),
+  element('shared-organisms', 'shared/components/organisms'),
   element('shared', 'shared'),
   element('app', ''),
 ];
@@ -117,9 +143,14 @@ const boundaryFiles = [
 ];
 
 const sameModule = { module: '{{ from.element.captured.module }}' };
-const shared = ['shared', 'shared-model', 'shared-interfaces'];
-// core/connection is part of core; it is its own element only because pages may use it.
-const core = ['core', 'core-connection'];
+// Shared code without components: helpers, arguments, pipes, directives, model and interfaces.
+const sharedBase = ['shared', 'shared-model', 'shared-interfaces'];
+// ADR-008: the levels of atomic design in shared, from the smallest.
+const sharedComponents = ['shared-atoms', 'shared-molecules', 'shared-organisms'];
+const shared = [...sharedBase, ...sharedComponents];
+// core/connection and core/config are part of core; they are their own elements only because
+// pages may use them.
+const core = ['core', 'core-connection', 'core-config'];
 const packages = { module: { origin: ['external', 'core'] } };
 
 function layer(type) {
@@ -153,8 +184,15 @@ const boundaryPolicies = [
   featureLayer('services', ['interfaces', 'mappers', 'model'], ['shared-model', ...core]),
   featureLayer('use-cases', ['interfaces', 'model'], ['shared-model']),
   featureLayer('presenters', ['use-cases', 'model', 'arguments'], ['shared-model']),
-  // NFR-UX-003: a page may read the connection status to disable its Save button.
-  featureLayer('pages', ['presenters', 'components', 'arguments'], [...shared, 'core-connection']),
+  // NFR-UX-003: a page may read the connection status to disable its Save button. FR-ACC-002: it
+  // may read the values of the environment (core/config) and validate what the user types with
+  // the model of its module.
+  featureLayer(
+    'pages',
+    ['presenters', 'components', 'arguments', 'model'],
+    [...shared, 'core-connection', 'core-config'],
+  ),
+  // ADR-008: the components of a module are organisms, built from the shared components.
   featureLayer('components', ['arguments', 'model'], shared),
   featureLayer('arguments', ['model'], ['shared-model']),
   featureLayer('config', ['interfaces', 'services', 'use-cases']),
@@ -164,8 +202,13 @@ const boundaryPolicies = [
     packages,
   ),
   allow(layer('shared-model'), layer('shared-model')),
-  allow(layer('shared-interfaces'), ...shared.map(layer), packages),
-  allow(layer('shared'), ...shared.map(layer), packages),
+  allow(layer('shared-interfaces'), ...sharedBase.map(layer), packages),
+  allow(layer('shared'), ...sharedBase.map(layer), packages),
+  // ADR-008: each level of atomic design uses only the levels below it; organisms may also
+  // use other organisms.
+  allow(layer('shared-atoms'), ...sharedBase.map(layer), packages),
+  allow(layer('shared-molecules'), ...['shared-atoms', ...sharedBase].map(layer), packages),
+  allow(layer('shared-organisms'), ...[...sharedComponents, ...sharedBase].map(layer), packages),
   ...core.map((type) => allow(layer(type), ...[...core, ...shared].map(layer), packages)),
   allow(layer('layouts'), ...['layouts', ...core, ...shared].map(layer), packages),
   allow(
@@ -181,10 +224,14 @@ const boundaryPolicies = [
       dependency: { nodeKind: 'dynamic-import' },
     },
   },
-  // A test may use any layer of its own module to build test doubles.
+  // A test may use any layer of its own module to build test doubles, and packages such as the
+  // testing tools of Angular (the test of the routes file has no layer that allows them).
   {
     from: { element: { types: [...featureLayers, 'module'] }, file: { categories: 'test' } },
-    allow: { to: { element: { types: [...featureLayers, 'module'], captured: sameModule } } },
+    allow: [
+      { to: { element: { types: [...featureLayers, 'module'], captured: sameModule } } },
+      { to: packages },
+    ],
   },
 ];
 
@@ -307,6 +354,18 @@ module.exports = defineConfig([
         { default: 'disallow', checkAllOrigins: true, policies: boundaryPolicies },
       ],
       'boundaries/no-unknown-dependencies': 'error',
+    },
+  },
+  {
+    // ADR-008: every component keeps its template and styles in their own files (.html, .scss).
+    // Test hosts may declare a short inline template.
+    files: ['src/app/**/*.ts'],
+    ignores: ['src/**/*.spec.ts'],
+    rules: {
+      '@angular-eslint/component-max-inline-declarations': [
+        'error',
+        { template: 0, styles: 0, animations: 0 },
+      ],
     },
   },
   {

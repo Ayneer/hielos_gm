@@ -1,0 +1,11 @@
+<input
+  class="form-control app-text-input"
+  [id]="args().id"
+  [type]="args().type"
+  [value]="args().value"
+  [class.is-invalid]="args().invalid"
+  [attr.autocomplete]="args().autocomplete ?? null"
+  [attr.aria-invalid]="args().invalid ? 'true' : null"
+  [attr.aria-describedby]="args().describedBy ?? null"
+  (input)="valueChange.emit($any($event.target).value)"
+/>

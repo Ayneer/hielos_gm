@@ -71,6 +71,8 @@ npm start
 
 Ejecuta `ng serve` con la configuración `development`. La aplicación queda en http://localhost:4200 y se recarga al guardar un archivo. Se detiene con `Ctrl+C`.
 
+Las solicitudes a `/api` van al backend en http://localhost:8080 por el [proxy de desarrollo](../docs/GLOSARIO-TECNICO.md) de [`proxy.conf.json`](proxy.conf.json), así que el navegador ve un solo origen y no hace falta CORS. Para probar contra el backend real, arráncalo antes con el perfil `dev` ([README del backend](../backend/README.md)); su `APP_PUBLIC_URL` por defecto, http://localhost:4200, hace que los enlaces de los correos abran esta aplicación. Sin backend, las pantallas que llaman a la API muestran el error de conexión.
+
 ### Probar
 
 Ejecuta todas las pruebas unitarias una vez, con Jest:
@@ -176,6 +178,9 @@ Otras variantes:
 |---|---|
 | Build de desarrollo (sin optimizar, con *source maps*) | `npx ng build --configuration development` |
 | Build de desarrollo que se repite al guardar | `npm run watch` |
+| Build de `qa` (como producción, con el archivo de entorno de `qa`) | `npx ng build --configuration qa` |
+
+Cada ambiente tiene su archivo de entorno en `src/app/core/config/environments/` (`environment.ts` para `dev`, `environment.qa.ts` y `environment.pdn.ts`), con el nombre del ambiente y el nombre del negocio. `angular.json` cambia `environment.ts` por el del ambiente al compilar (`fileReplacements`): `--configuration production` usa el de `pdn` y `--configuration qa` el de `qa`; `ng serve` y las pruebas usan el de `dev`. El código lo lee con el token `APP_ENVIRONMENT` (`core/config/app-environment.ts`), nunca importando el archivo, y ninguna plantilla escribe el nombre del negocio a mano ([guía senior, 4.9](../docs/GUIA-SENIOR.md#49-ambientes-del-frontend-al-compilar)).
 
 ### Verificar todo
 
@@ -282,6 +287,9 @@ Un archivo nuevo va en una de esas carpetas; `source-layout.spec.ts` falla si ap
 - **Regla de capas** ([`eslint-rules/layer-naming.js`](eslint-rules/layer-naming.js)): carpetas permitidas y nombres de archivo y de clase de [ADR-001, sección 2](../docs/adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture), por ejemplo `*.use-case.ts` con clase `*UseCase` o `<module>.config.ts` con `provide<Module>Feature()`. La tabla de carpetas y sufijos está en `eslint.config.js`; para cambiarla no hace falta tocar la regla.
 - **Un solo export por modelo** ([`eslint-rules/single-model-export.js`](eslint-rules/single-model-export.js), regla `model/single-export`): cada `*.model.ts` exporta una sola clase o un solo enum y no tiene nada más fuera de esa declaración, salvo los `import`. Tipos, constantes y funciones que la clase necesita van dentro como miembros `private static`; otro concepto público va en su propio archivo ([ADR-001](../docs/adr/ADR-001-arquitectura-base.md), precisión del 2026-12-14). La prueba es `src/checks/conventions/single-model-export.spec.ts`.
 - **Límites entre módulos** (`eslint-plugin-boundaries`, en `eslint.config.js`): cada archivo de `src/app` se clasifica por carpeta y módulo, y solo se permiten los imports de la tabla de [ADR-001, sección 2](../docs/adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture). Un módulo de `features/` no importa archivos de otro; desde fuera solo se entra a un módulo con un `import()` dinámico de su `<module>.routes.ts` (carga diferida), y el `model` no usa paquetes como `@angular/*` o `rxjs`.
+- **Atomic design** ([ADR-008](../docs/adr/ADR-008-atomic-design-frontend.md)): los componentes compartidos van en `shared/components/atoms`, `molecules` u `organisms`, y los de un módulo en `features/<module>/components/organisms`. Cada nivel usa solo los de abajo: un átomo no usa componentes, una molécula usa átomos y un organismo usa moléculas, átomos y otros organismos. ESLint rechaza un componente fuera de esas carpetas y un import hacia un nivel superior; dentro de un mismo nivel no distingue.
+- **Una carpeta por pieza** (opción `ownFolder` de `local/layer-naming`): cada componente, página, presentador y layout vive en una carpeta con su nombre (`atoms/button/button.component.ts`, `pages/reset-password/reset-password.page.ts`), con su `.html`, su `.scss` y su prueba. `@angular-eslint/component-max-inline-declarations` rechaza `template`, `styles` y `animations` dentro del `.ts`.
+- **Presentador de vista pasiva** ([ADR-001](../docs/adr/ADR-001-arquitectura-base.md#frontend), precisión del 2026-12-16): junto a cada presentador va su vista (`reset-password.view.ts`, interfaz `ResetPasswordView`). La página la implementa, valida mientras el usuario escribe y crea el presentador con `new ResetPasswordPresenter(this)`; el presentador llama al caso de uso y a los métodos de la vista.
 - **cspell** ([configuración](cspell.json)): identificadores y comentarios con palabras en inglés; el texto visible entre etiquetas de las plantillas, en español. No revisa los textos entre comillas del código ni los atributos visibles como `placeholder`. Es una revisión aproximada y no reemplaza la revisión de código.
 - **Verificación de tipos de las pruebas** (`npm run typecheck`, `NFR-TST-002`): compila con TypeScript estricto, sin generar nada, en dos pasos:
   - `tsc -p tsconfig.spec.json --noEmit`: todos los `*.spec.ts` de `src/` y los archivos que importan;
@@ -374,9 +382,11 @@ Ninguna pantalla muestra un código, un estado HTTP ni un mensaje técnico (`NFR
 | Otra respuesta | `UNKNOWN_ERROR` | el texto genérico del frontend |
 
 ```ts
-// presenters/sale-form.presenter.ts
-this.registerSale.execute(sale).subscribe({
-  error: (error: unknown) => this.error.set(error instanceof ApiError ? error.message : null),
+// presenters/sale-form/sale-form.presenter.ts
+this.registerSaleUseCase.execute(sale).subscribe({
+  next: () => this.view.showSaved(),
+  error: (error: unknown) =>
+    this.view.showError((error instanceof ApiError ? error : ApiError.unknown()).message),
 });
 ```
 
@@ -388,8 +398,9 @@ this.registerSale.execute(sale).subscribe({
 
 La aplicación se usa sobre todo desde el celular y necesita conexión (`NFR-UX-003`, [ADR-001, sección 2](../docs/adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture)):
 
-- Toda pantalla se muestra dentro de [`MainLayout`](src/app/layouts/main.layout.ts): encabezado, menú principal, franja sin conexión y `router-outlet`. Cada opción tiene ícono y nombre, y un botón de hamburguesa abre y cierra el menú en cualquier pantalla. Por debajo de 768 px el menú es una lista bajo el encabezado que empieza cerrada y se cierra al elegir; desde 768 px es una barra lateral que empieza abierta y, contraída, queda angosta con solo los íconos. El cambio es animado, salvo con `prefers-reduced-motion`. El botón y las opciones miden al menos 48 px. Cada módulo agrega su opción a `menuItems` (nombre, ruta y el trazo `d` de un ícono de 24 × 24) y sus rutas como hijas de la ruta `''` en `app.routes.ts`.
-- [`ConnectionStatusService`](src/app/core/connection/connection-status.service.ts) expone `online` como signal. Mientras es falso, el layout muestra [`OfflineNoticeComponent`](src/app/shared/components/offline-notice.component.ts). Una página, y solo una página, puede usarlo para desactivar Guardar:
+- Toda pantalla se muestra dentro de [`MainLayout`](src/app/layouts/main/main.layout.ts): encabezado, menú principal, franja sin conexión y `router-outlet`. Cada opción tiene ícono y nombre, y un botón de hamburguesa abre y cierra el menú en cualquier pantalla. Por debajo de 768 px el menú es una lista bajo el encabezado que empieza cerrada y se cierra al elegir; desde 768 px es una barra lateral que empieza abierta y, contraída, queda angosta con solo los íconos. El cambio es animado, salvo con `prefers-reduced-motion`. El botón y las opciones miden al menos 48 px. Cada módulo agrega su opción a `menuItems` (nombre, ruta y el trazo `d` de un ícono de 24 × 24) y sus rutas como hijas de la ruta `''` en `app.routes.ts`.
+- Las pantallas sin sesión (crear, restablecer y recuperar la contraseña) se muestran dentro de [`AuthLayout`](src/app/layouts/auth/auth.layout.ts): encabezado, franja sin conexión y una tarjeta centrada, sin menú. Sus rutas cuelgan de `auth` en `app.routes.ts`.
+- [`ConnectionStatusService`](src/app/core/connection/connection-status.service.ts) expone `online` como signal. Mientras es falso, el layout muestra [`OfflineNoticeComponent`](src/app/shared/components/molecules/offline-notice/offline-notice.component.ts). Una página, y solo una página, puede usarlo para desactivar Guardar:
 
   ```ts
   // pages/sale-form/sale-form.page.ts
@@ -397,11 +408,29 @@ La aplicación se usa sobre todo desde el celular y necesita conexión (`NFR-UX-
   ```
 
   ```html
-  <button type="submit" [disabled]="!online() || presenter.saving()">Guardar</button>
+  <button type="submit" [disabled]="!online() || saving()">Guardar</button>
   ```
 
 - El navegador puede creer que hay conexión sin llegar al servidor. Si la solicitud falla, llega como `NETWORK_ERROR`, el formulario conserva lo escrito y la pantalla nunca dice "guardado".
 - No hay modo sin conexión: ni service worker ni manifiesto, y nada se guarda en el navegador para enviarlo después. `src/checks/ux/online-only.spec.ts` lo verifica.
+
+## Contraseñas por enlace: módulo `access`
+
+Las pantallas de `FR-ACC-002` y `FR-ACC-009` viven en [`src/app/features/access`](src/app/features/access) y se cargan de forma diferida bajo `/auth` ([plan](../docs/planes/FR-ACC-002-frontend.md)):
+
+| Ruta | Página | Llama a |
+|---|---|---|
+| `/auth/create-password?token=…` | `ResetPasswordPage`, título "Crea tu contraseña" (`FR-ACC-009`) | `POST /api/v1/auth/password-reset` |
+| `/auth/reset-password?token=…` | `ResetPasswordPage`, título "Restablece tu contraseña" | `POST /api/v1/auth/password-reset` |
+| `/auth/forgot-password` | `ForgotPasswordPage` | `POST /api/v1/auth/password-recovery` |
+
+- [`NewPassword`](src/app/features/access/model/new-password.model.ts) tiene las mismas reglas que `NewPasswordValue` del backend: de 8 a 128 caracteres (contados como [puntos de código](../docs/GLOSARIO-TECNICO.md)), con mayúscula, minúscula, número y carácter especial. La página las marca mientras se escribe y el backend las vuelve a revisar.
+- Cada página implementa la vista de su presentador ([`ResetPasswordView`](src/app/features/access/presenters/reset-password/reset-password.view.ts), [`ForgotPasswordView`](src/app/features/access/presenters/forgot-password/forgot-password.view.ts)): valida lo escrito y, al guardar o enviar, le pasa los datos al presentador, que llama al caso de uso y le dice qué mostrar según el código de error.
+- El nombre del negocio en los textos y en el título de la pestaña sale de `APP_ENVIRONMENT`; las rutas solo declaran su título ("Recupera tu contraseña") y `BusinessTitleStrategy` le agrega el nombre.
+- Guardar se activa solo con todas las reglas, las dos contraseñas iguales, sin otro guardado en curso y con conexión.
+- Un enlace usado o vencido (`PASSWORD_LINK_INVALID`, `PASSWORD_LINK_EXPIRED`) muestra el `detail` del backend y ofrece "Pedir un enlace nuevo". Una contraseña rechazada (`PASSWORD_TOO_WEAK`) o una falla de red conservan lo escrito. Un enlace sin `token` se rechaza sin llamar al backend.
+- La URL base de la API es `API_BASE_URL` (`core/http/api-base-url.ts`, `/api/v1` por defecto).
+- Sin `Idempotency-Key`: el contrato no lo pide para estos dos endpoints.
 
 ## Contraseñas: `RawPassword`, consola y almacenamiento del navegador
 

@@ -1,0 +1,9 @@
+:host {
+  display: contents;
+}
+/* Takes the free width when it shares a row, as next to the button of a password field. */
+.app-text-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 48px;
+}

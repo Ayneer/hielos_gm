@@ -1,0 +1,34 @@
+// FR-ACC-002 and FR-ACC-009: the screens of the password link, under /auth. The paths of the
+// links in the emails are fixed by ADR-006: create-password for the initial administrator and
+// reset-password for a recovery.
+
+import { Routes } from '@angular/router';
+import { provideAccessFeature } from './config/access.config';
+import { ForgotPasswordPage } from './pages/forgot-password/forgot-password.page';
+import { ResetPasswordPage } from './pages/reset-password/reset-password.page';
+
+export const accessRoutes: Routes = [
+  {
+    path: '',
+    providers: [provideAccessFeature()],
+    children: [
+      {
+        path: 'create-password',
+        component: ResetPasswordPage,
+        data: { purpose: 'create' },
+        title: 'Crea tu contraseña',
+      },
+      {
+        path: 'reset-password',
+        component: ResetPasswordPage,
+        data: { purpose: 'reset' },
+        title: 'Restablece tu contraseña',
+      },
+      {
+        path: 'forgot-password',
+        component: ForgotPasswordPage,
+        title: 'Recupera tu contraseña',
+      },
+    ],
+  },
+];

@@ -37,9 +37,10 @@ Al planear `FR-ACC-009` quedaron cuatro vacíos:
 
 - El token tiene 256 bits de `SecureRandom` y se escribe en Base64 para URL, sin relleno (43 caracteres). Lo genera `SecureRandomPasswordTokenAdapter` (subproyecto `:password-token`) en `boundedElastic`.
 - Solo se guarda su hash SHA-256 en hexadecimal (`access.password_reset_token.token_hash`), con vencimiento a los 30 minutos y `used_at` vacío. Un token aleatorio de 256 bits no se puede adivinar, así que basta un hash rápido. Argon2id es para contraseñas, que eligen las personas.
-- El enlace es `{APP_PUBLIC_URL}/auth/create-password?token=<token>`. El plan del frontend confirma la ruta.
+- El enlace es `{APP_PUBLIC_URL}/auth/create-password?token=<token>`. El plan del frontend confirma la ruta (confirmada el 2026-12-15, ver abajo).
 - `FR-ACC-009` emite y envía el enlace. `FR-ACC-002` agrega su consumo (`POST /auth/password-reset`) y la recuperación. Por eso el frontend de `FR-ACC-009` espera al backend de `FR-ACC-002`.
 - *Precisión del 2026-12-15 ([FR-ACC-002](../requisitos/01-acceso-sedes.md#fr-acc-002--crear-y-recuperar-contraseña-por-correo), [plan](../planes/FR-ACC-002-backend.md)):* el consumo y la recuperación ya existen. `POST /auth/password-recovery` responde siempre 202 y, si el correo tiene cuenta, envía `{APP_PUBLIC_URL}/auth/reset-password?token=<token>` con el asunto "Restablece tu contraseña de Hielos G&M". Pedir un enlace nuevo o usar uno revoca los demás enlaces sin usar del usuario: su vencimiento pasa a ese instante. El enlace se marca usado con una actualización condicional (`WHERE used_at IS NULL`), así que de dos usos a la vez solo uno guarda la contraseña. Como la recuperación puede pedirse en cualquier momento, `APP_PUBLIC_URL` es obligatoria en todo arranque (`PublicUrlConfiguration`), no solo en una instalación nueva.
+- *Precisión del 2026-12-15 ([FR-ACC-002, frontend](../planes/FR-ACC-002-frontend.md)):* el frontend confirma las rutas. `/auth/create-password?token=…` (`FR-ACC-009`) y `/auth/reset-password?token=…` (`FR-ACC-002`) abren la misma página, `ResetPasswordPage`, con distinto título, y las dos llaman a `POST /auth/password-reset`. `/auth/forgot-password` pide un enlace nuevo con `POST /auth/password-recovery`. Un enlace usado o vencido ofrece "Pedir un enlace nuevo", que lleva a `/auth/forgot-password`.
 
 ### 4. Ambientes `dev`, `qa` y `pdn`
 

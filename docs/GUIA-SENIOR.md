@@ -39,6 +39,8 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
    - [Español y región `es-CO`](#45-español-y-región-es-co)
    - [Contraseñas en el navegador](#46-contraseñas-en-el-navegador)
    - [Diseño para celular y estado de conexión](#47-diseño-para-celular-y-estado-de-conexión)
+   - [Atomic design en los componentes](#48-atomic-design-en-los-componentes)
+   - [Ambientes del frontend al compilar](#49-ambientes-del-frontend-al-compilar)
 5. [Calidad y pruebas](#5-calidad-y-pruebas)
    - [Convenciones como código en el backend: Checkstyle y ArchUnit](#51-convenciones-como-código-en-el-backend-checkstyle-y-archunit)
    - [Convenciones como código en el frontend: ESLint, cspell y Prettier](#52-convenciones-como-código-en-el-frontend-eslint-cspell-y-prettier)
@@ -280,7 +282,7 @@ Fuera del modelo, los casos de uso, adaptadores, handlers y la configuración so
 
 ### 2.6 Administrador inicial y enlaces de contraseña
 
-**Estado:** implementado en el backend (`FR-ACC-009`, [ADR-006](adr/ADR-006-administrador-inicial-y-enlaces.md), [plan](planes/FR-ACC-009-backend.md)): [`InitialAdministratorRunner`](../backend/applications/app-service/src/main/java/co/hielosgm/config/InitialAdministratorRunner.java), [`ProvisionInitialAdministratorUseCase`](../backend/domain/usecase/src/main/java/co/hielosgm/usecase/access/ProvisionInitialAdministratorUseCase.java), [`User`](../backend/domain/model/src/main/java/co/hielosgm/model/access/entity/User.java), [`PasswordResetToken`](../backend/domain/model/src/main/java/co/hielosgm/model/access/entity/PasswordResetToken.java), [`SecureRandomPasswordTokenAdapter`](../backend/infrastructure/driven-adapters/password-token/src/main/java/co/hielosgm/drivenadapter/securerandom/access/SecureRandomPasswordTokenAdapter.java) y las migraciones `V3__create_organization.sql` y `V4__create_access.sql`. Lo prueban las pruebas del modelo, `ProvisionInitialAdministratorUseCaseTests` e `InitialAdministratorTests`. El consumo del enlace y la recuperación llegaron con `FR-ACC-002` ([plan](planes/FR-ACC-002-backend.md)): [`ResetPasswordUseCase`](../backend/domain/usecase/src/main/java/co/hielosgm/usecase/access/ResetPasswordUseCase.java), [`RequestPasswordRecoveryUseCase`](../backend/domain/usecase/src/main/java/co/hielosgm/usecase/access/RequestPasswordRecoveryUseCase.java), [`NewPasswordValue`](../backend/domain/model/src/main/java/co/hielosgm/model/access/value/NewPasswordValue.java), [`AccessRouterRest`](../backend/infrastructure/entry-points/reactive-web/src/main/java/co/hielosgm/entrypoint/api/access/AccessRouterRest.java) y [`AccessHandler`](../backend/infrastructure/entry-points/reactive-web/src/main/java/co/hielosgm/entrypoint/api/access/AccessHandler.java), las primeras rutas HTTP reales del backend. Lo prueban `ResetPasswordUseCaseTests`, `RequestPasswordRecoveryUseCaseTests`, `AccessHandlerTests` y `PasswordResetTests`.
+**Estado:** implementado en el backend (`FR-ACC-009`, [ADR-006](adr/ADR-006-administrador-inicial-y-enlaces.md), [plan](planes/FR-ACC-009-backend.md)): [`InitialAdministratorRunner`](../backend/applications/app-service/src/main/java/co/hielosgm/config/InitialAdministratorRunner.java), [`ProvisionInitialAdministratorUseCase`](../backend/domain/usecase/src/main/java/co/hielosgm/usecase/access/ProvisionInitialAdministratorUseCase.java), [`User`](../backend/domain/model/src/main/java/co/hielosgm/model/access/entity/User.java), [`PasswordResetToken`](../backend/domain/model/src/main/java/co/hielosgm/model/access/entity/PasswordResetToken.java), [`SecureRandomPasswordTokenAdapter`](../backend/infrastructure/driven-adapters/password-token/src/main/java/co/hielosgm/drivenadapter/securerandom/access/SecureRandomPasswordTokenAdapter.java) y las migraciones `V3__create_organization.sql` y `V4__create_access.sql`. Lo prueban las pruebas del modelo, `ProvisionInitialAdministratorUseCaseTests` e `InitialAdministratorTests`. El consumo del enlace y la recuperación llegaron con `FR-ACC-002` ([plan](planes/FR-ACC-002-backend.md)): [`ResetPasswordUseCase`](../backend/domain/usecase/src/main/java/co/hielosgm/usecase/access/ResetPasswordUseCase.java), [`RequestPasswordRecoveryUseCase`](../backend/domain/usecase/src/main/java/co/hielosgm/usecase/access/RequestPasswordRecoveryUseCase.java), [`NewPasswordValue`](../backend/domain/model/src/main/java/co/hielosgm/model/access/value/NewPasswordValue.java), [`AccessRouterRest`](../backend/infrastructure/entry-points/reactive-web/src/main/java/co/hielosgm/entrypoint/api/access/AccessRouterRest.java) y [`AccessHandler`](../backend/infrastructure/entry-points/reactive-web/src/main/java/co/hielosgm/entrypoint/api/access/AccessHandler.java), las primeras rutas HTTP reales del backend. Lo prueban `ResetPasswordUseCaseTests`, `RequestPasswordRecoveryUseCaseTests`, `AccessHandlerTests` y `PasswordResetTests`. Las pantallas llegaron con el frontend de `FR-ACC-002` y `FR-ACC-009` ([plan](planes/FR-ACC-002-frontend.md)): [`ResetPasswordPage`](../frontend/src/app/features/access/pages/reset-password/reset-password.page.ts) para `/auth/create-password` y `/auth/reset-password`, y [`ForgotPasswordPage`](../frontend/src/app/features/access/pages/forgot-password/forgot-password.page.ts) para `/auth/forgot-password`, dentro de `AuthLayout`. Lo prueban sus `*.spec.ts` y `e2e/password-reset.e2e.ts`.
 
 **Qué es.** La [provisión del administrador inicial](GLOSARIO-TECNICO.md): cuando la aplicación arranca sobre una base sin administrador, crea la organización, el usuario Administrador **sin contraseña**, su rol y un enlace para que él mismo cree la contraseña, y se lo envía por correo.
 
@@ -293,6 +295,7 @@ Fuera del modelo, los casos de uso, adaptadores, handlers y la configuración so
 - **Usar el enlace (`FR-ACC-002`).** `POST /auth/password-reset` calcula el SHA-256 del token recibido, busca el enlace y le pide a `PasswordResetToken.markUsedIfStillValid(now)` que diga si sirve: usado da `PASSWORD_LINK_INVALID` y vencido `PASSWORD_LINK_EXPIRED`. Luego `NewPasswordValue` aplica la [política de contraseñas](GLOSARIO-TECNICO.md) antes de escribir nada, así que una contraseña débil no gasta el enlace.
 - **Un solo uso, también con dos clics a la vez.** El enlace se marca con una [actualización condicional](GLOSARIO-TECNICO.md) (`UPDATE ... WHERE used_at IS NULL`). Si dos solicitudes llegan juntas, PostgreSQL hace esperar a la segunda y, cuando la primera confirma, la condición ya no se cumple: la segunda no cambia nada y responde `PASSWORD_LINK_INVALID`.
 - **Recuperación.** `POST /auth/password-recovery` responde 202 siempre, para evitar la [enumeración de usuarios](GLOSARIO-TECNICO.md). Si el correo tiene cuenta, [revoca](GLOSARIO-TECNICO.md) sus enlaces sin usar y envía uno nuevo a `/auth/reset-password`. El administrador con el primer enlace vencido usa este mismo camino.
+- **En la pantalla.** [`NewPassword`](../frontend/src/app/features/access/model/new-password.model.ts) repite las reglas de `NewPasswordValue` (contando [puntos de código](GLOSARIO-TECNICO.md), como Java) y la lista se marca mientras se escribe. Guardar espera todas las reglas, la confirmación igual y conexión. Un enlace usado o vencido muestra el mensaje del backend y ofrece pedir uno nuevo; una falla de red conserva lo escrito.
 - La auditoría registra `access.reset-password` solo cuando el usuario pasa de `PENDING_PASSWORD` a `ACTIVE`: la contraseña nunca se audita y en un cambio de contraseña no cambia ningún otro campo.
 
 **Por qué al arrancar y no con un endpoint o una migración.** Un endpoint de instalación es una puerta sin autenticación que hay que cerrar después. Una migración SQL no puede enviar correos ni leer el correo del administrador sin dejarlo en el repositorio. Al arrancar no se expone nada y el flujo es el mismo en `dev`, `qa` y `pdn`.
@@ -521,21 +524,26 @@ El servicio HTTP pasa la clave en el `HttpContext` con `withIdempotencyKey(key)`
 
 **Cómo funciona aquí.** Siguiendo una lista de ventas:
 
-1. `pages/sale-list.page.ts`: componente de ruta con la plantilla; solo muestra el estado de su presentador.
-2. `presenters/sale-list.presenter.ts`: estado de la pantalla con `signal` y sus acciones, **sin plantilla**.
-3. `use-cases/register-sale.use-case.ts`: una acción del usuario; genera la clave de idempotencia.
-4. `interfaces/sales.service.interface.ts`: el contrato `SalesService` como **clase abstracta**. Es el equivalente del puerto de salida.
-5. `services/sales-http.service.ts`: la implementación real con `HttpClient`.
-6. `config/sales.config.ts`: `provideSalesFeature()` es el **único** lugar que dice "`SalesService` se implementa con `SalesHttpService`".
-7. `components/sale-card.component.ts` recibe un solo objeto inmutable `SaleCardArgs` y emite eventos; no llama casos de uso ni servicios.
+1. `pages/sale-list/sale-list.page.ts`: componente de ruta con su plantilla en `sale-list.page.html`. Guarda el estado de la pantalla con `signal`, **valida mientras el usuario escribe** con el `model` del módulo e implementa la vista de su presentador.
+2. `presenters/sale-list/sale-list.view.ts`: la interfaz `SaleListView`, con lo que el presentador puede pedirle a la página (`showSaving`, `showSaved`, `showError`).
+3. `presenters/sale-list/sale-list.presenter.ts`: **sin plantilla**. La página lo crea pasándose a sí misma (`new SaleListPresenter(this)`); recibe solo los datos que se envían, llama al caso de uso, decide por el código de error y llama a los métodos de la vista.
+4. `use-cases/register-sale.use-case.ts`: una acción del usuario; genera la clave de idempotencia.
+5. `interfaces/sales.service.interface.ts`: el contrato `SalesService` como **clase abstracta**. Es el equivalente del puerto de salida.
+6. `services/sales-http.service.ts`: la implementación real con `HttpClient`.
+7. `config/sales.config.ts`: `provideSalesFeature()` es el **único** lugar que dice "`SalesService` se implementa con `SalesHttpService`".
+8. `components/organisms/sale-card/sale-card.component.ts` recibe un solo objeto inmutable `SaleCardArgs` y emite eventos; no llama casos de uso ni servicios. Se arma con átomos y moléculas de `shared` ([4.8](#48-atomic-design-en-los-componentes)).
 
 **Por qué clase abstracta y no `interface` de TypeScript.** Las interfaces de TypeScript desaparecen al compilar, así que Angular no puede usarlas como token de inyección. Una clase abstracta sí existe en tiempo de ejecución.
 
-**Por qué no el estilo por defecto (componentes que llaman servicios).** La lógica termina dentro de los componentes y solo se puede probar renderizando. Separar presentador y página permite probar la lógica de pantalla con Jest, sin DOM.
+**Por qué no el estilo por defecto (componentes que llaman servicios).** La lógica termina dentro de los componentes y solo se puede probar renderizando. Separar presentador y página permite probar la comunicación con el backend y el manejo de errores con Jest, sin DOM, con un doble de la vista.
 
-> **Dilo así:** "En el frontend, la página solo pinta; el presentador tiene el estado con signals, los casos de uso tienen las acciones y dependen de contratos abstractos, y un único archivo de configuración enlaza el contrato con la implementación HTTP. Así probamos toda la lógica sin renderizar y con dobles de los contratos."
+**Por qué la vista pasiva (revisión del responsable, 2026-12-16).** El presentador no conoce la plantilla: solo llama a métodos de una interfaz. La validación mientras se escribe es de la pantalla, así que vive en la página; al presentador solo llega lo que se envía. Es el patrón que el responsable ya usa en otros proyectos ([ADR-001](adr/ADR-001-arquitectura-base.md#frontend), precisión del 2026-12-16). El presentador no es `@Injectable`: obtiene su caso de uso con `inject()`, que funciona porque la página lo crea dentro de su contexto de inyección.
 
-**Conceptos clave:** patrón presentador (MVP), *smart* frente a *dumb components*, `InjectionToken`, inyección de dependencias de Angular, signals, inmutabilidad de entradas.
+**Una carpeta por pieza.** Cada página, presentador, componente y layout vive en una carpeta con su nombre, con su `.html`, su `.scss` y su prueba; nunca con la plantilla dentro del `.ts`. ESLint lo verifica.
+
+> **Dilo así:** "En el frontend usamos MVP con vista pasiva: la página guarda el estado, valida lo que el usuario escribe e implementa una interfaz de vista; el presentador llama a los casos de uso, decide por el código de error y le dice a la página qué mostrar. Los casos de uso dependen de contratos abstractos y un único archivo de configuración enlaza el contrato con la implementación HTTP."
+
+**Conceptos clave:** patrón presentador (MVP), vista pasiva, *smart* frente a *dumb components*, `InjectionToken`, inyección de dependencias de Angular, signals, inmutabilidad de entradas.
 
 ### 4.3 Jest en lugar de Vitest
 
@@ -579,7 +587,7 @@ El servicio HTTP pasa la clave en el `HttpContext` con `withIdempotencyKey(key)`
 
 ### 4.6 Contraseñas en el navegador
 
-**Estado:** implementado (`NFR-SEC-001`, [plan](planes/NFR-SEC-001-frontend.md)): [`RawPassword`](../frontend/src/app/features/access/model/raw-password.model.ts), las reglas `no-console`, `no-restricted-globals` y `no-restricted-properties` de [`eslint.config.js`](../frontend/eslint.config.js) y el ayudante [`e2e/support/browser-storage.ts`](../frontend/e2e/support/browser-storage.ts). Lo prueban `raw-password.model.spec.ts`, `src/checks/security/password-handling.spec.ts` y `e2e/browser-storage.e2e.ts`. Las pantallas con contraseña llegan con `FR-ACC-001` y `FR-ACC-002`.
+**Estado:** implementado (`NFR-SEC-001`, [plan](planes/NFR-SEC-001-frontend.md)): [`RawPassword`](../frontend/src/app/features/access/model/raw-password.model.ts), las reglas `no-console`, `no-restricted-globals` y `no-restricted-properties` de [`eslint.config.js`](../frontend/eslint.config.js) y el ayudante [`e2e/support/browser-storage.ts`](../frontend/e2e/support/browser-storage.ts). Lo prueban `raw-password.model.spec.ts`, `src/checks/security/password-handling.spec.ts` y `e2e/browser-storage.e2e.ts`. Las primeras pantallas con contraseña llegaron con `FR-ACC-002` ([plan](planes/FR-ACC-002-frontend.md)): `PasswordsHttpService` es el único que llama a `reveal()`, y `e2e/password-reset.e2e.ts` comprueba que la contraseña no queda en el navegador. El inicio de sesión llega con `FR-ACC-001`.
 
 **Qué es.** El backend nunca guarda la contraseña ([2.4](#24-contraseñas-argon2id-y-logs-sin-secretos)), pero antes de llegar allá pasa por el navegador. Ahí hay dos fugas típicas: dejarla en el [almacenamiento del navegador](GLOSARIO-TECNICO.md) y escribirla en la consola.
 
@@ -600,7 +608,7 @@ El servicio HTTP pasa la clave en el `HttpContext` con `withIdempotencyKey(key)`
 
 ### 4.7 Diseño para celular y estado de conexión
 
-**Estado:** implementado (`NFR-UX-003`, [plan](planes/NFR-UX-003-frontend.md)): [`MainLayout`](../frontend/src/app/layouts/main.layout.ts), [`ConnectionStatusService`](../frontend/src/app/core/connection/connection-status.service.ts) y [`OfflineNoticeComponent`](../frontend/src/app/shared/components/offline-notice.component.ts). Lo prueban sus `*.spec.ts`, `app.spec.ts`, `src/checks/ux/online-only.spec.ts` y `e2e/mobile-online.e2e.ts`. Las pantallas de venta, pago y consulta traen su propia prueba en celular con sus requisitos funcionales.
+**Estado:** implementado (`NFR-UX-003`, [plan](planes/NFR-UX-003-frontend.md)): [`MainLayout`](../frontend/src/app/layouts/main/main.layout.ts), [`ConnectionStatusService`](../frontend/src/app/core/connection/connection-status.service.ts) y [`OfflineNoticeComponent`](../frontend/src/app/shared/components/molecules/offline-notice/offline-notice.component.ts). Lo prueban sus `*.spec.ts`, `app.spec.ts`, `src/checks/ux/online-only.spec.ts` y `e2e/mobile-online.e2e.ts`. Las pantallas de venta, pago y consulta traen su propia prueba en celular con sus requisitos funcionales.
 
 **Qué es.** El negocio vende desde el celular y el MVP necesita conexión (SPEC). El [layout](GLOSARIO-TECNICO.md) es el marco de toda pantalla: encabezado, menú principal, franja sin conexión y el contenido de la ruta. Es un [diseño adaptable](GLOSARIO-TECNICO.md) que se piensa primero para el celular.
 
@@ -621,6 +629,46 @@ El servicio HTTP pasa la clave en el `HttpContext` con `withIdempotencyKey(key)`
 > **Dilo así:** "La interfaz se diseña primero para el celular: botón de hamburguesa que abre y cierra el menú, lista desplegable en celular y barra lateral desde 768 px, con áreas táctiles de 48 px. Un servicio expone el estado de conexión como signal, el layout avisa mientras no hay red y nada se da por guardado sin la respuesta del servidor. No hay modo sin conexión: es una decisión de alcance, no un olvido."
 
 **Conceptos clave:** diseño primero para celular, puntos de quiebre, área táctil mínima, barra lateral contraída a íconos, `prefers-reduced-motion`, `navigator.onLine` y sus límites, región viva (`aria-live`), por qué un modo sin conexión es un problema de sincronización.
+
+### 4.8 Atomic design en los componentes
+
+**Estado:** implementado ([ADR-008](adr/ADR-008-atomic-design-frontend.md), con el frontend de `FR-ACC-002`, [plan](planes/FR-ACC-002-frontend.md)): los átomos [`AlertComponent`](../frontend/src/app/shared/components/atoms/alert/alert.component.ts), [`ButtonComponent`](../frontend/src/app/shared/components/atoms/button/button.component.ts) y [`TextInputComponent`](../frontend/src/app/shared/components/atoms/text-input/text-input.component.ts); las moléculas [`FormFieldComponent`](../frontend/src/app/shared/components/molecules/form-field/form-field.component.ts), [`PasswordFieldComponent`](../frontend/src/app/shared/components/molecules/password-field/password-field.component.ts) y `OfflineNoticeComponent`; los organismos de `access` (`PasswordRulesComponent`, `ResetPasswordFormComponent`, `ForgotPasswordFormComponent`), y las reglas de `eslint.config.js`. Lo prueban sus `*.spec.ts`, `layer-naming.spec.ts` y `module-boundaries.spec.ts`.
+
+**Qué es.** [Atomic design](GLOSARIO-TECNICO.md) arma la interfaz en cinco niveles, cada uno con los de abajo: [átomos](GLOSARIO-TECNICO.md) (un botón), [moléculas](GLOSARIO-TECNICO.md) (un campo con su etiqueta y su error), [organismos](GLOSARIO-TECNICO.md) (un formulario completo), [plantillas](GLOSARIO-TECNICO.md) (los layouts) y páginas.
+
+**Cómo funciona aquí.**
+- Átomos y moléculas viven solo en `shared/components`, porque no conocen ningún módulo. Un organismo que usa el modelo de un módulo vive en `features/<module>/components/organisms`; uno genérico, en `shared/components/organisms`. El criterio es **de quién sabe** la pieza: `shared` no puede importar `features`.
+- Cada componente recibe un solo objeto `Args` y emite eventos ([4.2](#42-clean-architecture-en-el-frontend)). El estado sigue en la página: un campo muestra el valor que recibe y avisa cada cambio.
+- Lo transversal se resuelve una vez: el botón mide 48 px ([4.7](#47-diseño-para-celular-y-estado-de-conexión)) y muestra "Guardando…" mientras su acción está en curso; un aviso de error tiene `role="alert"`; un campo con error enlaza su mensaje con `aria-describedby`; el campo de contraseña tiene su botón para mostrarla.
+- ESLint verifica las carpetas y que ningún nivel use uno superior. Dentro de un mismo nivel no lo distingue; eso queda para la revisión de código.
+
+**Por qué no los cinco niveles dentro de cada módulo.** Un átomo o una molécula casi nunca necesita el modelo de un módulo; esas carpetas quedarían vacías o repetirían piezas de `shared`.
+
+**Por qué los layouts no se renombran a `templates`.** Ya son la plantilla de atomic design, y en Angular "template" es también el HTML de un componente; renombrar solo confundiría.
+
+> **Dilo así:** "Los componentes siguen atomic design: átomos y moléculas genéricos en `shared`, organismos en el módulo que conocen y los layouts como plantillas. Cada nivel solo usa los de abajo, y ESLint lo verifica. Así un botón o un campo accesible y de tamaño táctil se hace una vez y todas las pantallas lo reutilizan."
+
+**Conceptos clave:** atomic design (Brad Frost), composición de componentes, componentes de presentación, sistema de diseño, accesibilidad (`aria-describedby`, `role="alert"`, `aria-pressed`), dependencias dirigidas entre niveles.
+
+### 4.9 Ambientes del frontend al compilar
+
+**Estado:** implementado con el frontend de `FR-ACC-002` (revisión del responsable, 2026-12-16, [plan](planes/FR-ACC-002-frontend.md)): [`APP_ENVIRONMENT`](../frontend/src/app/core/config/app-environment.ts), los [archivos de entorno](../frontend/src/app/core/config/environments/environment.ts) y [`BusinessTitleStrategy`](../frontend/src/app/core/config/business-title.strategy.ts). Lo prueban sus `*.spec.ts`, los de las páginas y layouts y `module-boundaries.spec.ts`.
+
+**Qué es.** Un [archivo de entorno](GLOSARIO-TECNICO.md) por [ambiente](GLOSARIO-TECNICO.md) (`dev`, `qa`, `pdn`) con los valores que cambian entre ellos, como el nombre del negocio. Angular elige cuál incluir al compilar.
+
+**Cómo funciona aquí.**
+- `core/config/environments/environment.ts` es el de `dev` (`ng serve` y las pruebas); `angular.json` lo reemplaza con `environment.qa.ts` en `ng build --configuration qa` y con `environment.pdn.ts` en `ng build --configuration production`.
+- El código nunca importa el archivo: inyecta `APP_ENVIRONMENT`, que por defecto lo entrega. Así una prueba puede dar otro nombre del negocio y comprobar que la pantalla no lo tiene escrito a mano.
+- Layouts y páginas muestran `businessName`; `BusinessTitleStrategy` lo agrega al título de cada ruta en la pestaña (`Recupera tu contraseña · Hielos G&M`).
+- Solo `pages`, `layouts` y `core` pueden usar `core/config`; ESLint lo verifica.
+
+**Por qué al compilar y no un archivo que se lee al arrancar.** Es lo que trae Angular, no agrega una solicitud antes de mostrar la pantalla y no hay secretos que proteger: todo lo del frontend llega al navegador. La contra es que cambiar un valor exige compilar de nuevo; si un día se necesita cambiarlo sin compilar, se evalúa un `config.json` en el despliegue.
+
+**Limitación.** El `<title>` estático de `index.html` sigue diciendo "Hielos G&M" hasta que termina la primera navegación; `index.html` no pasa por los archivos de entorno.
+
+> **Dilo así:** "Los valores por ambiente del frontend están en archivos de entorno que Angular cambia al compilar con `fileReplacements`. El código los lee por un `InjectionToken`, así las pruebas pueden cambiarlos, y ninguna plantilla tiene el nombre del negocio escrito a mano."
+
+**Conceptos clave:** `fileReplacements`, configuraciones de build de Angular, `InjectionToken` con `factory`, `TitleStrategy`, configuración en tiempo de compilación frente a tiempo de ejecución.
 
 ---
 

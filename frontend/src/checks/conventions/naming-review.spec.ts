@@ -47,7 +47,7 @@ export function orderHeaders(idempotencyKey: string): Record<string, string> {
   return { 'Idempotency-Key': idempotencyKey };
 }
 
-@Component({ selector: 'app-order-summary', template: '' })
+@Component({ selector: 'app-order-summary', templateUrl: './order-summary.html' })
 export class OrderSummaryComponent {
   readonly totalAmount = signal(0);
 }
@@ -127,7 +127,7 @@ describe('NFR-MNT-001 naming and language review', () => {
   it('NFR-MNT-001 rejects a component selector without the app prefix', async () => {
     const source = [
       "import { Component } from '@angular/core';",
-      "@Component({ selector: 'sale-form', template: '' })",
+      "@Component({ selector: 'sale-form', templateUrl: './sale-form.html' })",
       'export class SaleFormComponent {}',
     ].join('\n');
 

@@ -1,0 +1,8 @@
+<div
+  class="alert mb-0"
+  [class]="'alert-' + args().tone"
+  [class.app-alert-strip]="args().strip"
+  [attr.role]="role()"
+>
+  <ng-content />
+</div>
