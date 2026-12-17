@@ -17,6 +17,7 @@ Los términos técnicos se definen en el [glosario técnico](../GLOSARIO-TECNICO
 | [ADR-007](ADR-007-modelo-por-tipo-de-pieza.md) | Modelo del backend segmentado por tipo de pieza (`entity`, `value`, `enums`, `exception`, `gateways/repository`, `gateways/service`) | aceptado | 2026-12-15 |
 | [ADR-008](ADR-008-atomic-design-frontend.md) | Componentes del frontend con atomic design (precisa la parte frontend de la sección 2 de ADR-001) | aceptado | 2026-12-15 |
 | [ADR-009](ADR-009-autenticacion-y-sesion.md) | Autenticación y sesión con token opaco en cookie | aceptado | 2026-12-17 |
+| [ADR-010](ADR-010-sobre-de-respuesta.md) | Sobre de las respuestas exitosas de la API (`data` y `meta`) | aceptado | 2026-12-17 |
 
 ADR pendientes:
 

@@ -73,12 +73,12 @@ class SignInTests {
                 .expectCookie().path(COOKIE, "/api")
                 .expectCookie().maxAge(COOKIE, Duration.ofHours(24))
                 .expectBody()
-                .jsonPath("$.user.name").isEqualTo("Ana Gómez")
-                .jsonPath("$.user.email").isEqualTo(EMAIL)
-                .jsonPath("$.roles.length()").isEqualTo(1)
-                .jsonPath("$.roles[0].name").isEqualTo("ADMINISTRATOR")
-                .jsonPath("$.roles[0].scope").isEqualTo("ORGANIZATION")
-                .jsonPath("$.expiresAt").value(String.class, expiresAt -> assertThat(expiresAt).endsWith("-05:00"))
+                .jsonPath("$.data.user.name").isEqualTo("Ana Gómez")
+                .jsonPath("$.data.user.email").isEqualTo(EMAIL)
+                .jsonPath("$.data.roles.length()").isEqualTo(1)
+                .jsonPath("$.data.roles[0].name").isEqualTo("ADMINISTRATOR")
+                .jsonPath("$.data.roles[0].scope").isEqualTo("ORGANIZATION")
+                .jsonPath("$.data.expiresAt").value(String.class, expiresAt -> assertThat(expiresAt).endsWith("-05:00"))
                 .returnResult();
 
         String token = cookieValue(result);

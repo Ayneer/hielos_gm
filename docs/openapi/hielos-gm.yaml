@@ -4,7 +4,10 @@ info:
   version: 0.1.0
   description: >-
     Contrato HTTP entre el frontend y el backend de Hielos G&M (ADR-001, sección 3).
-    Cada endpoint se describe aquí antes de implementarse.
+    Cada endpoint se describe aquí antes de implementarse. Toda respuesta exitosa con cuerpo va
+    dentro de un sobre con la llave data: un objeto para un recurso, un arreglo para una colección;
+    una colección paginada agrega meta. Los errores son Problem Details sin sobre y las respuestas sin
+    cuerpo (202, 204) no lo llevan (ADR-010).
 servers:
   - url: /api/v1
 paths:
@@ -95,8 +98,8 @@ paths:
       responses:
         '200':
           description: >-
-            Sesión abierta. La cookie HGM_SESSION lleva el token; el cuerpo trae el usuario, sus roles
-            activos y el vencimiento de la sesión.
+            Sesión abierta. La cookie HGM_SESSION lleva el token; el cuerpo trae en data el usuario, sus
+            roles activos y el vencimiento de la sesión (ADR-010).
           headers:
             Set-Cookie:
               description: >-
@@ -107,7 +110,11 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SignInResponse'
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SignInResponse'
         '400':
           $ref: '#/components/responses/InvalidRequest'
         '401':

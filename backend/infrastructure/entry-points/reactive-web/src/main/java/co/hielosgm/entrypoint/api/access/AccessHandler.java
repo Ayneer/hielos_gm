@@ -4,6 +4,7 @@ import co.hielosgm.entrypoint.api.access.request.PasswordRecoveryRequest;
 import co.hielosgm.entrypoint.api.access.request.PasswordResetRequest;
 import co.hielosgm.entrypoint.api.access.request.SignInRequest;
 import co.hielosgm.entrypoint.api.access.response.SignInResponse;
+import co.hielosgm.entrypoint.api.shared.ApiResponse;
 import co.hielosgm.model.access.entity.Session;
 import co.hielosgm.model.access.value.EmailAddressValue;
 import co.hielosgm.model.access.value.RawPasswordValue;
@@ -71,9 +72,9 @@ public class AccessHandler {
     }
 
     /**
-     * FR-ACC-001: signs in and answers 200 with the user, the roles and the expiry, and the token of the
-     * session in the cookie {@value #SESSION_COOKIE}. A body without a valid email or without a password
-     * is a malformed request.
+     * FR-ACC-001: signs in and answers 200 with the user, the roles and the expiry in {@code data}
+     * (ADR-010), and the token of the session in the cookie {@value #SESSION_COOKIE}. A body without a
+     * valid email or without a password is a malformed request.
      */
     public Mono<ServerResponse> signIn(ServerRequest request) {
         return request.bodyToMono(SignInRequest.class)
@@ -84,7 +85,7 @@ public class AccessHandler {
                 .flatMap(signInUseCase::execute)
                 .flatMap(result -> ServerResponse.ok()
                         .cookie(sessionCookie(result.token()))
-                        .bodyValue(SignInResponse.from(result)));
+                        .bodyValue(ApiResponse.of(SignInResponse.from(result))));
     }
 
     /**

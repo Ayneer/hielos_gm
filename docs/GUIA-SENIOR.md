@@ -23,6 +23,7 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
    - [Errores de la API: Problem Details y códigos estables](#25-errores-de-la-api-problem-details-y-códigos-estables)
    - [Administrador inicial y enlaces de contraseña](#26-administrador-inicial-y-enlaces-de-contraseña)
    - [Inicio de sesión: token opaco en cookie `HttpOnly`](#27-inicio-de-sesión-token-opaco-en-cookie-httponly)
+   - [Sobre de las respuestas: `data` y `meta`](#28-sobre-de-las-respuestas-data-y-meta)
 3. [Datos](#3-datos)
    - [PostgreSQL](#31-postgresql)
    - [R2DBC](#32-r2dbc)
@@ -336,6 +337,29 @@ Fuera del modelo, los casos de uso, adaptadores, handlers y la configuración so
 > **Dilo así:** "Al iniciar sesión generamos un token aleatorio de 256 bits, lo mandamos en una cookie HttpOnly, Secure y SameSite=Strict, y guardamos solo su SHA-256 con 24 horas de vigencia. No usamos JWT porque necesitamos revocar al instante al cerrar sesión o inhabilitar a alguien, y en un monolito buscar la sesión por índice cuesta casi nada. Un rechazo es siempre el mismo 401, con el mismo tiempo, para no revelar qué correos tienen cuenta."
 
 **Conceptos clave:** token opaco frente a JWT, revocación inmediata, cookie `HttpOnly`/`Secure`/`SameSite`, CSRF, enumeración de usuarios, ataque de tiempo, hash rápido para secretos aleatorios, sesión con vencimiento.
+
+---
+
+### 2.8 Sobre de las respuestas: `data` y `meta`
+
+**Estado:** decidido en [ADR-010](adr/ADR-010-sobre-de-respuesta.md) e implementado ([plan](planes/FR-ACC-001-backend.md)): [`ApiResponse`](../backend/infrastructure/entry-points/reactive-web/src/main/java/co/hielosgm/entrypoint/api/shared/ApiResponse.java) en el backend, con `POST /auth/login` como primera ruta, y [`ApiResponse<T>` y `unwrapData()`](../frontend/src/app/core/http/api-response.ts) en el frontend. Lo prueban `ApiResponseTests`, `AccessHandlerTests`, `SignInTests` y `api-response.spec.ts`.
+
+**Qué es.** Toda respuesta exitosa con cuerpo llega dentro de un objeto con la llave `data`. Es el [sobre de respuesta](GLOSARIO-TECNICO.md): `{ "data": { … } }` para un recurso y `{ "data": [ … ] }` para una colección. Una colección paginada agrega `meta` con la página y el total.
+
+**Cómo funciona aquí.**
+- En el backend, cada `Handler` responde `ApiResponse.of(<Response>)`. Los `*Response` de cada módulo no saben del sobre.
+- En el frontend, cada `*-http.service.ts` aplica `unwrapData()` antes de su mapper, así que los mappers, los casos de uso y las pantallas trabajan con el recurso, no con el sobre.
+- Los errores siguen siendo Problem Details sin sobre ([2.5](#25-errores-de-la-api-problem-details-y-códigos-estables)), y un 202 o un 204 siguen sin cuerpo.
+
+**Por qué un sobre.** Deja un lugar fijo para lo que no es el recurso, como la paginación, sin cambiar el contrato de quien ya lee `data`. Decidirlo con el primer endpoint con cuerpo evita tener que cambiar todos después.
+
+**Por qué `data` tiene la forma del recurso.** Si `data` fuera siempre un arreglo, cada recurso se leería con `data[0]`, y el tipo dejaría de decir si la ruta devuelve uno o varios. El servicio ya sabe qué espera: `ApiResponse<SignInDto>` o `ApiResponse<SaleDto[]>`.
+
+**Por qué sin `success`, `status` ni `api`.** Repiten el código HTTP y la ruta `/api/v1`. Dos datos que dicen lo mismo terminan contradiciéndose, y el cliente no sabría a cuál creer.
+
+> **Dilo así:** "Las respuestas exitosas vienen en un sobre con `data`, que es un objeto o un arreglo según la ruta, y `meta` cuando hay paginación. Los errores siguen el estándar Problem Details sin sobre, y no repetimos en el cuerpo lo que ya dice HTTP."
+
+**Conceptos clave:** sobre de respuesta, `data` y `meta`, paginación, Problem Details, no duplicar el código de estado.
 
 ---
 

@@ -430,6 +430,7 @@ Las pantallas de `FR-ACC-002` y `FR-ACC-009` viven en [`src/app/features/access`
 - Guardar se activa solo con todas las reglas, las dos contraseñas iguales, sin otro guardado en curso y con conexión.
 - Un enlace usado o vencido (`PASSWORD_LINK_INVALID`, `PASSWORD_LINK_EXPIRED`) muestra el `detail` del backend y ofrece "Pedir un enlace nuevo". Una contraseña rechazada (`PASSWORD_TOO_WEAK`) o una falla de red conservan lo escrito. Un enlace sin `token` se rechaza sin llamar al backend.
 - La URL base de la API es `API_BASE_URL` (`core/http/api-base-url.ts`, `/api/v1` por defecto).
+- Toda respuesta exitosa con cuerpo llega en el sobre `{ data }` ([ADR-010](../docs/adr/ADR-010-sobre-de-respuesta.md)); el servicio HTTP la desenvuelve con `unwrapData()` de `core/http/api-response.ts` antes de su mapper. Los dos endpoints de contraseña responden 202 sin cuerpo, así que no lo usan.
 - Sin `Idempotency-Key`: el contrato no lo pide para estos dos endpoints.
 
 ## Contraseñas: `RawPassword`, consola y almacenamiento del navegador
