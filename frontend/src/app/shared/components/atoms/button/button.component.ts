@@ -15,4 +15,8 @@ export class ButtonComponent {
   protected readonly label = computed(() =>
     this.args().busy && this.args().busyLabel ? this.args().busyLabel : this.args().label,
   );
+
+  protected press(): void {
+    this.pressed.emit();
+  }
 }

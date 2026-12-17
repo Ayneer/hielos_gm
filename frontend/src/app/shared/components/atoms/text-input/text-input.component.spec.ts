@@ -65,4 +65,14 @@ describe('FR-ACC-002 TextInputComponent', () => {
     expect(input.hasAttribute('aria-describedby')).toBe(false);
     expect(input.hasAttribute('autocomplete')).toBe(false);
   });
+
+  it('FR-ACC-001 leaves room for a button at the end only when told', () => {
+    expect(render({ id: 'email', type: 'email', value: '' }).input.classList).not.toContain(
+      'app-text-input-end-button',
+    );
+
+    const { input } = render({ id: 'password', type: 'password', value: '', endButton: true });
+
+    expect(input.classList).toContain('app-text-input-end-button');
+  });
 });

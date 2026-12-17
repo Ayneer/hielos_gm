@@ -1,0 +1,22 @@
+<button
+  type="button"
+  class="btn app-icon-button"
+  [disabled]="args().disabled ?? false"
+  [attr.aria-label]="args().accessibleName"
+  [attr.aria-pressed]="args().pressed === undefined ? null : args().pressed"
+  [attr.aria-controls]="args().controls ?? null"
+  (click)="press()"
+>
+  <svg
+    class="app-icon-button-icon"
+    viewBox="0 0 24 24"
+    width="24"
+    height="24"
+    aria-hidden="true"
+    focusable="false"
+  >
+    @for (path of paths(); track path) {
+      <path [attr.d]="path" />
+    }
+  </svg>
+</button>

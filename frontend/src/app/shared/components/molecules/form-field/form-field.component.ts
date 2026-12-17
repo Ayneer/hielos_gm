@@ -23,4 +23,8 @@ export class FormFieldComponent {
     invalid: Boolean(this.args().error),
     describedBy: this.args().error ? this.errorId() : null,
   }));
+
+  protected changeValue(value: string): void {
+    this.valueChange.emit(value);
+  }
 }

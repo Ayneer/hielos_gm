@@ -170,7 +170,7 @@ Orden: 12 · Depende de: NFR-MNT-002
 **Frontend** · [x] hecho
 - No guarda ni registra la contraseña.
 - Pruebas: La contraseña no queda en el almacenamiento del navegador.
-- Nota: la contraseña viaja como `RawPassword` (`features/access/model`), que se imprime y se convierte a JSON como `***`. ESLint prohíbe la consola en `src/app` y el almacenamiento del navegador fuera de `core/storage/` ([ADR-001, sección 2](../adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture)). El ayudante `e2e/support/browser-storage.ts` lee todo el almacenamiento del navegador; hoy prueba que la aplicación lo deja vacío, y [FR-ACC-001](01-acceso-sedes.md#fr-acc-001--inicio-de-sesión) y [FR-ACC-002](01-acceso-sedes.md#fr-acc-002--crear-y-recuperar-contraseña-por-correo) lo reutilizan con sus formularios ([plan](../planes/NFR-SEC-001-frontend.md)).
+- Nota: la contraseña viaja como `RawPassword` (`features/access/shared/model`), que se imprime y se convierte a JSON como `***`. ESLint prohíbe la consola en `src/app` y el almacenamiento del navegador fuera de `core/storage/` ([ADR-001, sección 2](../adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture)). El ayudante `e2e/support/browser-storage.ts` lee todo el almacenamiento del navegador; hoy prueba que la aplicación lo deja vacío, y [FR-ACC-001](01-acceso-sedes.md#fr-acc-001--inicio-de-sesión) y [FR-ACC-002](01-acceso-sedes.md#fr-acc-002--crear-y-recuperar-contraseña-por-correo) lo reutilizan con sus formularios ([plan](../planes/NFR-SEC-001-frontend.md)).
 
 ## NFR-SEC-004 · Trazabilidad de acciones
 

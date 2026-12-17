@@ -2,7 +2,7 @@
 
 **Estado:** aceptado  
 **Fecha:** 2026-12-15  
-**Cambios:** 2026-12-16, cada componente, página, presentador y layout vive en su propia carpeta y tiene su plantilla y sus estilos en archivos aparte (sección 1, revisión del responsable).  
+**Cambios:** 2026-12-16, cada componente, página, presentador y layout vive en su propia carpeta y tiene su plantilla y sus estilos en archivos aparte (sección 1, revisión del responsable). 2026-12-17, se agrega el átomo `IconButtonComponent`, que `PasswordFieldComponent` usa como ícono de ojo al final del campo (pedido del responsable, plan de [FR-ACC-001, frontend](../planes/FR-ACC-001-frontend.md)). 2026-12-17, los organismos de un módulo viven en la carpeta de su página o en el `shared` del módulo, y los eventos de las plantillas solo llaman a un método del componente (revisión del responsable, [plan del cambio](../planes/REFACTOR-frontend-page-folders.md)).  
 **Precisa:** [ADR-001, sección 2, frontend](ADR-001-arquitectura-base.md#frontend): las carpetas `shared/components` y `features/<module>/components`, y la regla de dependencias que las verifica.  
 **Requisitos relacionados:** [NFR-MNT-001](../requisitos/00-no-funcionales.md#nfr-mnt-001--idioma-técnico-y-de-documentación), [NFR-MNT-002](../requisitos/00-no-funcionales.md#nfr-mnt-002--módulos-con-límites-de-dominio-claros), [NFR-UX-003](../requisitos/00-no-funcionales.md#nfr-ux-003--diseño-para-celular-y-con-conexión), [FR-ACC-002](../requisitos/01-acceso-sedes.md#fr-acc-002--crear-y-recuperar-contraseña-por-correo)
 
@@ -18,17 +18,18 @@ Hasta [FR-ACC-002](../requisitos/01-acceso-sedes.md#fr-acc-002--crear-y-recupera
 
 | Nivel | Qué es | Dónde vive | Ejemplos |
 |---|---|---|---|
-| [Átomo](../GLOSARIO-TECNICO.md) | La pieza visual mínima, que no se divide más | `shared/components/atoms/` | `AlertComponent`, `ButtonComponent`, `TextInputComponent` |
+| [Átomo](../GLOSARIO-TECNICO.md) | La pieza visual mínima, que no se divide más | `shared/components/atoms/` | `AlertComponent`, `ButtonComponent`, `IconButtonComponent`, `TextInputComponent` |
 | [Molécula](../GLOSARIO-TECNICO.md) | Unos pocos átomos juntos con un propósito | `shared/components/molecules/` | `FormFieldComponent`, `PasswordFieldComponent`, `OfflineNoticeComponent` |
-| [Organismo](../GLOSARIO-TECNICO.md) | Una sección completa de una pantalla | `features/<module>/components/organisms/` si usa el modelo del módulo; `shared/components/organisms/` si es genérico | `PasswordRulesComponent`, `ResetPasswordFormComponent`, `ForgotPasswordFormComponent` |
+| [Organismo](../GLOSARIO-TECNICO.md) | Una sección completa de una pantalla | `features/<module>/pages/<page>/components/organisms/` si es de una página; `features/<module>/shared/components/organisms/` si lo usan varias páginas del módulo; `shared/components/organisms/` si es genérico | `PasswordRulesComponent`, `ResetPasswordFormComponent`, `ForgotPasswordFormComponent`, `SignInFormComponent` |
 | [Plantilla](../GLOSARIO-TECNICO.md) | La estructura de la pantalla, sin datos | `layouts/` (sin cambio de nombre) | `MainLayout`, `AuthLayout` |
-| Página | La plantilla con datos reales | `features/<module>/pages/` (sin cambio) | `ResetPasswordPage`, `ForgotPasswordPage` |
+| Página | La plantilla con datos reales | `features/<module>/pages/<page>/` | `SignInPage`, `ResetPasswordPage`, `ForgotPasswordPage` |
 
 - **El criterio es de quién sabe la pieza, no solo si se reutiliza.** `shared` no puede depender de `features` (ADR-001). Por eso, átomos y moléculas, que son genéricos, viven **solo en `shared`**. Un organismo que usa el modelo de un módulo (por ejemplo, `PasswordRule`) vive en ese módulo; uno genérico, como un menú o una tabla, vive en `shared`.
 - Si algún día una molécula necesita el modelo de un módulo, se trata como organismo de ese módulo.
-- Los nombres no cambian: `*.component.ts` con la clase `…Component`, y sus entradas en un objeto `…Args` de `arguments` (`shared/arguments` o `features/<module>/arguments`), como pide ADR-001.
+- Los nombres no cambian: `*.component.ts` con la clase `…Component`, y sus entradas en un objeto `…Args` de `arguments` (`shared/arguments`, o `arguments` de la página o del `shared` del módulo), como pide ADR-001.
 - Presentadores, casos de uso, servicios y la configuración no cambian.
 - Precisión del 2026-12-16 (revisión del responsable): cada componente vive en una carpeta con su nombre, en su nivel (`atoms/button/button.component.ts`), con su `.html`, su `.scss` si tiene estilos y su prueba. Lo mismo vale para páginas, presentadores y layouts. Ningún componente tiene la plantilla o los estilos dentro del `.ts`.
+- Precisión del 2026-12-17 (revisión del responsable): un evento de una plantilla solo llama a un método del componente (`(submit)="submitForm($event)"`, `(valueChange)="changeEmail($event)"`); `$event.preventDefault()`, emitir una salida o cambiar un `signal` van en ese método del `.ts`, que una prueba unitaria alcanza sin depender del HTML.
 
 ### 2. Dependencias
 
@@ -48,10 +49,11 @@ Cada nivel usa solo los niveles de abajo:
 
 ### 3. Cómo se verifica
 
-- `local/layer-naming` cierra `shared/components` a `atoms`, `molecules` y `organisms`, y `features/<module>/components` a `organisms`. Un componente suelto en `components/` o en otra subcarpeta se rechaza.
+- `local/layer-naming` cierra `shared/components` a `atoms`, `molecules` y `organisms`, y el `components` de cada página y del `shared` de cada módulo a `organisms`. Un componente suelto en `components/` o en otra subcarpeta se rechaza.
 - Con la opción `ownFolder`, `local/layer-naming` rechaza un componente, página, presentador o layout cuya carpeta no tenga su nombre (`atoms/button.component.ts` o `atoms/alert/button.component.ts`).
 - `@angular-eslint/component-max-inline-declarations`, con límite 0, rechaza `template`, `styles` y `animations` dentro del `.ts`.
 - `boundaries/dependencies` tiene un elemento por nivel de `shared` (`shared-atoms`, `shared-molecules`, `shared-organisms`) con la tabla de la sección 2.
+- `src/checks/conventions/template-events.spec.ts` revisa que cada evento de los `.html` de `src/app` sea una sola llamada a un método.
 - Las pruebas `src/checks/conventions/layer-naming.spec.ts` y `module-boundaries.spec.ts` cubren cada regla con ejemplos aceptados y rechazados.
 
 ## Alternativas consideradas

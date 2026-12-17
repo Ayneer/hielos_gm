@@ -4,8 +4,9 @@
   [type]="args().type"
   [value]="args().value"
   [class.is-invalid]="args().invalid"
+  [class.app-text-input-end-button]="args().endButton"
   [attr.autocomplete]="args().autocomplete ?? null"
   [attr.aria-invalid]="args().invalid ? 'true' : null"
   [attr.aria-describedby]="args().describedBy ?? null"
-  (input)="valueChange.emit($any($event.target).value)"
+  (input)="changeValue($event)"
 />

@@ -7,3 +7,10 @@
   min-width: 0;
   min-height: 48px;
 }
+/* Room for a button at the end of the input; the error icon of Bootstrap would hide under it,
+   so the message under the field is enough. */
+.app-text-input-end-button,
+.app-text-input-end-button.is-invalid {
+  padding-right: 3.25rem;
+  background-image: none;
+}

@@ -48,6 +48,7 @@ describe('FR-ACC-002 PasswordFieldComponent', () => {
   it('FR-ACC-002 shows and hides the password with its button', () => {
     const { fixture, input, toggle } = render();
 
+    expect(toggle.type).toBe('button');
     expect(toggle.getAttribute('aria-label')).toBe('Mostrar contraseña');
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     expect(toggle.getAttribute('aria-controls')).toBe('password');
@@ -61,6 +62,32 @@ describe('FR-ACC-002 PasswordFieldComponent', () => {
     toggle.click();
     fixture.detectChanges();
     expect(input.type).toBe('password');
+    expect(toggle.getAttribute('aria-label')).toBe('Mostrar contraseña');
+  });
+
+  it('FR-ACC-001 puts the eye at the end of the field, with an icon and no text', () => {
+    const { fixture, element, input, toggle } = render();
+    const box = element.querySelector('.app-password-box') as HTMLElement;
+
+    expect(box.contains(input)).toBe(true);
+    expect(box.lastElementChild?.contains(toggle)).toBe(true);
+    expect(toggle.textContent?.trim()).toBe('');
+    const closedEye = toggle.querySelector('svg')?.innerHTML;
+
+    toggle.click();
+    fixture.detectChanges();
+
+    expect(toggle.querySelector('svg')?.innerHTML).not.toBe(closedEye);
+  });
+
+  it('FR-ACC-001 keeps what was typed when the password is shown', () => {
+    const { fixture, input, toggle } = render({ value: 'Hielo-2026' });
+
+    toggle.click();
+    fixture.detectChanges();
+
+    expect(input.type).toBe('text');
+    expect(input.value).toBe('Hielo-2026');
   });
 
   it('FR-ACC-002 tells each change of the typed password', () => {

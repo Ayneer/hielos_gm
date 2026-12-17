@@ -1,17 +1,19 @@
-// ADR-008 and NFR-SEC-001: molecule for a password. It hides what is typed and has a button to
-// show it for a moment; the value never leaves the field except through valueChange.
+// ADR-008 and NFR-SEC-001: molecule for a password. It hides what is typed and has an eye at the
+// end of the field to show it for a moment (FR-ACC-001); the value never leaves the field except
+// through valueChange.
 
 import { Component, computed, input, output, signal } from '@angular/core';
-import { ButtonArgs } from '../../../arguments/button.args';
+import { IconButtonArgs } from '../../../arguments/icon-button.args';
 import { PasswordFieldArgs } from '../../../arguments/password-field.args';
 import { TextInputArgs } from '../../../arguments/text-input.args';
-import { ButtonComponent } from '../../atoms/button/button.component';
+import { IconButtonComponent } from '../../atoms/icon-button/icon-button.component';
 import { TextInputComponent } from '../../atoms/text-input/text-input.component';
 
 @Component({
-  imports: [ButtonComponent, TextInputComponent],
+  imports: [IconButtonComponent, TextInputComponent],
   selector: 'app-password-field',
   templateUrl: './password-field.component.html',
+  styleUrl: './password-field.component.scss',
 })
 export class PasswordFieldComponent {
   readonly args = input.required<PasswordFieldArgs>();
@@ -26,13 +28,20 @@ export class PasswordFieldComponent {
     autocomplete: this.args().autocomplete,
     invalid: Boolean(this.args().error),
     describedBy: this.args().error ? this.errorId() : (this.args().describedBy ?? null),
+    endButton: true,
   }));
-  protected readonly toggleArgs = computed<ButtonArgs>(() => ({
-    label: this.visible() ? 'Ocultar' : 'Mostrar',
-    type: 'button',
-    look: 'outline-secondary',
+  protected readonly toggleArgs = computed<IconButtonArgs>(() => ({
+    icon: this.visible() ? 'eye-off' : 'eye',
     accessibleName: this.visible() ? 'Ocultar contraseña' : 'Mostrar contraseña',
     pressed: this.visible(),
     controls: this.args().id,
   }));
+
+  protected changeValue(value: string): void {
+    this.valueChange.emit(value);
+  }
+
+  protected toggleVisibility(): void {
+    this.visible.update((visible) => !visible);
+  }
 }

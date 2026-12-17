@@ -287,9 +287,11 @@ Un archivo nuevo va en una de esas carpetas; `source-layout.spec.ts` falla si ap
 - **Regla de capas** ([`eslint-rules/layer-naming.js`](eslint-rules/layer-naming.js)): carpetas permitidas y nombres de archivo y de clase de [ADR-001, sección 2](../docs/adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture), por ejemplo `*.use-case.ts` con clase `*UseCase` o `<module>.config.ts` con `provide<Module>Feature()`. La tabla de carpetas y sufijos está en `eslint.config.js`; para cambiarla no hace falta tocar la regla.
 - **Un solo export por modelo** ([`eslint-rules/single-model-export.js`](eslint-rules/single-model-export.js), regla `model/single-export`): cada `*.model.ts` exporta una sola clase o un solo enum y no tiene nada más fuera de esa declaración, salvo los `import`. Tipos, constantes y funciones que la clase necesita van dentro como miembros `private static`; otro concepto público va en su propio archivo ([ADR-001](../docs/adr/ADR-001-arquitectura-base.md), precisión del 2026-12-14). La prueba es `src/checks/conventions/single-model-export.spec.ts`.
 - **Límites entre módulos** (`eslint-plugin-boundaries`, en `eslint.config.js`): cada archivo de `src/app` se clasifica por carpeta y módulo, y solo se permiten los imports de la tabla de [ADR-001, sección 2](../docs/adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture). Un módulo de `features/` no importa archivos de otro; desde fuera solo se entra a un módulo con un `import()` dinámico de su `<module>.routes.ts` (carga diferida), y el `model` no usa paquetes como `@angular/*` o `rxjs`.
-- **Atomic design** ([ADR-008](../docs/adr/ADR-008-atomic-design-frontend.md)): los componentes compartidos van en `shared/components/atoms`, `molecules` u `organisms`, y los de un módulo en `features/<module>/components/organisms`. Cada nivel usa solo los de abajo: un átomo no usa componentes, una molécula usa átomos y un organismo usa moléculas, átomos y otros organismos. ESLint rechaza un componente fuera de esas carpetas y un import hacia un nivel superior; dentro de un mismo nivel no distingue.
-- **Una carpeta por pieza** (opción `ownFolder` de `local/layer-naming`): cada componente, página, presentador y layout vive en una carpeta con su nombre (`atoms/button/button.component.ts`, `pages/reset-password/reset-password.page.ts`), con su `.html`, su `.scss` y su prueba. `@angular-eslint/component-max-inline-declarations` rechaza `template`, `styles` y `animations` dentro del `.ts`.
-- **Presentador de vista pasiva** ([ADR-001](../docs/adr/ADR-001-arquitectura-base.md#frontend), precisión del 2026-12-16): junto a cada presentador va su vista (`reset-password.view.ts`, interfaz `ResetPasswordView`). La página la implementa, valida mientras el usuario escribe y crea el presentador con `new ResetPasswordPresenter(this)`; el presentador llama al caso de uso y a los métodos de la vista.
+- **Atomic design** ([ADR-008](../docs/adr/ADR-008-atomic-design-frontend.md)): los componentes compartidos van en `shared/components/atoms`, `molecules` u `organisms`, y los de un módulo en `features/<module>/pages/<page>/components/organisms` o, si los usan varias páginas, en `features/<module>/shared/components/organisms`. Cada nivel usa solo los de abajo: un átomo no usa componentes, una molécula usa átomos y un organismo usa moléculas, átomos y otros organismos. ESLint rechaza un componente fuera de esas carpetas y un import hacia un nivel superior; dentro de un mismo nivel no distingue.
+- **Una carpeta por pieza** (opción `ownFolder` de `local/layer-naming`): cada componente, página, presentador y layout vive en una carpeta con su nombre (`atoms/button/button.component.ts`, `pages/reset-password/reset-password.page.ts`), y cada caso de uso en la suya (`use-cases/sign-in/sign-in.use-case.ts`), con su `.html`, su `.scss` y su prueba. `@angular-eslint/component-max-inline-declarations` rechaza `template`, `styles` y `animations` dentro del `.ts`.
+- **Presentador de vista pasiva** ([ADR-001](../docs/adr/ADR-001-arquitectura-base.md#frontend), precisión del 2026-12-16): cada presentador tiene su vista en `interfaces` de su página (`interfaces/reset-password.view.ts`, interfaz `ResetPasswordView`). La página la implementa, valida mientras el usuario escribe y crea el presentador con `new ResetPasswordPresenter(this)`; el presentador llama al caso de uso y a los métodos de la vista.
+- **Una carpeta por página** ([ADR-001](../docs/adr/ADR-001-arquitectura-base.md#frontend), precisión del 2026-12-17): cada módulo tiene `<module>.routes.ts`, `config/`, `shared/` y `pages/<page>/`. Cada página tiene dentro sus capas (`model`, `interfaces`, `mappers`, `services`, `use-cases`, `presenters`, `components`, `arguments`) y no importa nada de otra página; lo que usan varias páginas va en el `shared` del módulo. En `interfaces`, el contrato del servicio queda en la raíz y los DTO en `requests/` (`*-request.dto.ts`) y `responses/` (`*-response.dto.ts`).
+- **Eventos de las plantillas** (`src/checks/conventions/template-events.spec.ts`): un evento del `.html` solo llama a un método del componente (`(submit)="submitForm($event)"`); `preventDefault()`, emitir una salida o cambiar un `signal` van en el `.ts`.
 - **cspell** ([configuración](cspell.json)): identificadores y comentarios con palabras en inglés; el texto visible entre etiquetas de las plantillas, en español. No revisa los textos entre comillas del código ni los atributos visibles como `placeholder`. Es una revisión aproximada y no reemplaza la revisión de código.
 - **Verificación de tipos de las pruebas** (`npm run typecheck`, `NFR-TST-002`): compila con TypeScript estricto, sin generar nada, en dos pasos:
   - `tsc -p tsconfig.spec.json --noEmit`: todos los `*.spec.ts` de `src/` y los archivos que importan;
@@ -340,7 +342,7 @@ Los instantes y las fechas inválidas lanzan `RangeError`. La prueba con el disp
 Toda operación que crea efectos (ventas, pagos, entregas) envía el encabezado `Idempotency-Key` con un UUID (`NFR-DATA-003`, parámetro `IdempotencyKey` del contrato [OpenAPI](../docs/openapi/hielos-gm.yaml)). El caso de uso que guarda obtiene la clave de [`SaveAttempt`](src/app/shared/model/save-attempt.model.ts), y el servicio HTTP la pasa a [`idempotencyInterceptor`](src/app/core/interceptors/idempotency.interceptor.ts), registrado en `app.config.ts`, que pone el encabezado:
 
 ```ts
-// use-cases/register-sale.use-case.ts
+// pages/sale-entry/use-cases/register-sale/register-sale.use-case.ts
 private readonly attempt = new SaveAttempt<SaleInput>();
 
 execute(sale: SaleInput): Observable<Sale> {
@@ -357,7 +359,7 @@ execute(sale: SaleInput): Observable<Sale> {
   );
 }
 
-// services/sales-http.service.ts
+// pages/sale-entry/services/sales-http.service.ts
 register(sale: SaleInput, key: IdempotencyKey): Observable<SaleResponseDto> {
   return this.http.post<SaleResponseDto>(url, body, { context: withIdempotencyKey(key) });
 }
@@ -399,7 +401,7 @@ this.registerSaleUseCase.execute(sale).subscribe({
 La aplicación se usa sobre todo desde el celular y necesita conexión (`NFR-UX-003`, [ADR-001, sección 2](../docs/adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture)):
 
 - Toda pantalla se muestra dentro de [`MainLayout`](src/app/layouts/main/main.layout.ts): encabezado, menú principal, franja sin conexión y `router-outlet`. Cada opción tiene ícono y nombre, y un botón de hamburguesa abre y cierra el menú en cualquier pantalla. Por debajo de 768 px el menú es una lista bajo el encabezado que empieza cerrada y se cierra al elegir; desde 768 px es una barra lateral que empieza abierta y, contraída, queda angosta con solo los íconos. El cambio es animado, salvo con `prefers-reduced-motion`. El botón y las opciones miden al menos 48 px. Cada módulo agrega su opción a `menuItems` (nombre, ruta y el trazo `d` de un ícono de 24 × 24) y sus rutas como hijas de la ruta `''` en `app.routes.ts`.
-- Las pantallas sin sesión (crear, restablecer y recuperar la contraseña) se muestran dentro de [`AuthLayout`](src/app/layouts/auth/auth.layout.ts): encabezado, franja sin conexión y una tarjeta centrada, sin menú. Sus rutas cuelgan de `auth` en `app.routes.ts`.
+- Las pantallas sin sesión (iniciar sesión, y crear, restablecer y recuperar la contraseña) se muestran dentro de [`AuthLayout`](src/app/layouts/auth/auth.layout.ts): encabezado, franja sin conexión y una tarjeta centrada, sin menú. Sus rutas cuelgan de `auth` en `app.routes.ts`.
 - [`ConnectionStatusService`](src/app/core/connection/connection-status.service.ts) expone `online` como signal. Mientras es falso, el layout muestra [`OfflineNoticeComponent`](src/app/shared/components/molecules/offline-notice/offline-notice.component.ts). Una página, y solo una página, puede usarlo para desactivar Guardar:
 
   ```ts
@@ -414,30 +416,33 @@ La aplicación se usa sobre todo desde el celular y necesita conexión (`NFR-UX-
 - El navegador puede creer que hay conexión sin llegar al servidor. Si la solicitud falla, llega como `NETWORK_ERROR`, el formulario conserva lo escrito y la pantalla nunca dice "guardado".
 - No hay modo sin conexión: ni service worker ni manifiesto, y nada se guarda en el navegador para enviarlo después. `src/checks/ux/online-only.spec.ts` lo verifica.
 
-## Contraseñas por enlace: módulo `access`
+## Inicio de sesión y contraseñas por enlace: módulo `access`
 
-Las pantallas de `FR-ACC-002` y `FR-ACC-009` viven en [`src/app/features/access`](src/app/features/access) y se cargan de forma diferida bajo `/auth` ([plan](../docs/planes/FR-ACC-002-frontend.md)):
+Las pantallas de `FR-ACC-001`, `FR-ACC-002` y `FR-ACC-009` viven en [`src/app/features/access`](src/app/features/access) y se cargan de forma diferida bajo `/auth` (planes de [FR-ACC-001](../docs/planes/FR-ACC-001-frontend.md) y [FR-ACC-002](../docs/planes/FR-ACC-002-frontend.md)):
 
 | Ruta | Página | Llama a |
 |---|---|---|
+| `/auth/login` | `SignInPage`, título "Inicia sesión" (`FR-ACC-001`) | `POST /api/v1/auth/login` |
 | `/auth/create-password?token=…` | `ResetPasswordPage`, título "Crea tu contraseña" (`FR-ACC-009`) | `POST /api/v1/auth/password-reset` |
 | `/auth/reset-password?token=…` | `ResetPasswordPage`, título "Restablece tu contraseña" | `POST /api/v1/auth/password-reset` |
 | `/auth/forgot-password` | `ForgotPasswordPage` | `POST /api/v1/auth/password-recovery` |
 
-- [`NewPassword`](src/app/features/access/model/new-password.model.ts) tiene las mismas reglas que `NewPasswordValue` del backend: de 8 a 128 caracteres (contados como [puntos de código](../docs/GLOSARIO-TECNICO.md)), con mayúscula, minúscula, número y carácter especial. La página las marca mientras se escribe y el backend las vuelve a revisar.
-- Cada página implementa la vista de su presentador ([`ResetPasswordView`](src/app/features/access/presenters/reset-password/reset-password.view.ts), [`ForgotPasswordView`](src/app/features/access/presenters/forgot-password/forgot-password.view.ts)): valida lo escrito y, al guardar o enviar, le pasa los datos al presentador, que llama al caso de uso y le dice qué mostrar según el código de error.
+- [`NewPassword`](src/app/features/access/shared/model/new-password.model.ts) tiene las mismas reglas que `NewPasswordValue` del backend: de 8 a 128 caracteres (contados como [puntos de código](../docs/GLOSARIO-TECNICO.md)), con mayúscula, minúscula, número y carácter especial. La página las marca mientras se escribe y el backend las vuelve a revisar.
+- Cada página implementa la vista de su presentador ([`ResetPasswordView`](src/app/features/access/pages/reset-password/interfaces/reset-password.view.ts), [`ForgotPasswordView`](src/app/features/access/pages/forgot-password/interfaces/forgot-password.view.ts)): valida lo escrito y, al guardar o enviar, le pasa los datos al presentador, que llama al caso de uso y le dice qué mostrar según el código de error.
 - El nombre del negocio en los textos y en el título de la pestaña sale de `APP_ENVIRONMENT`; las rutas solo declaran su título ("Recupera tu contraseña") y `BusinessTitleStrategy` le agrega el nombre.
 - Guardar se activa solo con todas las reglas, las dos contraseñas iguales, sin otro guardado en curso y con conexión.
 - Un enlace usado o vencido (`PASSWORD_LINK_INVALID`, `PASSWORD_LINK_EXPIRED`) muestra el `detail` del backend y ofrece "Pedir un enlace nuevo". Una contraseña rechazada (`PASSWORD_TOO_WEAK`) o una falla de red conservan lo escrito. Un enlace sin `token` se rechaza sin llamar al backend.
+- `SignInPage` activa "Ingresar" con un correo de forma válida, una contraseña no vacía, con conexión y sin otro ingreso en curso; no aplica las reglas de `NewPassword`. Al entrar abre `/`. Un 401 `INVALID_CREDENTIALS` muestra el `detail` del backend, conserva el correo y borra la contraseña; otra falla conserva los dos campos. El token queda en la cookie `HttpOnly` `HGM_SESSION` ([ADR-009](../docs/adr/ADR-009-autenticacion-y-sesion.md)) y la aplicación no guarda nada de la sesión; mantenerla al recargar llega con `FR-ACC-003`.
+- Todo campo de contraseña (`PasswordFieldComponent`) tiene un ícono de ojo al final para mostrar u ocultar lo escrito.
 - La URL base de la API es `API_BASE_URL` (`core/http/api-base-url.ts`, `/api/v1` por defecto).
-- Toda respuesta exitosa con cuerpo llega en el sobre `{ data }` ([ADR-010](../docs/adr/ADR-010-sobre-de-respuesta.md)); el servicio HTTP la desenvuelve con `unwrapData()` de `core/http/api-response.ts` antes de su mapper. Los dos endpoints de contraseña responden 202 sin cuerpo, así que no lo usan.
-- Sin `Idempotency-Key`: el contrato no lo pide para estos dos endpoints.
+- Toda respuesta exitosa con cuerpo llega en el sobre `{ data }` ([ADR-010](../docs/adr/ADR-010-sobre-de-respuesta.md)); el servicio HTTP la desenvuelve con `unwrapData()` de `core/http/api-response.ts` antes de su mapper. `SessionsHttpService` lo usa para `POST /auth/login`; los dos endpoints de contraseña responden sin cuerpo, así que no lo usan.
+- Sin `Idempotency-Key`: el contrato no lo pide para estos tres endpoints.
 
 ## Contraseñas: `RawPassword`, consola y almacenamiento del navegador
 
 La aplicación no guarda ni registra contraseñas (`NFR-SEC-001`, [ADR-001, sección 2](../docs/adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture)):
 
-- La contraseña escrita viaja como [`RawPassword`](src/app/features/access/model/raw-password.model.ts). Se imprime y se convierte a JSON como `***`; solo el servicio HTTP llama a `reveal()` al armar el cuerpo de la solicitud.
+- La contraseña escrita viaja como [`RawPassword`](src/app/features/access/shared/model/raw-password.model.ts). Se imprime y se convierte a JSON como `***`; solo los servicios HTTP (`PasswordsHttpService` y `SessionsHttpService`) llaman a `reveal()` al armar el cuerpo de la solicitud.
 
   ```ts
   const password = RawPassword.of(form.password);

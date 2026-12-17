@@ -192,6 +192,18 @@ describe('NFR-MNT-001 layer naming rule driven by a folder table', () => {
     ]);
   });
 
+  it('REFACTOR-frontend-page-folders accepts any child folder where the table says *, but no loose file', async () => {
+    const table = {
+      closedFolders: [{ folder: 'features/*/pages', folders: ['*'], files: [] }],
+    };
+    const lintPages = (path: string) =>
+      lint(ruleConfig(table), 'export const page = 1;', inApp(path));
+
+    expect(await lintPages('features/sales/pages/sale-list/sale-list.page.ts')).toEqual([]);
+    expect(await lintPages('features/sales/pages/any-name/x.ts')).toEqual([]);
+    expect(await lintPages('features/sales/pages/sale-list.page.ts')).toEqual(['unexpectedFile']);
+  });
+
   it('NFR-MNT-001 accepts a file in its own folder, with its test beside it', async () => {
     for (const path of [
       'features/sales/pages/sale-list/sale-list.page.ts',
@@ -281,38 +293,77 @@ const projectAccepts: [string, string][] = [
   ['shared/pipes/cop.pipe.ts', 'export class CopPipe {}\n'],
   ['shared/directives/autofocus.directive.ts', 'export class AutofocusDirective {}\n'],
   ['features/sales/sales.routes.ts', 'export const salesRoutes = [];\n'],
-  ['features/sales/model/sale.model.ts', "export class Sale {\n  id = '';\n}\n"],
-  [
-    'features/sales/interfaces/sales.service.interface.ts',
-    'export abstract class SalesService {}\n',
-  ],
-  [
-    'features/sales/interfaces/sale-response.dto.ts',
-    'export interface SaleResponseDto {\n  id: string;\n}\n',
-  ],
-  ['features/sales/mappers/sale.mapper.ts', 'export class SaleMapper {}\n'],
-  ['features/sales/services/sales-http.service.ts', 'export class SalesHttpService {}\n'],
-  ['features/sales/use-cases/register-sale.use-case.ts', 'export class RegisterSaleUseCase {}\n'],
-  [
-    'features/sales/presenters/sale-list/sale-list.presenter.ts',
-    'export class SaleListPresenter {}\n',
-  ],
-  [
-    'features/sales/presenters/sale-list/sale-list.view.ts',
-    'export interface SaleListView {\n  showSales(): void;\n}\n',
-  ],
-  ['features/sales/pages/sale-list/sale-list.page.ts', 'export class SaleListPage {}\n'],
-  [
-    'features/sales/components/organisms/sale-card/sale-card.component.ts',
-    'export class SaleCardComponent {}\n',
-  ],
-  [
-    'features/sales/arguments/sale-card.args.ts',
-    'export interface SaleCardArgs {\n  total: number;\n}\n',
-  ],
   [
     'features/sales/config/sales.config.ts',
     'export function provideSalesFeature() {\n  return [];\n}\n',
+  ],
+  // Each page is the root folder of its use case, with its own layers.
+  ['features/sales/pages/sale-list/sale-list.page.ts', 'export class SaleListPage {}\n'],
+  ['features/sales/pages/sale-list/model/sale.model.ts', "export class Sale {\n  id = '';\n}\n"],
+  [
+    'features/sales/pages/sale-list/interfaces/sales.service.interface.ts',
+    'export abstract class SalesService {}\n',
+  ],
+  [
+    'features/sales/pages/sale-list/interfaces/requests/list-sales-request.dto.ts',
+    'export interface ListSalesRequestDto {\n  date: string;\n}\n',
+  ],
+  [
+    'features/sales/pages/sale-list/interfaces/responses/sale-response.dto.ts',
+    'export interface SaleResponseDto {\n  id: string;\n}\n',
+  ],
+  ['features/sales/pages/sale-list/mappers/sale.mapper.ts', 'export class SaleMapper {}\n'],
+  [
+    'features/sales/pages/sale-list/services/sales-http.service.ts',
+    'export class SalesHttpService {}\n',
+  ],
+  [
+    'features/sales/pages/sale-list/use-cases/list-sales/list-sales.use-case.ts',
+    'export class ListSalesUseCase {}\n',
+  ],
+  [
+    'features/sales/pages/sale-list/presenters/sale-list/sale-list.presenter.ts',
+    'export class SaleListPresenter {}\n',
+  ],
+  // The view that the page implements is a contract, so it lives in interfaces.
+  [
+    'features/sales/pages/sale-list/interfaces/sale-list.view.ts',
+    'export interface SaleListView {\n  showSales(): void;\n}\n',
+  ],
+  [
+    'features/sales/pages/sale-list/components/organisms/sale-card/sale-card.component.ts',
+    'export class SaleCardComponent {}\n',
+  ],
+  [
+    'features/sales/pages/sale-list/arguments/sale-card.args.ts',
+    'export interface SaleCardArgs {\n  total: number;\n}\n',
+  ],
+  // What two or more pages of the module use lives in its shared folder.
+  [
+    'features/sales/shared/model/sale-status.model.ts',
+    "export enum SaleStatus {\n  PAID = 'PAID',\n}\n",
+  ],
+  [
+    'features/sales/shared/interfaces/sales.service.interface.ts',
+    'export abstract class SalesService {}\n',
+  ],
+  [
+    'features/sales/shared/interfaces/requests/register-sale-request.dto.ts',
+    'export interface RegisterSaleRequestDto {\n  total: string;\n}\n',
+  ],
+  [
+    'features/sales/shared/interfaces/responses/sale-response.dto.ts',
+    'export interface SaleResponseDto {\n  id: string;\n}\n',
+  ],
+  ['features/sales/shared/mappers/sale.mapper.ts', 'export class SaleMapper {}\n'],
+  ['features/sales/shared/services/sales-http.service.ts', 'export class SalesHttpService {}\n'],
+  [
+    'features/sales/shared/components/organisms/sale-total/sale-total.component.ts',
+    'export class SaleTotalComponent {}\n',
+  ],
+  [
+    'features/sales/shared/arguments/sale-total.args.ts',
+    'export interface SaleTotalArgs {\n  total: number;\n}\n',
   ],
 ];
 
@@ -333,32 +384,11 @@ const projectRejects: [string, string, string[]][] = [
     'export class MoneyInput {}\n',
     ['nameSuffix'],
   ],
-  [
-    'features/sales/presenters/sale-list/sale-list.view.ts',
-    'export interface SaleListScreen {\n  showSales(): void;\n}\n',
-    ['nameSuffix'],
-  ],
-  [
-    'features/sales/presenters/sale-list.view.ts',
-    'export interface SaleListView {\n  showSales(): void;\n}\n',
-    ['ownFolder'],
-  ],
   // ADR-008: shared components live in a folder per level of atomic design.
   ['layouts/main.layout.ts', 'export class MainLayout {}\n', ['ownFolder']],
   [
     'shared/components/atoms/money-input.component.ts',
     'export class MoneyInputComponent {}\n',
-    ['ownFolder'],
-  ],
-  [
-    'features/sales/components/organisms/sale-card.component.ts',
-    'export class SaleCardComponent {}\n',
-    ['ownFolder'],
-  ],
-  ['features/sales/pages/sale-list.page.ts', 'export class SaleListPage {}\n', ['ownFolder']],
-  [
-    'features/sales/presenters/sale-list.presenter.ts',
-    'export class SaleListPresenter {}\n',
     ['ownFolder'],
   ],
   [
@@ -394,98 +424,214 @@ const projectRejects: [string, string, string[]][] = [
   ],
   ['shared/model/money.ts', 'export interface Money {\n  amount: number;\n}\n', ['fileName']],
   ['features/sales/sales.ts', 'export const sales = [];\n', ['unexpectedFile']],
+  // A module keeps only its routes, its configuration, its shared folder and its pages.
+  ['features/sales/model/sale.model.ts', "export class Sale {\n  id = '';\n}\n", ['unknownFolder']],
+  [
+    'features/sales/use-cases/register-sale.use-case.ts',
+    'export class RegisterSaleUseCase {}\n',
+    ['unknownFolder'],
+  ],
   [
     'features/sales/casos-de-uso/register-sale.use-case.ts',
     'export class RegisterSaleUseCase {}\n',
     ['unknownFolder'],
   ],
   ['features/sales/paginas/sale-list.page.ts', 'export class SaleListPage {}\n', ['unknownFolder']],
-  ['features/sales/model/sale.ts', 'export interface Sale {\n  id: string;\n}\n', ['fileName']],
+  // Each page lives in its own folder under pages.
+  ['features/sales/pages/sale-list.page.ts', 'export class SaleListPage {}\n', ['unexpectedFile']],
+  ['features/sales/pages/sales/sale-list.page.ts', 'export class SaleListPage {}\n', ['ownFolder']],
   [
-    'features/sales/interfaces/sales-service.ts',
-    'export abstract class SalesService {}\n',
-    ['fileName'],
+    'features/sales/pages/sale-list/sale-list.ts',
+    'export const saleList = 1;\n',
+    ['unexpectedFile', 'fileName'],
   ],
   [
-    'features/sales/interfaces/sales.service.interface.ts',
-    'export abstract class SalesContract {}\n',
-    ['nameSuffix'],
+    'features/sales/pages/sale-list/helpers/round.ts',
+    'export const round = 1;\n',
+    ['unknownFolder', 'fileName'],
   ],
   [
-    'features/sales/interfaces/sale-response.dto.ts',
-    'export interface SaleResponse {\n  id: string;\n}\n',
-    ['nameSuffix'],
-  ],
-  ['features/sales/mappers/sale-mapper.ts', 'export class SaleMapper {}\n', ['fileName']],
-  ['features/sales/mappers/sale.mapper.ts', 'export class SaleConverter {}\n', ['nameSuffix']],
-  [
-    'features/sales/services/sales-api.service.ts',
-    'export class SalesApiService {}\n',
-    ['fileName'],
-  ],
-  [
-    'features/sales/services/sales-http.service.ts',
-    'export class SalesService {}\n',
-    ['nameSuffix'],
-  ],
-  [
-    'features/sales/use-cases/register-sale.ts',
-    'export class RegisterSaleUseCase {}\n',
-    ['fileName'],
-  ],
-  [
-    'features/sales/use-cases/register-sale.use-case.ts',
-    'export class RegisterSale {}\n',
-    ['nameSuffix'],
-  ],
-  [
-    'features/sales/presenters/sale-list/sale-list.component.ts',
-    'export class SaleListPresenter {}\n',
-    ['fileName'],
-  ],
-  [
-    'features/sales/presenters/sale-list/sale-list.presenter.ts',
-    'export class SaleList {}\n',
-    ['nameSuffix'],
-  ],
-  [
-    'features/sales/pages/sale-list/sale-list.component.ts',
-    'export class SaleListPage {}\n',
-    ['fileName'],
+    'features/sales/pages/sale-list/pages/detail/detail.page.ts',
+    'export class DetailPage {}\n',
+    ['unknownFolder'],
   ],
   [
     'features/sales/pages/sale-list/sale-list.page.ts',
     'export class SaleListComponent {}\n',
     ['nameSuffix'],
   ],
+  // The shared folder of a module has no pages, presenters nor use cases.
+  ['features/sales/shared/sales.ts', 'export const sales = 1;\n', ['unexpectedFile']],
   [
-    'features/sales/components/organisms/sale-card/sale-card.ts',
+    'features/sales/shared/use-cases/register-sale/register-sale.use-case.ts',
+    'export class RegisterSaleUseCase {}\n',
+    ['unknownFolder'],
+  ],
+  [
+    'features/sales/shared/presenters/sale-list/sale-list.presenter.ts',
+    'export class SaleListPresenter {}\n',
+    ['unknownFolder'],
+  ],
+  [
+    'features/sales/shared/model/sale.ts',
+    'export interface Sale {\n  id: string;\n}\n',
+    ['fileName'],
+  ],
+  [
+    'features/sales/shared/services/sales-http.service.ts',
+    'export class SalesService {}\n',
+    ['nameSuffix'],
+  ],
+  [
+    'features/sales/pages/sale-list/model/sale.ts',
+    'export interface Sale {\n  id: string;\n}\n',
+    ['fileName'],
+  ],
+  // The contract of a service at the root of interfaces; requests and responses in their folders.
+  [
+    'features/sales/pages/sale-list/interfaces/sales-service.ts',
+    'export abstract class SalesService {}\n',
+    ['fileName'],
+  ],
+  [
+    'features/sales/pages/sale-list/interfaces/sales.service.interface.ts',
+    'export abstract class SalesContract {}\n',
+    ['nameSuffix'],
+  ],
+  [
+    'features/sales/pages/sale-list/interfaces/sale-response.dto.ts',
+    'export interface SaleResponseDto {\n  id: string;\n}\n',
+    ['fileName'],
+  ],
+  [
+    'features/sales/shared/interfaces/register-sale-request.dto.ts',
+    'export interface RegisterSaleRequestDto {\n  total: string;\n}\n',
+    ['fileName'],
+  ],
+  [
+    'features/sales/pages/sale-list/interfaces/requests/sale-response.dto.ts',
+    'export interface SaleResponseDto {\n  id: string;\n}\n',
+    ['fileName'],
+  ],
+  [
+    'features/sales/pages/sale-list/interfaces/responses/list-sales-request.dto.ts',
+    'export interface ListSalesRequestDto {\n  date: string;\n}\n',
+    ['fileName'],
+  ],
+  [
+    'features/sales/pages/sale-list/interfaces/requests/list-sales-request.dto.ts',
+    'export interface ListSalesRequest {\n  date: string;\n}\n',
+    ['nameSuffix'],
+  ],
+  [
+    'features/sales/pages/sale-list/interfaces/responses/sale-response.dto.ts',
+    'export interface SaleResponse {\n  id: string;\n}\n',
+    ['nameSuffix'],
+  ],
+  [
+    'features/sales/pages/sale-list/interfaces/errors/sale-error.dto.ts',
+    'export interface SaleErrorDto {\n  code: string;\n}\n',
+    ['unknownFolder', 'fileName'],
+  ],
+  [
+    'features/sales/pages/sale-list/mappers/sale-mapper.ts',
+    'export class SaleMapper {}\n',
+    ['fileName'],
+  ],
+  [
+    'features/sales/pages/sale-list/mappers/sale.mapper.ts',
+    'export class SaleConverter {}\n',
+    ['nameSuffix'],
+  ],
+  [
+    'features/sales/pages/sale-list/services/sales-api.service.ts',
+    'export class SalesApiService {}\n',
+    ['fileName'],
+  ],
+  [
+    'features/sales/pages/sale-list/services/sales-http.service.ts',
+    'export class SalesService {}\n',
+    ['nameSuffix'],
+  ],
+  // Each use case lives in its own folder.
+  [
+    'features/sales/pages/sale-list/use-cases/list-sales.use-case.ts',
+    'export class ListSalesUseCase {}\n',
+    ['ownFolder'],
+  ],
+  [
+    'features/sales/pages/sale-list/use-cases/list-sales/list-sales.ts',
+    'export class ListSalesUseCase {}\n',
+    ['fileName'],
+  ],
+  [
+    'features/sales/pages/sale-list/use-cases/list-sales/list-sales.use-case.ts',
+    'export class ListSales {}\n',
+    ['nameSuffix'],
+  ],
+  [
+    'features/sales/pages/sale-list/interfaces/sale-list.view.ts',
+    'export interface SaleListScreen {\n  showSales(): void;\n}\n',
+    ['nameSuffix'],
+  ],
+  [
+    'features/sales/pages/sale-list/presenters/sale-list/sale-list.view.ts',
+    'export interface SaleListView {\n  showSales(): void;\n}\n',
+    ['fileName'],
+  ],
+  [
+    'features/sales/shared/interfaces/sale-list.view.ts',
+    'export interface SaleListView {\n  showSales(): void;\n}\n',
+    ['fileName'],
+  ],
+  [
+    'features/sales/pages/sale-list/presenters/sale-list.presenter.ts',
+    'export class SaleListPresenter {}\n',
+    ['ownFolder'],
+  ],
+  [
+    'features/sales/pages/sale-list/presenters/sale-list/sale-list.component.ts',
+    'export class SaleListPresenter {}\n',
+    ['fileName'],
+  ],
+  [
+    'features/sales/pages/sale-list/presenters/sale-list/sale-list.presenter.ts',
+    'export class SaleList {}\n',
+    ['nameSuffix'],
+  ],
+  [
+    'features/sales/pages/sale-list/components/organisms/sale-card.component.ts',
+    'export class SaleCardComponent {}\n',
+    ['ownFolder'],
+  ],
+  [
+    'features/sales/pages/sale-list/components/organisms/sale-card/sale-card.ts',
     'export class SaleCardComponent {}\n',
     ['fileName'],
   ],
   [
-    'features/sales/components/organisms/sale-card/sale-card.component.ts',
+    'features/sales/pages/sale-list/components/organisms/sale-card/sale-card.component.ts',
     'export class SaleCard {}\n',
     ['nameSuffix'],
   ],
   // ADR-008: a module keeps only organisms; atoms and molecules are shared.
   [
-    'features/sales/components/sale-card/sale-card.component.ts',
+    'features/sales/pages/sale-list/components/sale-card/sale-card.component.ts',
     'export class SaleCardComponent {}\n',
     ['unknownFolder'],
   ],
   [
-    'features/sales/components/molecules/sale-total/sale-total.component.ts',
+    'features/sales/shared/components/molecules/sale-total/sale-total.component.ts',
     'export class SaleTotalComponent {}\n',
     ['unknownFolder'],
   ],
   [
-    'features/sales/arguments/sale-card.ts',
+    'features/sales/pages/sale-list/arguments/sale-card.ts',
     'export interface SaleCardArgs {\n  total: number;\n}\n',
     ['fileName'],
   ],
   [
-    'features/sales/arguments/sale-card.args.ts',
+    'features/sales/pages/sale-list/arguments/sale-card.args.ts',
     'export interface SaleCardInputs {\n  total: number;\n}\n',
     ['nameSuffix'],
   ],
@@ -517,7 +663,8 @@ describe('ADR-008 templates and styles in their own files', () => {
     "@Component({ selector: 'app-sale-card', template: '<p>Venta</p>' })",
     'export class SaleCardComponent {}',
   ].join('\n');
-  const path = 'features/sales/components/organisms/sale-card/sale-card.component.ts';
+  const path =
+    'features/sales/pages/sale-list/components/organisms/sale-card/sale-card.component.ts';
 
   it('ADR-008 rejects a component with its template or styles inside the .ts', async () => {
     const inlineStyles = inline.replace("template: '<p>Venta</p>'", "styles: 'p { margin: 0; }'");

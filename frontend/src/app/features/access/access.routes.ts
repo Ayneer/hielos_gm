@@ -1,17 +1,23 @@
 // FR-ACC-002 and FR-ACC-009: the screens of the password link, under /auth. The paths of the
 // links in the emails are fixed by ADR-006: create-password for the initial administrator and
-// reset-password for a recovery.
+// reset-password for a recovery. FR-ACC-001: the sign-in page, login, like its API route.
 
 import { Routes } from '@angular/router';
 import { provideAccessFeature } from './config/access.config';
 import { ForgotPasswordPage } from './pages/forgot-password/forgot-password.page';
 import { ResetPasswordPage } from './pages/reset-password/reset-password.page';
+import { SignInPage } from './pages/sign-in/sign-in.page';
 
 export const accessRoutes: Routes = [
   {
     path: '',
     providers: [provideAccessFeature()],
     children: [
+      {
+        path: 'login',
+        component: SignInPage,
+        title: 'Inicia sesión',
+      },
       {
         path: 'create-password',
         component: ResetPasswordPage,

@@ -1,0 +1,25 @@
+:host {
+  display: contents;
+}
+/* Touch size (NFR-UX-003); the parent places it, as at the end of a password field. */
+.app-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  color: var(--bs-secondary-color);
+}
+.app-icon-button:hover,
+.app-icon-button:focus-visible {
+  color: var(--bs-body-color);
+}
+.app-icon-button-icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

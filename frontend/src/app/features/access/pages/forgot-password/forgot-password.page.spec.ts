@@ -4,7 +4,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { of, throwError } from 'rxjs';
 import { APP_ENVIRONMENT } from '../../../../core/config/app-environment';
 import { ApiError } from '../../../../shared/model/api-error.model';
-import { RequestPasswordRecoveryUseCase } from '../../use-cases/request-password-recovery.use-case';
+import { RequestPasswordRecoveryUseCase } from './use-cases/request-password-recovery/request-password-recovery.use-case';
 import { ForgotPasswordPage } from './forgot-password.page';
 
 // FR-ACC-002: the page that asks for a new password link.
