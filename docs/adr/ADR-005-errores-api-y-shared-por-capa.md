@@ -2,7 +2,7 @@
 
 **Estado:** aceptado  
 **Fecha:** 2026-12-14  
-**Cambios:** 2026-12-15, [ADR-007](ADR-007-modelo-por-tipo-de-pieza.md) ubica `ErrorCode` en `model.shared.enums` y `BusinessRuleException` en `model.shared.exception`; la decisión no cambia. 2026-12-17, se agrega `INVALID_CREDENTIALS` (401) con `FR-ACC-001` ([ADR-009](ADR-009-autenticacion-y-sesion.md)).  
+**Cambios:** 2026-12-15, [ADR-007](ADR-007-modelo-por-tipo-de-pieza.md) ubica `ErrorCode` en `model.shared.enums` y `BusinessRuleException` en `model.shared.exception`; la decisión no cambia. 2026-12-17, se agrega `INVALID_CREDENTIALS` (401) con `FR-ACC-001` ([ADR-009](ADR-009-autenticacion-y-sesion.md)). 2026-12-17, se agrega `SESSION_INVALID` (401) con `FR-ACC-003` ([ADR-009](ADR-009-autenticacion-y-sesion.md)).  
 **Amplía:** [ADR-001, sección 3](ADR-001-arquitectura-base.md#3-comunicación-frontendbackend) (errores con código estable) y [ADR-004, secciones 2 y 3](ADR-004-estructura-scaffold-backend.md#2-paquetes-y-módulos-de-negocio) (el módulo `shared` ya no es solo del modelo).  
 **Requisitos relacionados:** [NFR-UX-001](../requisitos/00-no-funcionales.md#nfr-ux-001--interfaz-en-español-y-conceptos-separados), [NFR-MNT-001](../requisitos/00-no-funcionales.md#nfr-mnt-001--idioma-técnico-y-de-documentación), [NFR-MNT-002](../requisitos/00-no-funcionales.md#nfr-mnt-002--módulos-con-límites-de-dominio-claros), [NFR-DATA-002](../requisitos/00-no-funcionales.md#nfr-data-002--consistencia-transaccional), [NFR-DATA-003](../requisitos/00-no-funcionales.md#nfr-data-003--reintentos-sin-duplicados), [NFR-SEC-004](../requisitos/00-no-funcionales.md#nfr-sec-004--trazabilidad-de-acciones)
 
@@ -45,6 +45,7 @@ Los códigos son el enum `ErrorCode` de `model.shared.enums`, igual a la lista d
 | `PASSWORD_LINK_EXPIRED` | 400 | El enlace de contraseña venció (`FR-ACC-002`, agregado el 2026-12-15). |
 | `PASSWORD_TOO_WEAK` | 400 | La contraseña nueva no cumple la política de contraseñas (`FR-ACC-002`, agregado el 2026-12-15). |
 | `INVALID_CREDENTIALS` | 401 | El correo o la contraseña no son correctos, o el usuario no puede iniciar sesión; la misma respuesta en todos los casos (`FR-ACC-001`, [ADR-009](ADR-009-autenticacion-y-sesion.md), agregado el 2026-12-17). |
+| `SESSION_INVALID` | 401 | No hay sesión vigente: falta la cookie, su token no tiene sesión, o la sesión venció, se cerró o es de un usuario que ya no puede iniciar sesión; la misma respuesta en todos los casos (`FR-ACC-003`, [ADR-009](ADR-009-autenticacion-y-sesion.md), agregado el 2026-12-17). |
 | `INTERNAL_ERROR` | 500 | Cualquier otro error. |
 
 - Cada regla de negocio que el usuario pueda romper es una subclase de `BusinessRuleException` (`model.shared.exception`, solo Java) con su `ErrorCode`. Un requisito funcional que agregue una regla agrega su código al enum, al esquema y a la tabla de textos. Su estado HTTP se decide con ese requisito.

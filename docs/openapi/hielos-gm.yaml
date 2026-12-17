@@ -136,7 +136,71 @@ paths:
                     code: INVALID_CREDENTIALS
         '500':
           $ref: '#/components/responses/InternalError'
+  /auth/logout:
+    post:
+      operationId: signOut
+      tags: [access]
+      summary: Cerrar sesión
+      description: >-
+        FR-ACC-003 (ADR-009). Cierra la sesión de la cookie HGM_SESSION, si sigue abierta, llenando
+        revoked_at; desde ese momento su token no sirve. Responde siempre 204 y borra la cookie, también
+        sin cookie o con una sesión ya cerrada, vencida o desconocida, porque cerrar sesión no debe fallar
+        ni revelar nada. No exige sesión ni Idempotency-Key, y no se audita.
+      parameters:
+        - in: cookie
+          name: HGM_SESSION
+          required: false
+          schema:
+            type: string
+          description: Token de la sesión que se cierra.
+      responses:
+        '204':
+          description: Sesión cerrada, o no había nada que cerrar. La cookie queda borrada.
+          headers:
+            Set-Cookie:
+              description: HGM_SESSION=; Max-Age=0; Path=/api; Secure; HttpOnly; SameSite=Strict.
+              schema:
+                type: string
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /auth/session:
+    get:
+      operationId: findCurrentSession
+      tags: [access]
+      summary: Leer la sesión vigente
+      description: >-
+        FR-ACC-003 (ADR-009). Devuelve el usuario, sus roles activos y el vencimiento de la sesión de la
+        cookie HGM_SESSION, lo mismo que el inicio de sesión, para que el frontend la recupere al recargar
+        la página. La sesión sirve mientras está abierta, antes de cumplir sus 24 horas y mientras el
+        usuario puede iniciar sesión; no se renueva al usarla.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Sesión vigente, en data (ADR-010). No trae el token ni cambia la cookie.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CurrentSessionResponse'
+        '401':
+          $ref: '#/components/responses/SessionInvalid'
+        '500':
+          $ref: '#/components/responses/InternalError'
 components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: HGM_SESSION
+      description: >-
+        FR-ACC-003 (ADR-009). Token opaco de la sesión, en la cookie HttpOnly que abre POST
+        /auth/login. Toda ruta exige una sesión vigente, salvo /auth/login, /auth/logout,
+        /auth/password-recovery y /auth/password-reset; sin ella responde 401 con SESSION_INVALID antes
+        de atender la solicitud.
   parameters:
     IdempotencyKey:
       name: Idempotency-Key
@@ -203,6 +267,24 @@ components:
                   nuevo.
                 instance: /api/v1/sales
                 code: IDEMPOTENCY_KEY_REUSED
+    SessionInvalid:
+      description: >-
+        No hay sesión vigente (SESSION_INVALID, FR-ACC-003): falta la cookie HGM_SESSION, su token no
+        tiene sesión, o la sesión venció, se cerró o es de un usuario que ya no puede iniciar sesión. La
+        respuesta es la misma en todos los casos; el frontend vuelve a /auth/login.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            sessionInvalid:
+              value:
+                type: about:blank
+                title: Sesión no válida
+                status: 401
+                detail: Tu sesión terminó. Inicia sesión de nuevo.
+                instance: /api/v1/auth/session
+                code: SESSION_INVALID
     InternalError:
       description: >-
         Error inesperado (código INTERNAL_ERROR). El detalle técnico solo queda en el log del backend.
@@ -287,6 +369,22 @@ components:
       description: >-
         Usuario que inició sesión, sus roles y el vencimiento de la sesión (FR-ACC-001). No incluye el
         token, que va solo en la cookie.
+    CurrentSessionResponse:
+      type: object
+      required: [user, roles, expiresAt]
+      properties:
+        user:
+          $ref: '#/components/schemas/SignedInUser'
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoleAssignment'
+          description: Roles activos del usuario, como en SignInResponse.
+        expiresAt:
+          $ref: '#/components/schemas/Instant'
+      description: >-
+        Usuario de la sesión vigente, sus roles y el vencimiento de la sesión (FR-ACC-003); los mismos
+        campos de SignInResponse. No incluye el token, que va solo en la cookie.
     SignedInUser:
       type: object
       required: [id, name, email]
@@ -332,6 +430,7 @@ components:
         - PASSWORD_LINK_EXPIRED
         - PASSWORD_TOO_WEAK
         - INVALID_CREDENTIALS
+        - SESSION_INVALID
         - INTERNAL_ERROR
       description: >-
         Código estable de un error (NFR-UX-001, ADR-005). Es un identificador en inglés que no cambia

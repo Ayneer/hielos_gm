@@ -228,7 +228,7 @@ Orden: 25 · Depende de: FR-ACC-007
 
 ## NFR-UX-002 · Advertencias antes de confirmar
 
-Orden: 70 · Depende de: FR-COST-004, FR-COM-006, FR-CAT-002, FR-INV-007
+Orden: 72 · Depende de: FR-COST-004, FR-COM-006, FR-CAT-002, FR-INV-007
 
 **Criterio de aceptación:** Margen, inventario, empaque y vencimiento se advierten antes de confirmar; la capacidad bloquea, salvo en migración.
 
@@ -242,7 +242,7 @@ Orden: 70 · Depende de: FR-COST-004, FR-COM-006, FR-CAT-002, FR-INV-007
 
 ## NFR-COMP-003 · Contenido independiente del formato
 
-Orden: 78 · Depende de: FR-DOC-001
+Orden: 80 · Depende de: FR-DOC-001
 
 **Criterio de aceptación:** Agregar impresión térmica (versión 2.0) no cambia datos ni operación.
 
@@ -254,7 +254,7 @@ Orden: 78 · Depende de: FR-DOC-001
 
 ## NFR-DATA-004 · Caja y utilidad separadas
 
-Orden: 93 · Depende de: FR-REP-004, FR-FIN-014
+Orden: 95 · Depende de: FR-REP-004, FR-FIN-014
 
 **Criterio de aceptación:** La utilidad puede ser negativa; la caja no, salvo en migración abierta.
 
@@ -268,7 +268,7 @@ Orden: 93 · Depende de: FR-REP-004, FR-FIN-014
 
 ## NFR-OPS-002 · Copias y restauración
 
-Orden: 94 · Depende de: NFR-DATA-002
+Orden: 96 · Depende de: NFR-DATA-002
 
 **Criterio de aceptación:** Pérdida máxima de 1 hora, recuperación el mismo día, copia diaria y registro de cambios aparte, correo ante fallo y prueba trimestral.
 
@@ -280,7 +280,7 @@ Orden: 94 · Depende de: NFR-DATA-002
 
 ## NFR-OPS-004 · Conservación del historial
 
-Orden: 95 · Depende de: NFR-OPS-002
+Orden: 97 · Depende de: NFR-OPS-002
 
 **Criterio de aceptación:** Sin depuración automática de operaciones ni movimientos (las cotizaciones vencidas sí se eliminan).
 
@@ -292,7 +292,7 @@ Orden: 95 · Depende de: NFR-OPS-002
 
 ## NFR-OPS-005 · Disponibilidad
 
-Orden: 96 · Depende de: NFR-OPS-002
+Orden: 98 · Depende de: NFR-OPS-002
 
 **Criterio de aceptación:** 24 horas todos los días, máximo 4 horas de interrupción al mes incluido el mantenimiento.
 
@@ -306,7 +306,7 @@ Orden: 96 · Depende de: NFR-OPS-002
 
 ## NFR-OPS-003 · Concurrencia
 
-Orden: 97 · Depende de: NFR-DATA-003, FR-COM-009, FR-FIN-003
+Orden: 99 · Depende de: NFR-DATA-003, FR-COM-009, FR-FIN-003
 
 **Criterio de aceptación:** De 10 a 30 usuarios por organización y capacidad de crecer; 30 a la vez sin duplicar, perder ni sobrevender.
 
@@ -318,7 +318,7 @@ Orden: 97 · Depende de: NFR-DATA-003, FR-COM-009, FR-FIN-003
 
 ## NFR-PERF-001 · Tiempos de respuesta
 
-Orden: 98 · Depende de: FR-COM-009, FR-REP-003
+Orden: 100 · Depende de: FR-COM-009, FR-REP-003
 
 **Criterio de aceptación:** Con señal normal, guardar una venta hasta 3 s y tablero anual hasta 5 s.
 

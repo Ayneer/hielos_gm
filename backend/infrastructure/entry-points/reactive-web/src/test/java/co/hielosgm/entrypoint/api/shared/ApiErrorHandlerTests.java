@@ -6,6 +6,7 @@ import co.hielosgm.model.access.exception.InvalidCredentialsException;
 import co.hielosgm.model.access.exception.PasswordLinkExpiredException;
 import co.hielosgm.model.access.exception.PasswordLinkInvalidException;
 import co.hielosgm.model.access.exception.PasswordTooWeakException;
+import co.hielosgm.model.access.exception.SessionInvalidException;
 import co.hielosgm.model.idempotency.exception.IdempotencyKeyReusedException;
 import co.hielosgm.model.idempotency.value.IdempotencyKeyValue;
 import co.hielosgm.model.shared.enums.ErrorCode;
@@ -59,6 +60,7 @@ class ApiErrorHandlerTests {
                         "PASSWORD_LINK_EXPIRED"),
                 Arguments.of(new PasswordTooWeakException(INTERNAL_DETAIL), 400, "PASSWORD_TOO_WEAK"),
                 Arguments.of(new InvalidCredentialsException(), 401, "INVALID_CREDENTIALS"),
+                Arguments.of(new SessionInvalidException(), 401, "SESSION_INVALID"),
                 Arguments.of(new IllegalArgumentException(INTERNAL_DETAIL), 500, "INTERNAL_ERROR"),
                 Arguments.of(new IllegalStateException(INTERNAL_DETAIL), 500, "INTERNAL_ERROR"),
                 Arguments.of(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, INTERNAL_DETAIL), 500,
@@ -96,6 +98,7 @@ class ApiErrorHandlerTests {
         "PASSWORD_LINK_EXPIRED   | 400 | Enlace vencido",
         "PASSWORD_TOO_WEAK       | 400 | Contraseña insegura",
         "INVALID_CREDENTIALS     | 401 | Correo o contraseña incorrectos",
+        "SESSION_INVALID         | 401 | Sesión no válida",
         "INTERNAL_ERROR          | 500 | Error inesperado"
     })
     void translatesEveryCodeToSpanish(ErrorCode code, int status, String title) {

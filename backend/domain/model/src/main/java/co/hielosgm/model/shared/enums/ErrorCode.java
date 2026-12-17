@@ -33,6 +33,9 @@ public enum ErrorCode {
     /** The email or the password is not correct, or the user cannot sign in (FR-ACC-001). */
     INVALID_CREDENTIALS,
 
+    /** There is no session, or it expired or was closed; the user signs in again (FR-ACC-003). */
+    SESSION_INVALID,
+
     /** An unexpected error; the details are only in the log. */
     INTERNAL_ERROR
 }

@@ -3,7 +3,7 @@
 **Estado:** aceptado  
 **Fecha:** 2026-12-17  
 **Amplía:** [ADR-001](ADR-001-arquitectura-base.md) (deja la autenticación y la sesión para un ADR propio) y [ADR-003](ADR-003-almacenamiento-contrasenas.md) (la comprobación de la contraseña al iniciar sesión).  
-**Cambios:** 2026-12-17, el cuerpo del 200 va dentro del sobre `data` de [ADR-010](ADR-010-sobre-de-respuesta.md); su contenido no cambia.  
+**Cambios:** 2026-12-17, el cuerpo del 200 va dentro del sobre `data` de [ADR-010](ADR-010-sobre-de-respuesta.md); su contenido no cambia. 2026-12-17, `FR-ACC-003` fija la vigencia sin renovación, agrega la sección 6 (lectura de la sesión, cierre y restablecimiento de la contraseña) y el endpoint `GET /auth/session`.  
 **Requisitos relacionados:** [FR-ACC-001](../requisitos/01-acceso-sedes.md#fr-acc-001--inicio-de-sesión), [FR-ACC-003](../requisitos/01-acceso-sedes.md#fr-acc-003--sesión-y-cierre), [NFR-SEC-001](../requisitos/00-no-funcionales.md#nfr-sec-001--almacenamiento-seguro-de-contraseñas), [NFR-SEC-002](../requisitos/00-no-funcionales.md#nfr-sec-002--autorización-verificada-en-servidor)
 
 Los términos técnicos de este documento se definen en el [glosario técnico](../GLOSARIO-TECNICO.md).
@@ -30,7 +30,7 @@ Faltaba decidir: qué token se usa, dónde lo guarda el navegador, cuánto dura,
 ### 3. Vigencia
 
 - La sesión vence 24 horas después de creada (`expiresAt = createdAt + 24 h`), el mínimo que pide SPEC. La vigencia es una constante del dominio, no una variable de entorno.
-- Si después se quiere renovar la sesión mientras se usa, se decide con `FR-ACC-003`.
+- No se renueva mientras se usa (decisión de `FR-ACC-003`, 2026-12-17): leer la sesión no escribe nada, y al cumplir las 24 horas hay que iniciar sesión de nuevo. Renovarla sumaría una escritura en cada solicitud sin que SPEC lo pida.
 
 ### 4. Inicio de sesión (`FR-ACC-001`)
 
@@ -44,8 +44,17 @@ Faltaba decidir: qué token se usa, dónde lo guarda el navegador, cuánto dura,
 ### 5. Qué llega con cada requisito
 
 - `FR-ACC-001`: tabla `access.session`, crear la sesión y la cookie.
-- `FR-ACC-003`: leer la cookie en cada solicitud (filtro de WebFlux), rechazar la sesión vencida o revocada y `POST /auth/logout`.
-- `FR-ACC-007` y `NFR-SEC-002`: exigir sesión y permisos en cada endpoint. Spring Security se evalúa ahí, no antes.
+- `FR-ACC-003`: leer la cookie en cada solicitud (filtro de WebFlux), rechazar la sesión vencida o revocada, `GET /auth/session` y `POST /auth/logout` (sección 6).
+- `FR-ACC-007` y `NFR-SEC-002`: exigir permisos en cada endpoint, sobre la sesión que ya exige el filtro de `FR-ACC-003`. Spring Security se evalúa ahí, no antes.
+
+### 6. Sesión en cada solicitud y cierre (`FR-ACC-003`)
+
+- `SessionWebFilter` (un `WebFilter` en `entrypoint.api.access`) lee la cookie `HGM_SESSION` en toda ruta `/api/**`, salvo las públicas: `/auth/login`, `/auth/logout`, `/auth/password-recovery` y `/auth/password-reset`. Rechaza por defecto, así que una ruta nueva exige sesión salvo que se agregue a esa lista.
+- La sesión sirve si está abierta (`revoked_at` vacío), no cumplió sus 24 horas y su usuario puede iniciar sesión (`User.canSignIn()`). Si no hay cookie, el token no tiene sesión o la sesión no sirve, responde 401 con el código `SESSION_INVALID`, el título "Sesión no válida" y el texto "Tu sesión terminó. Inicia sesión de nuevo.", igual en todos los casos y antes de llegar a la ruta. Si sirve, el filtro la deja en los atributos de la solicitud para la ruta.
+- `GET /api/v1/auth/session` devuelve en `data` el usuario, sus roles y el vencimiento, lo mismo que el ingreso, para que el frontend recupere la sesión al recargar la página sin leer la cookie.
+- `POST /api/v1/auth/logout` llena `revoked_at` si la sesión de la cookie sigue abierta y responde siempre 204 con la cookie borrada (`Max-Age=0`), también sin cookie o con una sesión ya cerrada o vencida. No exige sesión ni `Idempotency-Key`, y no se audita, como el ingreso.
+- Restablecer la contraseña (`FR-ACC-002`) cierra, en la misma transacción, todas las sesiones abiertas del usuario: quien recupera una cuenta comprometida deja fuera a quien usaba la contraseña anterior.
+- Las filas de sesiones vencidas o cerradas no se borran por ahora; una limpieza periódica queda pendiente.
 
 ## Alternativas consideradas
 
@@ -67,5 +76,7 @@ Faltaba decidir: qué token se usa, dónde lo guarda el navegador, cuánto dura,
 
 - Hecho (2026-12-17, [plan de FR-ACC-001, backend](../planes/FR-ACC-001-backend.md)): [MODELO-LOGICO](../MODELO-LOGICO.md) cambia `Session.refreshTokenHash` por `tokenHash` y quita `POST /auth/refresh`. El inicio de sesión vive en `SignInUseCase`, la tabla `access.session` (`V5__create_session.sql`), `SecureRandomSessionTokenAdapter` (subproyecto `:password-token`), `SessionR2dbcAdapter` y la ruta `POST /api/v1/auth/login` de `AccessRouterRest`, con el código `INVALID_CREDENTIALS` en [ADR-005](ADR-005-errores-api-y-shared-por-capa.md).
 - Hecho (2026-12-17, [plan de FR-ACC-001, frontend](../planes/FR-ACC-001-frontend.md)): la pantalla `/auth/login` (`SignInPage`) llama a `POST /auth/login` con `SessionsHttpService`, que revela la contraseña solo para armar el cuerpo y no lee ni guarda nada de la sesión; al entrar abre `/`. Guardar en memoria el usuario y sus roles queda para `FR-ACC-003`, que debe leer la sesión vigente también al recargar la página.
-- `FR-ACC-003` agrega la lectura de la cookie, el rechazo de sesiones vencidas o revocadas y el cierre.
+- Hecho (2026-12-17, [plan de FR-ACC-003, backend](../planes/FR-ACC-003-backend.md)): `SessionWebFilter`, `FindCurrentSessionUseCase`, `SignOutUseCase`, las rutas `GET /api/v1/auth/session` y `POST /api/v1/auth/logout`, el cierre de sesiones en `ResetPasswordUseCase` y el código `SESSION_INVALID` en [ADR-005](ADR-005-errores-api-y-shared-por-capa.md). [MODELO-LOGICO](../MODELO-LOGICO.md) agrega `GET /auth/session`, y [ADR-004](ADR-004-estructura-scaffold-backend.md#4-nombres) acepta el sufijo `WebFilter` en la raíz de un módulo de `entrypoint`.
+- El frontend de `FR-ACC-003` lee `GET /auth/session` al cargar y lleva a `/auth/login` ante `SESSION_INVALID`.
+- `FR-ACC-011` (sesiones abiertas) y `FR-ACC-012` (aviso por correo de cada nuevo ingreso), agregados a SPEC el 2026-12-17, guardan el `User-Agent` de cada sesión, listan y cierran las sesiones del usuario y envían el aviso; se deciden con su plan.
 - `FR-ACC-004` agrega el estado inhabilitado y su prueba de ingreso rechazado.
