@@ -46,6 +46,9 @@ public record SignInResponse(UserData user, List<RoleData> roles, String expires
      */
     public record RoleData(String name, String scope, UUID siteId) {
 
+        /**
+         * The role as the API shows it; also used by {@link CurrentSessionResponse}.
+         */
         static RoleData from(RoleAssignmentValue assignment) {
             return new RoleData(assignment.roleName(), assignment.scope().name(), assignment.siteId());
         }

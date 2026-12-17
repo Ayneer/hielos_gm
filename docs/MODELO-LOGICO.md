@@ -88,7 +88,7 @@ erDiagram
 | `Permission` | `code`, `name`, `description` | Catálogo fijo de la aplicación; no se crean permisos arbitrarios. |
 | `RolePermission` | `roleId`, `permissionCode` | Asigna permisos predefinidos a un rol; cambios auditados. |
 | `UserSiteRole` | `userId`, `siteId?`, `roleId`, `status` | `siteId` vacío solo para el rol Administrador. Máximo un rol activo por (`userId`, `siteId`). Siempre queda un administrador activo. |
-| `Session` | `id`, `userId`, `tokenHash`, `createdAt`, `expiresAt`, `revokedAt?` | Vigencia mínima de 24 horas; cerrar sesión revoca el token. Solo se guarda el SHA-256 del token opaco, que viaja en una cookie `HttpOnly` ([ADR-009](adr/ADR-009-autenticacion-y-sesion.md)). |
+| `Session` | `id`, `userId`, `tokenHash`, `userAgent?`, `createdAt`, `expiresAt`, `revokedAt?` | Vigencia mínima de 24 horas, hoy fija y sin renovación; cerrar sesión o restablecer la contraseña revoca el token, y una sesión revocada o vencida no sirve. Un usuario puede tener varias abiertas, ve solo las suyas y cierra cualquiera (`FR-ACC-011`). `userAgent` guarda el navegador y el sistema que abrieron la sesión, para mostrarlos y para el aviso por correo de cada nuevo ingreso (`FR-ACC-012`); llega con esos requisitos. No se guarda la IP. Solo se guarda el SHA-256 del token opaco, que viaja en una cookie `HttpOnly` ([ADR-009](adr/ADR-009-autenticacion-y-sesion.md)). |
 | `PasswordResetToken` | `userId`, `tokenHash`, `expiresAt`, `usedAt?` | Enlace de un solo uso, válido 30 minutos, para recuperar la contraseña; también sirve para crear la inicial. MFA queda para el futuro. |
 
 ### Catálogo, costos, compras e inventario
@@ -210,7 +210,7 @@ Rutas sujetas a OpenAPI. Las operaciones que afectan inventario/caja deben ser a
 
 | Área | Operaciones preliminares |
 |---|---|
-| Autenticación | `POST /auth/login`, `POST /auth/logout`, `POST /auth/password-recovery`, `POST /auth/password-reset` |
+| Autenticación | `POST /auth/login`, `POST /auth/logout`, `GET /auth/session`, `POST /auth/password-recovery`, `POST /auth/password-reset`; sesiones abiertas del usuario (`FR-ACC-011`): `GET /auth/sessions`, `DELETE /auth/sessions/{sessionId}`, `POST /auth/sessions/close-others` |
 | Usuarios y roles | `GET/POST /users`, `PATCH /users/{id}/deactivation`, `GET/POST /roles`, `PUT /roles/{id}/permissions`, `PUT /users/{id}/site-roles` |
 | Organización | `GET/PATCH /organization/profile`, `PATCH /sites/{id}`, `GET/POST /sites/{id}/storage-locations` |
 | Clientes, aliados y proveedores | `GET/POST /customers`, `GET/POST /partners`, `GET/POST /suppliers` |

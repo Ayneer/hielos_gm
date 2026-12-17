@@ -20,7 +20,8 @@ import org.junit.jupiter.params.provider.CsvSource;
  * {@code exception}, and its ports as interfaces in {@code gateways.repository} (named with
  * {@code Repository}) and {@code gateways.service} (named with {@code Service}). Each use case is a class with a single
  * public method {@code execute}, next to its {@code Command}, {@code Query} and {@code Result}; adapters
- * end with {@code Adapter}; entry points only hold a {@code RouterRest}, a {@code Handler} and their
+ * end with {@code Adapter}; entry points only hold a {@code RouterRest}, a {@code Handler}, a
+ * {@code WebFilter} (FR-ACC-003) and their
  * {@code Request} and {@code Response}. A field that holds a collaborator keeps the suffix of its type.
  *
  * <p>The sample module {@code sales} under {@code conventionsfixture} is evaluated with the
@@ -83,6 +84,8 @@ class LayerNamingRulesTests {
         "requestinroot              | entryPointFolders",
         "responseinrequest          | entryPointFolders",
         "handlerinresponse          | entryPointFolders",
+        "webfilterinresponse        | entryPointFolders",
+        "webfilteroutsidelayer      | suffixPlacement",
         "entrypointunknownfolder    | layerPackages"
     })
     void invalidSampleIsRejected(String sample, String expectedRules) {

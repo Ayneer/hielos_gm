@@ -3,9 +3,11 @@ package co.hielosgm.entrypoint.api.access;
 import co.hielosgm.entrypoint.api.access.request.PasswordRecoveryRequest;
 import co.hielosgm.entrypoint.api.access.request.PasswordResetRequest;
 import co.hielosgm.entrypoint.api.access.request.SignInRequest;
+import co.hielosgm.entrypoint.api.access.response.CurrentSessionResponse;
 import co.hielosgm.entrypoint.api.access.response.SignInResponse;
 import co.hielosgm.entrypoint.api.shared.ApiResponse;
 import co.hielosgm.model.access.entity.Session;
+import co.hielosgm.model.access.exception.SessionInvalidException;
 import co.hielosgm.model.access.value.EmailAddressValue;
 import co.hielosgm.model.access.value.RawPasswordValue;
 import co.hielosgm.model.access.value.SessionTokenValue;
@@ -15,6 +17,9 @@ import co.hielosgm.usecase.access.resetpassword.ResetPasswordCommand;
 import co.hielosgm.usecase.access.resetpassword.ResetPasswordUseCase;
 import co.hielosgm.usecase.access.signin.SignInCommand;
 import co.hielosgm.usecase.access.signin.SignInUseCase;
+import co.hielosgm.usecase.access.signout.SignOutCommand;
+import co.hielosgm.usecase.access.signout.SignOutUseCase;
+import java.time.Duration;
 import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.server.ServerRequest;
@@ -25,7 +30,8 @@ import reactor.core.publisher.Mono;
 /**
  * FR-ACC-002: serves the routes of {@link AccessRouterRest}: it reads the body, calls the use case and
  * answers. The errors are answered by {@code ApiErrorHandler}. FR-ACC-001: the sign-in puts the token
- * of the session only in an HttpOnly cookie (ADR-009).
+ * of the session only in an HttpOnly cookie (ADR-009). FR-ACC-003: the current session comes from
+ * {@link SessionWebFilter}, and the sign-out closes the session and clears the cookie.
  */
 @Component
 public class AccessHandler {
@@ -39,12 +45,14 @@ public class AccessHandler {
     private final RequestPasswordRecoveryUseCase requestPasswordRecoveryUseCase;
     private final ResetPasswordUseCase resetPasswordUseCase;
     private final SignInUseCase signInUseCase;
+    private final SignOutUseCase signOutUseCase;
 
     public AccessHandler(RequestPasswordRecoveryUseCase requestPasswordRecoveryUseCase,
-            ResetPasswordUseCase resetPasswordUseCase, SignInUseCase signInUseCase) {
+            ResetPasswordUseCase resetPasswordUseCase, SignInUseCase signInUseCase, SignOutUseCase signOutUseCase) {
         this.requestPasswordRecoveryUseCase = requestPasswordRecoveryUseCase;
         this.resetPasswordUseCase = resetPasswordUseCase;
         this.signInUseCase = signInUseCase;
+        this.signOutUseCase = signOutUseCase;
     }
 
     /**
@@ -89,16 +97,45 @@ public class AccessHandler {
     }
 
     /**
+     * FR-ACC-003: closes the session of the cookie, if it is open, and answers 204 with the cookie
+     * cleared. Without a cookie, or with a session already closed or expired, it answers the same.
+     */
+    public Mono<ServerResponse> signOut(ServerRequest request) {
+        return signOutUseCase.execute(new SignOutCommand(SessionWebFilter.sessionToken(request.exchange())))
+                .then(ServerResponse.noContent().cookie(sessionCookie("", Duration.ZERO)).build());
+    }
+
+    /**
+     * FR-ACC-003: answers 200 with the user, the roles and the expiry of the session of the request in
+     * {@code data} (ADR-010), as {@link SessionWebFilter} found it. Without it, the request has no
+     * session.
+     */
+    public Mono<ServerResponse> findCurrentSession(ServerRequest request) {
+        return Mono.justOrEmpty(SessionWebFilter.currentSession(request.exchange()))
+                .switchIfEmpty(Mono.error(SessionInvalidException::new))
+                .flatMap(session -> ServerResponse.ok()
+                        .bodyValue(ApiResponse.of(CurrentSessionResponse.from(session))));
+    }
+
+    /**
      * The cookie of the session: unreadable by JavaScript, only over HTTPS, never sent by another site
      * and only to the API, for as long as the session lasts.
      */
     private static ResponseCookie sessionCookie(SessionTokenValue token) {
-        return ResponseCookie.from(SESSION_COOKIE, token.value())
+        return sessionCookie(token.value(), Session.VALIDITY);
+    }
+
+    /**
+     * The cookie of the session with the given value and life; an empty value with no life clears it in
+     * the browser.
+     */
+    private static ResponseCookie sessionCookie(String value, Duration maxAge) {
+        return ResponseCookie.from(SESSION_COOKIE, value)
                 .httpOnly(true)
                 .secure(true)
                 .sameSite("Strict")
                 .path(SESSION_COOKIE_PATH)
-                .maxAge(Session.VALIDITY)
+                .maxAge(maxAge)
                 .build();
     }
 }

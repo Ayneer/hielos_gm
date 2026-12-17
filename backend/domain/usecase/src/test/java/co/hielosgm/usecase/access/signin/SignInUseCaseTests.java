@@ -102,10 +102,28 @@ class SignInUseCaseTests {
         }
     };
 
-    private final SessionRepository sessionsRepository = session -> {
-        sessions.add(session);
-        return Mono.just(new Session(SESSION, session.userId(), session.tokenHash(), session.createdAt(),
-                session.expiresAt(), session.revokedAt()));
+    private final SessionRepository sessionsRepository = new SessionRepository() {
+        @Override
+        public Mono<Session> create(Session session) {
+            sessions.add(session);
+            return Mono.just(new Session(SESSION, session.userId(), session.tokenHash(), session.createdAt(),
+                    session.expiresAt(), session.revokedAt()));
+        }
+
+        @Override
+        public Mono<Session> findByTokenHash(String tokenHash) {
+            return Mono.error(new UnsupportedOperationException("not used to sign in"));
+        }
+
+        @Override
+        public Mono<Void> revokeIfOpen(String tokenHash, Instant at) {
+            return Mono.error(new UnsupportedOperationException("not used to sign in"));
+        }
+
+        @Override
+        public Mono<Void> revokeOpenSessionsOfUser(UUID userId, Instant at) {
+            return Mono.error(new UnsupportedOperationException("not used to sign in"));
+        }
     };
 
     private final PasswordHasherService passwordHasherService = new PasswordHasherService() {
@@ -121,7 +139,17 @@ class SignInUseCaseTests {
         }
     };
 
-    private final SessionTokenService tokensService = () -> Mono.just(SessionTokenValue.of(TOKEN, TOKEN_HASH));
+    private final SessionTokenService tokensService = new SessionTokenService() {
+        @Override
+        public Mono<SessionTokenValue> generateToken() {
+            return Mono.just(SessionTokenValue.of(TOKEN, TOKEN_HASH));
+        }
+
+        @Override
+        public Mono<SessionTokenValue> hashReceivedToken(String token) {
+            return Mono.error(new UnsupportedOperationException("not used to sign in"));
+        }
+    };
 
     private final SignInUseCase useCase = new SignInUseCase(usersRepository, rolesRepository, sessionsRepository,
             passwordHasherService, tokensService, Clock.fixed(NOW, ZoneOffset.UTC));

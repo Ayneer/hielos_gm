@@ -28,6 +28,7 @@ Orden: 17 · Depende de: FR-ACC-009
 **Backend** · [x] hecho
 - Emisión, almacenamiento con hash y consumo del enlace.
 - Pruebas: Enlace vigente, usado y vencido.
+- Nota: desde [FR-ACC-003](#fr-acc-003--sesión-y-cierre), restablecer la contraseña también cierra, en la misma transacción, todas las sesiones abiertas del usuario ([plan](../planes/FR-ACC-003-backend.md)).
 - Nota: la emisión y el almacenamiento con hash vienen de [FR-ACC-009](#fr-acc-009--administrador-inicial). `POST /auth/password-recovery` (`RequestPasswordRecoveryUseCase`) responde siempre 202 y, si el correo tiene cuenta, revoca sus enlaces sin usar y envía uno nuevo a `{APP_PUBLIC_URL}/auth/reset-password?token=…`. `POST /auth/password-reset` (`ResetPasswordUseCase`) responde 204: marca el enlace usado con una actualización condicional, guarda solo el hash Argon2id, deja al usuario `ACTIVE`, revoca los demás enlaces y audita `access.reset-password` cuando cambia el estado. Un enlace usado o inexistente responde `PASSWORD_LINK_INVALID`, uno vencido `PASSWORD_LINK_EXPIRED` y una contraseña fuera de la política (8 a 128 caracteres, con mayúscula, minúscula, número y carácter especial) `PASSWORD_TOO_WEAK`, todos con 400. Sin `Idempotency-Key` ni sesión ([ADR-006](../adr/ADR-006-administrador-inicial-y-enlaces.md#3-enlaces-de-contraseña), [plan](../planes/FR-ACC-002-backend.md)).
 
 **Frontend** · [x] hecho
@@ -54,7 +55,7 @@ Orden: 18 · Depende de: FR-ACC-009, FR-ACC-002
 - Pruebas: Ingreso correcto y rechazado.
 - Nota: `/auth/login` (`SignInPage`, dentro de `AuthLayout`) llama a `POST /auth/login` con `SessionsHttpService` y `SignInUseCase`. Pide un correo con forma válida y una contraseña no vacía, sin las reglas de [FR-ACC-002](#fr-acc-002--crear-y-recuperar-contraseña-por-correo). Al entrar abre `/`; un 401 `INVALID_CREDENTIALS` muestra el `detail` del backend, conserva el correo y borra la contraseña. El token queda en la cookie `HttpOnly` y el frontend no guarda nada de la sesión ([ADR-009](../adr/ADR-009-autenticacion-y-sesion.md#2-cookie-httponly), [plan](../planes/FR-ACC-001-frontend.md)).
 - Nota: la contraseña escrita viaja como `RawPassword`, y `e2e/sign-in.e2e.ts` comprueba con `e2e/support/browser-storage.ts` que no queda en el almacenamiento del navegador ([NFR-SEC-001](00-no-funcionales.md#nfr-sec-001--almacenamiento-seguro-de-contraseñas)). El campo de contraseña tiene un ícono de ojo al final para mostrar lo escrito, también en las pantallas de FR-ACC-002.
-- Nota: la respuesta (usuario, roles y vencimiento) no se guarda en memoria todavía; al recargar se pierde. Leer la sesión vigente y redirigir sin sesión llegan con [FR-ACC-003](#fr-acc-003--sesión-y-cierre).
+- Nota: la respuesta (usuario, roles y vencimiento) no se guarda en memoria todavía; al recargar se pierde. Leer la sesión vigente y redirigir sin sesión llegan con [FR-ACC-003](#fr-acc-003--sesión-y-cierre), cuyo backend ya ofrece `GET /auth/session` y `POST /auth/logout`.
 
 ## FR-ACC-003 · Sesión y cierre
 
@@ -62,14 +63,16 @@ Orden: 19 · Depende de: FR-ACC-001
 
 **Criterio de aceptación:** La sesión dura al menos 24 horas; al cerrarla su token deja de servir.
 
-**Backend** · [ ] pendiente
+**Backend** · [x] hecho
 - Expiración y revocación.
 - Pruebas: Sesión vigente, vencida y cerrada.
-- Nota: la tabla `access.session` (solo el SHA-256 del token, `expires_at` a las 24 horas y `revoked_at`) y la cookie `HGM_SESSION` llegaron con [FR-ACC-001](#fr-acc-001--inicio-de-sesión). Falta leer la cookie en cada solicitud, rechazar la sesión vencida o revocada y `POST /auth/logout` ([ADR-009, sección 5](../adr/ADR-009-autenticacion-y-sesion.md#5-qué-llega-con-cada-requisito)).
+- Nota: la tabla `access.session` (solo el SHA-256 del token, `expires_at` a las 24 horas y `revoked_at`) y la cookie `HGM_SESSION` llegaron con [FR-ACC-001](#fr-acc-001--inicio-de-sesión). La sesión dura 24 horas fijas, sin renovarse al usarla.
+- Nota: `SessionWebFilter` lee la cookie en toda ruta `/api/**` salvo las públicas (`/auth/login`, `/auth/logout`, `/auth/password-recovery` y `/auth/password-reset`) y, con `FindCurrentSessionUseCase`, la acepta solo si está abierta, no venció y su usuario puede iniciar sesión (`User.canSignIn()`). Si no, responde 401 `SESSION_INVALID` ("Tu sesión terminó. Inicia sesión de nuevo.") antes de llegar a la ruta. `GET /auth/session` devuelve `{ data: { user, roles, expiresAt } }`, lo mismo que el ingreso, para recuperar la sesión al recargar. `POST /auth/logout` (`SignOutUseCase`) responde siempre 204: llena `revoked_at` si la sesión sigue abierta y borra la cookie (`Max-Age=0`). Restablecer la contraseña cierra todas las sesiones abiertas del usuario ([FR-ACC-002](#fr-acc-002--crear-y-recuperar-contraseña-por-correo)). Un usuario puede tener varias sesiones abiertas; verlas y cerrar cualquiera llega con [FR-ACC-011](#fr-acc-011--sesiones-abiertas), y el aviso por correo de cada ingreso con [FR-ACC-012](#fr-acc-012--aviso-de-nuevo-inicio-de-sesión). Las sesiones vencidas no se borran todavía ([ADR-009](../adr/ADR-009-autenticacion-y-sesion.md), [plan](../planes/FR-ACC-003-backend.md)).
 
 **Frontend** · [ ] pendiente
 - Mantiene la sesión y permite cerrarla.
 - Pruebas: Redirección al vencer o cerrar.
+- Nota: al cargar la aplicación, `GET /auth/session` devuelve el usuario, los roles y el vencimiento, o 401 `SESSION_INVALID`, que debe llevar a `/auth/login`; cualquier otra ruta de la API responde igual cuando la sesión vence o se cierra. Cerrar sesión es `POST /auth/logout`, que responde 204 y borra la cookie. `SESSION_INVALID` ya está en `ApiErrorCode` ([plan del backend](../planes/FR-ACC-003-backend.md)).
 
 ## FR-ORG-003 · Crear y editar sedes
 
@@ -150,7 +153,7 @@ Orden: 26 · Depende de: FR-ACC-003, FR-ACC-007
 **Backend** · [ ] pendiente
 - Baja lógica y revocación de sesiones.
 - Pruebas: Sesión abierta al inhabilitar.
-- Nota: el inicio de sesión ya rechaza a quien no cumple `User.canSignIn()` ([FR-ACC-001](#fr-acc-001--inicio-de-sesión)); el estado inhabilitado debe hacer que responda falso y traer su prueba de ingreso rechazado, y revocar es llenar `access.session.revoked_at` ([ADR-009](../adr/ADR-009-autenticacion-y-sesion.md)).
+- Nota: el inicio de sesión ya rechaza a quien no cumple `User.canSignIn()` ([FR-ACC-001](#fr-acc-001--inicio-de-sesión)); el estado inhabilitado debe hacer que responda falso y traer su prueba de ingreso rechazado, y revocar es llenar `access.session.revoked_at` ([ADR-009](../adr/ADR-009-autenticacion-y-sesion.md)). Desde [FR-ACC-003](#fr-acc-003--sesión-y-cierre), `FindCurrentSessionUseCase` también rechaza la sesión de un usuario sin `canSignIn()`, y `SessionRepository.revokeOpenSessionsOfUser` ya cierra todas las sesiones abiertas de un usuario.
 
 **Frontend** · [ ] pendiente
 - Acción de inhabilitar.
@@ -184,9 +187,37 @@ Orden: 28 · Depende de: FR-ACC-007, NFR-SEC-004
 - Captura del motivo cuando aplique.
 - Pruebas: Motivo obligatorio.
 
+## FR-ACC-011 · Sesiones abiertas
+
+Orden: 29 · Depende de: FR-ACC-003
+
+**Criterio de aceptación:** Cada usuario ve sus sesiones vigentes, con el navegador y el sistema, el inicio, el vencimiento y cuál es la actual, y puede cerrar cualquiera o todas las demás; la sesión cerrada deja de servir al instante. Nunca ve ni cierra sesiones de otro usuario.
+
+**Backend** · [ ] pendiente
+- Guardar el navegador y el sistema de cada sesión, listar las vigentes del usuario y cerrarlas.
+- Pruebas: Lista solo con las vigentes propias; cerrar otra sesión, cerrar la actual y cerrar las demás; rechazo de una sesión ajena.
+- Nota: al iniciar sesión se guarda el `User-Agent` en `access.session` (`userAgent?` de [MODELO-LOGICO](../MODELO-LOGICO.md)); no se guarda la IP. Cerrar reutiliza `revoked_at` de [FR-ACC-003](#fr-acc-003--sesión-y-cierre). Rutas previstas: `GET /auth/sessions`, `DELETE /auth/sessions/{sessionId}` y `POST /auth/sessions/close-others`; se fijan en OpenAPI con el plan.
+
+**Frontend** · [ ] pendiente
+- Apartado de sesiones abiertas con la opción de cerrar cada una y las demás.
+- Pruebas: Lista, cierre de una sesión y de las demás; cerrar la actual lleva a `/auth/login`.
+
+## FR-ACC-012 · Aviso de nuevo inicio de sesión
+
+Orden: 30 · Depende de: FR-ACC-001, FR-ACC-011
+
+**Criterio de aceptación:** Cada inicio de sesión exitoso envía un correo al usuario con la fecha y la hora (en `America/Bogota`), el navegador y el sistema, y le indica cambiar su contraseña si no reconoce el ingreso. Un ingreso rechazado no envía correo, y una falla del correo no impide entrar.
+
+**Backend** · [ ] pendiente
+- Correo al abrir cada sesión.
+- Pruebas: Ingreso exitoso con correo; ingreso rechazado sin correo; falla del correo sin bloquear el ingreso.
+- Nota: el correo sale después de guardar la sesión e incluye el enlace a `{APP_PUBLIC_URL}/auth/forgot-password`; restablecer la contraseña cierra todas las sesiones ([FR-ACC-003](#fr-acc-003--sesión-y-cierre)). Como los demás correos, el envío real solo ocurre en `pdn` y en `dev`, `qa` y las pruebas se escribe en el log ([ADR-006](../adr/ADR-006-administrador-inicial-y-enlaces.md)). Toma el navegador y el sistema que guarda [FR-ACC-011](#fr-acc-011--sesiones-abiertas).
+
+**Frontend:** No aplica
+
 ## FR-ORG-004 · Perfil del negocio
 
-Orden: 29 · Depende de: FR-ACC-007
+Orden: 31 · Depende de: FR-ACC-007
 
 **Criterio de aceptación:** El Administrador configura nombre, logo, teléfono/WhatsApp, ubicación y datos adicionales de los comprobantes.
 
@@ -200,7 +231,7 @@ Orden: 29 · Depende de: FR-ACC-007
 
 ## FR-ORG-001 · Almacenamientos y capacidad
 
-Orden: 30 · Depende de: FR-ORG-003, FR-ACC-007
+Orden: 32 · Depende de: FR-ORG-003, FR-ACC-007
 
 **Criterio de aceptación:** Uno o varios por sede con nombre, unidad (kg en Hielos G&M) y capacidad. Solo productos de unidad compatible; no se reduce la capacidad por debajo de lo almacenado ni se excede, salvo con advertencia en migración abierta.
 

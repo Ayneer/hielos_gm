@@ -41,10 +41,10 @@ import java.util.Set;
  * that ends with {@code UseCase} and has a single public method {@code execute}, in its own folder
  * named like it without the suffix ({@code usecase.access.signin.SignInUseCase}), next to its
  * {@code Command}, {@code Query} and {@code Result}; the implementations of a gateway end with
- * {@code Adapter}; entry points only hold a {@code RouterRest} and a {@code Handler} in the root of
- * each module, its {@code Request} classes in {@code request} and its {@code Response} classes in
- * {@code response}. A field that holds one of these collaborators keeps the
- * suffix of its type ({@code UserRepository usersRepository}, {@code PasswordTokenService
+ * {@code Adapter}; entry points only hold a {@code RouterRest}, a {@code Handler} and, when the module
+ * filters the requests, a {@code WebFilter} in the root of each module, its {@code Request} classes in
+ * {@code request} and its {@code Response} classes in {@code response}. A field that holds one of these
+ * collaborators keeps the suffix of its type ({@code UserRepository usersRepository}, {@code PasswordTokenService
  * tokensService}). The package {@code shared} of each layer (ADR-005) holds
  * helpers that need no layer suffix, but a class there that takes a suffix still follows its rule
  * and never takes the suffix of another layer. Dependency rules between modules and layers belong to
@@ -89,12 +89,15 @@ final class LayerNamingRules {
                         (location, type) -> !isR2dbcAdapter(location) || location.isShared()
                                 || endsWithAny(type, "Adapter", "Row")),
                 rule("entryPointNaming", root,
-                        "use RouterRest, Handler, Request and Response in entry points, never @RestController",
+                        "use RouterRest, Handler, WebFilter, Request and Response in entry points, never"
+                                + " @RestController",
                         (location, type) -> !type.isAnnotatedWith(REST_CONTROLLER)
                                 && (!location.isLayer(ENTRY_POINT) || location.isShared()
-                                        || endsWithAny(type, "RouterRest", "Handler", "Request", "Response"))),
+                                        || endsWithAny(type, "RouterRest", "Handler", "WebFilter", "Request",
+                                                "Response"))),
                 rule("entryPointFolders", root,
-                        "keep RouterRest and Handler in the module root, Request in request and Response in response",
+                        "keep RouterRest, Handler and WebFilter in the module root, Request in request and Response"
+                                + " in response",
                         LayerNamingRules::isInEntryPointFolder),
                 rule("suffixPlacement", root, "use each layer suffix only in its layer",
                         LayerNamingRules::suffixMatchesLayer),
@@ -139,7 +142,7 @@ final class LayerNamingRules {
             return true;
         }
         if (location.piece() == null) {
-            return endsWithAny(type, "RouterRest", "Handler");
+            return endsWithAny(type, "RouterRest", "Handler", "WebFilter");
         }
         return type.getSimpleName().endsWith(REQUEST.equals(location.piece()) ? "Request" : "Response");
     }
@@ -265,7 +268,7 @@ final class LayerNamingRules {
         if (type.getSimpleName().endsWith("Row")) {
             return isR2dbcAdapter(location);
         }
-        if (endsWithAny(type, "RouterRest", "Handler", "Request", "Response")) {
+        if (endsWithAny(type, "RouterRest", "Handler", "WebFilter", "Request", "Response")) {
             return location.isLayer(ENTRY_POINT);
         }
         return !type.getSimpleName().endsWith("Controller");

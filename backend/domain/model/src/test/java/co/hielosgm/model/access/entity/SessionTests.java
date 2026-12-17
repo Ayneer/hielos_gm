@@ -15,7 +15,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * FR-ACC-001: a session opened by signing in keeps only the hash of its token and lasts 24 hours
- * (ADR-009).
+ * (ADR-009). FR-ACC-003: it works only while it is open and before it expires.
  */
 class SessionTests {
 
@@ -72,5 +72,41 @@ class SessionTests {
     void rejectsWhatIsNotAHash(String tokenHash) {
         assertThatThrownBy(() -> new Session(null, USER, tokenHash, NOW, NOW.plusSeconds(1), null))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("FR-ACC-003: an open session works from its sign-in until just before it expires")
+    void openSessionIsActiveUntilExpiry() {
+        Session session = Session.openFor(USER, SessionTokenValue.of(VALUE, HASH), NOW);
+
+        assertThat(session.isActiveAt(NOW)).isTrue();
+        assertThat(session.isActiveAt(NOW.plus(Duration.ofHours(24)).minusNanos(1))).isTrue();
+    }
+
+    @Test
+    @DisplayName("FR-ACC-003: an expired session no longer works, from the moment it expires")
+    void expiredSessionIsNotActive() {
+        Session session = Session.openFor(USER, SessionTokenValue.of(VALUE, HASH), NOW);
+
+        assertThat(session.isActiveAt(NOW.plus(Duration.ofHours(24)))).isFalse();
+        assertThat(session.isActiveAt(NOW.plus(Duration.ofDays(2)))).isFalse();
+    }
+
+    @Test
+    @DisplayName("FR-ACC-003: a closed session no longer works, even before it expires")
+    void closedSessionIsNotActive() {
+        Session closed = new Session(UUID.randomUUID(), USER, HASH, NOW, NOW.plus(Session.VALIDITY),
+                NOW.plusSeconds(60));
+
+        assertThat(closed.isActiveAt(NOW.plusSeconds(120))).isFalse();
+        assertThat(closed.isActiveAt(NOW.plusSeconds(30))).isFalse();
+    }
+
+    @Test
+    @DisplayName("FR-ACC-003: whether a session works needs the moment to check it")
+    void activeCheckNeedsMoment() {
+        Session session = Session.openFor(USER, SessionTokenValue.of(VALUE, HASH), NOW);
+
+        assertThatThrownBy(() -> session.isActiveAt(null)).isInstanceOf(IllegalArgumentException.class);
     }
 }

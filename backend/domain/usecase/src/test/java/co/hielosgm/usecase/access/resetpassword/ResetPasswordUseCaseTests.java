@@ -3,12 +3,14 @@ package co.hielosgm.usecase.access.resetpassword;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import co.hielosgm.model.access.entity.PasswordResetToken;
+import co.hielosgm.model.access.entity.Session;
 import co.hielosgm.model.access.entity.User;
 import co.hielosgm.model.access.enums.UserStatus;
 import co.hielosgm.model.access.exception.PasswordLinkExpiredException;
 import co.hielosgm.model.access.exception.PasswordLinkInvalidException;
 import co.hielosgm.model.access.exception.PasswordTooWeakException;
 import co.hielosgm.model.access.gateways.repository.PasswordResetTokenRepository;
+import co.hielosgm.model.access.gateways.repository.SessionRepository;
 import co.hielosgm.model.access.gateways.repository.UserRepository;
 import co.hielosgm.model.access.gateways.service.PasswordHasherService;
 import co.hielosgm.model.access.gateways.service.PasswordTokenService;
@@ -34,8 +36,8 @@ import reactor.test.StepVerifier;
 
 /**
  * FR-ACC-002: a password link serves once and only within 30 minutes; with it the user creates or
- * resets the password, which is kept only as a hash, and becomes active. Tested with doubles of the
- * gateways, without database.
+ * resets the password, which is kept only as a hash, and becomes active. FR-ACC-003: it also closes the
+ * open sessions of the user. Tested with doubles of the gateways, without database.
  */
 class ResetPasswordUseCaseTests {
 
@@ -54,6 +56,7 @@ class ResetPasswordUseCaseTests {
     private final Map<UUID, User> users = new LinkedHashMap<>();
     private final List<RawPasswordValue> hashed = new ArrayList<>();
     private final List<AuditEntry> events = new ArrayList<>();
+    private final List<String> closedSessions = new ArrayList<>();
     private boolean usedByOther;
 
     private final PasswordTokenService tokensService = new PasswordTokenService() {
@@ -131,6 +134,31 @@ class ResetPasswordUseCaseTests {
         }
     };
 
+    private final SessionRepository sessionsRepository = new SessionRepository() {
+        @Override
+        public Mono<Session> create(Session session) {
+            return Mono.error(new UnsupportedOperationException("not used to reset a password"));
+        }
+
+        @Override
+        public Mono<Session> findByTokenHash(String tokenHash) {
+            return Mono.error(new UnsupportedOperationException("not used to reset a password"));
+        }
+
+        @Override
+        public Mono<Void> revokeIfOpen(String tokenHash, Instant at) {
+            return Mono.error(new UnsupportedOperationException("not used to reset a password"));
+        }
+
+        @Override
+        public Mono<Void> revokeOpenSessionsOfUser(UUID userId, Instant at) {
+            return Mono.fromRunnable(() -> {
+                steps.add("close sessions");
+                closedSessions.add(userId + "@" + at);
+            });
+        }
+    };
+
     private final PasswordHasherService passwordHasherService = new PasswordHasherService() {
         @Override
         public Mono<String> hashPassword(RawPasswordValue password) {
@@ -147,7 +175,8 @@ class ResetPasswordUseCaseTests {
     };
 
     private final ResetPasswordUseCase useCase = new ResetPasswordUseCase(tokensService, tokensRepository,
-            usersRepository, passwordHasherService, new RecordAuditUseCase(entry -> Mono.fromRunnable(() -> {
+            usersRepository, sessionsRepository, passwordHasherService,
+            new RecordAuditUseCase(entry -> Mono.fromRunnable(() -> {
                 steps.add("audit");
                 events.add(entry);
             }), Clock.fixed(NOW, ZoneOffset.UTC)), Clock.fixed(NOW, ZoneOffset.UTC));
@@ -254,7 +283,7 @@ class ResetPasswordUseCaseTests {
         assertThat(links.get(OTHER_HASH).usedAt()).isNull();
         assertThat(links.get(HASH).expiresAt())
                 .isEqualTo(NOW.minus(Duration.ofMinutes(10)).plus(PasswordResetToken.VALIDITY));
-        assertThat(steps).containsExactly("mark used", "password", "revoke", "audit");
+        assertThat(steps).containsExactly("mark used", "password", "revoke", "close sessions", "audit");
     }
 
     @Test
@@ -289,7 +318,32 @@ class ResetPasswordUseCaseTests {
         assertThat(users.get(USER).passwordHash()).isEqualTo(PASSWORD_HASH);
         assertThat(users.get(USER).status()).isEqualTo(UserStatus.ACTIVE);
         assertThat(events).isEmpty();
-        assertThat(steps).containsExactly("mark used", "password", "revoke");
+        assertThat(steps).containsExactly("mark used", "password", "revoke", "close sessions");
+    }
+
+    @Test
+    @DisplayName("FR-ACC-003: resetting the password closes every open session of the user at this moment")
+    void resetClosesOpenSessions() {
+        users.put(USER, new User(USER, ORGANIZATION, new PersonNameValue("Ana"),
+                new EmailAddressValue("ana@hielosgm.co"), OLD_PASSWORD_HASH, UserStatus.ACTIVE,
+                NOW.minus(Duration.ofDays(3))));
+        givenLink(HASH, NOW.minus(Duration.ofMinutes(10)));
+
+        StepVerifier.create(useCase.execute(command(TOKEN, PASSWORD))).verifyComplete();
+
+        assertThat(closedSessions).containsExactly(USER + "@" + NOW);
+    }
+
+    @Test
+    @DisplayName("FR-ACC-003: a link that does not serve closes no session")
+    void rejectedResetKeepsSessions() {
+        givenPendingUser();
+        givenLink(HASH, NOW.minus(PasswordResetToken.VALIDITY));
+
+        StepVerifier.create(useCase.execute(command(TOKEN, PASSWORD)))
+                .verifyError(PasswordLinkExpiredException.class);
+
+        assertThat(closedSessions).isEmpty();
     }
 
     private void givenPendingUser() {

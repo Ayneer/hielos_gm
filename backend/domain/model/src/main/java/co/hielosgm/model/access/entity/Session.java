@@ -10,8 +10,8 @@ import java.util.UUID;
  * FR-ACC-001: the session that a user opens by signing in (ADR-009).
  *
  * <p>Only the SHA-256 hash of its token is kept; the token itself only goes to the browser, in the
- * session cookie. It lasts {@link #VALIDITY} from the sign-in. Closing it fills {@code revokedAt}
- * (FR-ACC-003).
+ * session cookie. It lasts {@link #VALIDITY} from the sign-in, with no renewal while it is used. Closing
+ * it fills {@code revokedAt}, and from then on it no longer works (FR-ACC-003).
  *
  * @param id the identifier that the database gave it; {@code null} while the session is not saved
  * @param userId the user who signed in
@@ -52,5 +52,18 @@ public record Session(UUID id, UUID userId, String tokenHash, Instant createdAt,
             throw new IllegalArgumentException("The token and the moment of a sign-in are required");
         }
         return new Session(null, userId, token.hash(), openedAt, openedAt.plus(VALIDITY), null);
+    }
+
+    /**
+     * FR-ACC-003: tells whether the session still works at the given moment: it is open and has not
+     * reached its expiry.
+     *
+     * @throws IllegalArgumentException if the moment is missing
+     */
+    public boolean isActiveAt(Instant now) {
+        if (now == null) {
+            throw new IllegalArgumentException("The moment to check a session is required");
+        }
+        return revokedAt == null && now.isBefore(expiresAt);
     }
 }

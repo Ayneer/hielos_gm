@@ -103,6 +103,7 @@ Reglas entre módulos, que reemplazan la regla de `port.in` de ADR-001, sección
 | Fila de base de datos (en `drivenadapter.r2dbc`) | `Row` | `SaleRow` |
 | Rutas (en `entrypoint`, `@Configuration`) | `RouterRest` | `SalesRouterRest` |
 | Atención de las rutas (en `entrypoint`) | `Handler` | `SalesHandler` |
+| Filtro de las solicitudes (en la raíz de un módulo de `entrypoint`, implementa `WebFilter`) | `WebFilter` | `SessionWebFilter` |
 | DTO de la API (en `entrypoint.<technology>.<module>.request` y `.response`) | `Request`, `Response` | `RegisterSaleRequest`, `SaleResponse` |
 
 No se usan `@RestController`, el sufijo `Controller` ni el sufijo `Gateway`. El sufijo `Service` solo se usa en una interfaz de `gateways.service` ([ADR-007](ADR-007-modelo-por-tipo-de-pieza.md)). Cada sufijo solo se usa en su capa.
@@ -112,6 +113,8 @@ No se usan `@RestController`, el sufijo `Controller` ni el sufijo `Gateway`. El 
 *Precisión del 2026-12-17 (`FR-ACC-001`, revisión del responsable):* cada caso de uso tiene su propia carpeta dentro de su módulo, con su nombre sin el sufijo y en minúsculas: `usecase.access.signin` guarda `SignInUseCase`, `SignInCommand` y `SignInResult`. Una carpeta tiene un solo `UseCase`, y sus `Command`, `Query` y `Result` viven junto a él. `usecase.shared` sigue sin carpetas. Así, abrir una carpeta muestra un caso de uso completo y nada más. `ScaffoldLocation` solo reconoce `usecase.<module>.<useCase>` (o `usecase.shared`), y la regla `useCaseFolder` de `LayerNamingRules` exige el nombre de la carpeta y un solo caso de uso en ella (muestras `usecaseoutsidefolder`, `usecasefolderwrongname`, `twousecasesinfolder` y `datawithoutusecase`).
 
 *Precisión del 2026-12-17 (`FR-ACC-001`, revisión del responsable):* dentro de cada módulo de `entrypoint`, los `Request` van en la carpeta `request` y los `Response` en `response`; en la raíz del módulo solo quedan el `RouterRest` y el `Handler`. Así la raíz muestra las rutas y su atención, y los DTO del contrato OpenAPI quedan aparte: `entrypoint.api.access` guarda `AccessRouterRest` y `AccessHandler`, `entrypoint.api.access.request` guarda `SignInRequest` y `entrypoint.api.access.response` guarda `SignInResponse`. `entrypoint.<technology>.shared` no cambia. `ScaffoldLocation` solo reconoce esas dos carpetas dentro de un módulo, y la regla `entryPointFolders` de `LayerNamingRules` exige que cada clase esté en la suya (muestras `requestinroot`, `responseinrequest`, `handlerinresponse` y `entrypointunknownfolder`).
+
+*Precisión del 2026-12-17 (`FR-ACC-003`):* un módulo de `entrypoint` puede tener, junto a su `RouterRest` y su `Handler`, un filtro de WebFlux que actúa antes de todas las rutas, con el sufijo `WebFilter`. `entrypoint.api.access.SessionWebFilter` exige la sesión en las rutas de la API ([ADR-009, sección 6](ADR-009-autenticacion-y-sesion.md#6-sesión-en-cada-solicitud-y-cierre-fr-acc-003)). Las reglas `entryPointNaming` y `entryPointFolders` de `LayerNamingRules` aceptan el sufijo en la raíz del módulo, y `suffixPlacement` lo limita a `entrypoint` (muestras `valid/.../SalesWebFilter`, `webfilterinresponse` y `webfilteroutsidelayer`).
 
 ### 5. Verificación
 
