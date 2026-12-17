@@ -7,11 +7,11 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { APP_ENVIRONMENT } from '../../../../core/config/app-environment';
 import { ConnectionStatusService } from '../../../../core/connection/connection-status.service';
 import { AlertComponent } from '../../../../shared/components/atoms/alert/alert.component';
-import { ForgotPasswordFormArgs } from '../../arguments/forgot-password-form.args';
-import { ForgotPasswordFormComponent } from '../../components/organisms/forgot-password-form/forgot-password-form.component';
-import { EmailAddress } from '../../model/email-address.model';
-import { ForgotPasswordPresenter } from '../../presenters/forgot-password/forgot-password.presenter';
-import { ForgotPasswordView } from '../../presenters/forgot-password/forgot-password.view';
+import { ForgotPasswordFormArgs } from './arguments/forgot-password-form.args';
+import { ForgotPasswordFormComponent } from './components/organisms/forgot-password-form/forgot-password-form.component';
+import { EmailAddress } from '../../shared/model/email-address.model';
+import { ForgotPasswordPresenter } from './presenters/forgot-password/forgot-password.presenter';
+import { ForgotPasswordView } from './interfaces/forgot-password.view';
 
 @Component({
   imports: [AlertComponent, ForgotPasswordFormComponent],

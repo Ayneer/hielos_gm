@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { inspect } from 'node:util';
 import { deserialize, serialize } from 'node:v8';
 import { ESLint, Linter } from 'eslint';
-import { RawPassword } from '../../app/features/access/model/raw-password.model';
+import { RawPassword } from '../../app/features/access/shared/model/raw-password.model';
 
 // ESLint clones rule options with structuredClone, which the jsdom test environment lacks.
 globalThis.structuredClone ??= (value) => deserialize(serialize(value));
@@ -19,9 +19,9 @@ const projectConfig = require('../../../eslint.config.js') as Linter.Config[];
 
 const securityRules = ['no-console', 'no-restricted-globals', 'no-restricted-properties'];
 
-const service = 'src/app/features/access/services/access-http.service.ts';
+const service = 'src/app/features/access/shared/services/access-http.service.ts';
 const storageService = 'src/app/core/storage/browser-storage.service.ts';
-const spec = 'src/app/features/access/services/access-http.service.spec.ts';
+const spec = 'src/app/features/access/shared/services/access-http.service.spec.ts';
 const entryPoint = 'src/main.ts';
 
 let sampleRoot = '';

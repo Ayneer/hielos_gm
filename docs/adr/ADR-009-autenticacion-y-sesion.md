@@ -66,5 +66,6 @@ Faltaba decidir: qué token se usa, dónde lo guarda el navegador, cuánto dura,
 ## Seguimiento
 
 - Hecho (2026-12-17, [plan de FR-ACC-001, backend](../planes/FR-ACC-001-backend.md)): [MODELO-LOGICO](../MODELO-LOGICO.md) cambia `Session.refreshTokenHash` por `tokenHash` y quita `POST /auth/refresh`. El inicio de sesión vive en `SignInUseCase`, la tabla `access.session` (`V5__create_session.sql`), `SecureRandomSessionTokenAdapter` (subproyecto `:password-token`), `SessionR2dbcAdapter` y la ruta `POST /api/v1/auth/login` de `AccessRouterRest`, con el código `INVALID_CREDENTIALS` en [ADR-005](ADR-005-errores-api-y-shared-por-capa.md).
+- Hecho (2026-12-17, [plan de FR-ACC-001, frontend](../planes/FR-ACC-001-frontend.md)): la pantalla `/auth/login` (`SignInPage`) llama a `POST /auth/login` con `SessionsHttpService`, que revela la contraseña solo para armar el cuerpo y no lee ni guarda nada de la sesión; al entrar abre `/`. Guardar en memoria el usuario y sus roles queda para `FR-ACC-003`, que debe leer la sesión vigente también al recargar la página.
 - `FR-ACC-003` agrega la lectura de la cookie, el rechazo de sesiones vencidas o revocadas y el cierre.
 - `FR-ACC-004` agrega el estado inhabilitado y su prueba de ingreso rechazado.

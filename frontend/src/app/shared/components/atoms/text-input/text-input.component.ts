@@ -12,4 +12,8 @@ import { TextInputArgs } from '../../../arguments/text-input.args';
 export class TextInputComponent {
   readonly args = input.required<TextInputArgs>();
   readonly valueChange = output<string>();
+
+  protected changeValue(event: Event): void {
+    this.valueChange.emit((event.target as HTMLInputElement).value);
+  }
 }

@@ -1,0 +1,8 @@
+<h2 class="h4 mb-3">Inicia sesión</h2>
+<p class="text-body-secondary">Ingresa con tu correo y tu contraseña de {{ businessName }}.</p>
+<app-sign-in-form
+  [args]="formArgs()"
+  (emailChange)="changeEmail($event)"
+  (passwordChange)="changePassword($event)"
+  (signIn)="signIn()"
+/>

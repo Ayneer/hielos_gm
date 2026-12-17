@@ -1,0 +1,7 @@
+/* Touch size for the link to recover the password (NFR-UX-003). */
+.app-link-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+}

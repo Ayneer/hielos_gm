@@ -7,7 +7,7 @@
   [attr.aria-label]="args().accessibleName ?? null"
   [attr.aria-pressed]="args().pressed === undefined ? null : args().pressed"
   [attr.aria-controls]="args().controls ?? null"
-  (click)="pressed.emit()"
+  (click)="press()"
 >
   {{ label() }}
 </button>

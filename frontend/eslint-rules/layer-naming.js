@@ -10,6 +10,9 @@
 //
 // A layer with `ownFolder` keeps each file in a folder named after it, for example
 // `pages/sale-list/sale-list.page.ts`, beside its template, styles and test (ADR-008).
+//
+// A closed folder lists the child folders and the files allowed directly in it; `*` in its
+// folders allows any child folder, such as one folder per page.
 
 const SPEC_FILE = /\.spec(\.[^.]+)$/;
 
@@ -74,7 +77,7 @@ function closedFolderProblem(sourceRoot, closed, folders, fileName) {
           data: { file: fileName, folder, allowed: closed.files.join(', ') || 'none' },
         };
   }
-  return closed.folders.includes(child)
+  return closed.folders.includes('*') || closed.folders.includes(child)
     ? null
     : {
         messageId: 'unknownFolder',

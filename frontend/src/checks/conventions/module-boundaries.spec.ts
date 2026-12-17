@@ -77,25 +77,49 @@ async function boundaryProblems(path: string): Promise<string[]> {
     .filter((rule) => rule.startsWith('boundaries/') || !rule.includes('/'));
 }
 
-// Layers of a module, as listed in ADR-001, section 2.
+// Layers of a page of a module, as listed in ADR-001, section 2: each page is the root folder of
+// its use case (REFACTOR-frontend-page-folders).
 const sales = {
-  model: 'features/sales/model/sale.model.ts',
-  interfaces: 'features/sales/interfaces/sales.service.interface.ts',
-  dto: 'features/sales/interfaces/sale-response.dto.ts',
-  mappers: 'features/sales/mappers/sale.mapper.ts',
-  services: 'features/sales/services/sales-http.service.ts',
-  useCases: 'features/sales/use-cases/register-sale.use-case.ts',
-  presenters: 'features/sales/presenters/sale-list.presenter.ts',
+  model: 'features/sales/pages/sale-list/model/sale.model.ts',
+  interfaces: 'features/sales/pages/sale-list/interfaces/sales.service.interface.ts',
+  dto: 'features/sales/pages/sale-list/interfaces/responses/sale-response.dto.ts',
+  mappers: 'features/sales/pages/sale-list/mappers/sale.mapper.ts',
+  services: 'features/sales/pages/sale-list/services/sales-http.service.ts',
+  useCases: 'features/sales/pages/sale-list/use-cases/register-sale.use-case.ts',
+  presenters: 'features/sales/pages/sale-list/presenters/sale-list.presenter.ts',
+  view: 'features/sales/pages/sale-list/interfaces/sale-list.view.ts',
   pages: 'features/sales/pages/sale-list/sale-list.page.ts',
-  components: 'features/sales/components/organisms/sale-card/sale-card.component.ts',
-  arguments: 'features/sales/arguments/sale-card.args.ts',
+  components:
+    'features/sales/pages/sale-list/components/organisms/sale-card/sale-card.component.ts',
+  arguments: 'features/sales/pages/sale-list/arguments/sale-card.args.ts',
   config: 'features/sales/config/sales.config.ts',
   routes: 'features/sales/sales.routes.ts',
 };
+// What two or more pages of the sales module use.
+const salesShared = {
+  model: 'features/sales/shared/model/sale-status.model.ts',
+  interfaces: 'features/sales/shared/interfaces/sales.service.interface.ts',
+  dto: 'features/sales/shared/interfaces/requests/register-sale-request.dto.ts',
+  mappers: 'features/sales/shared/mappers/sale.mapper.ts',
+  services: 'features/sales/shared/services/sales-http.service.ts',
+  components: 'features/sales/shared/components/organisms/sale-total/sale-total.component.ts',
+  arguments: 'features/sales/shared/arguments/sale-total.args.ts',
+};
+// Another page of the same module.
+const saleDetail = {
+  model: 'features/sales/pages/sale-detail/model/sale-detail.model.ts',
+  interfaces: 'features/sales/pages/sale-detail/interfaces/sale-details.service.interface.ts',
+  useCases: 'features/sales/pages/sale-detail/use-cases/get-sale/get-sale.use-case.ts',
+  presenters: 'features/sales/pages/sale-detail/presenters/sale-detail/sale-detail.presenter.ts',
+  page: 'features/sales/pages/sale-detail/sale-detail.page.ts',
+};
+const stockShared = {
+  model: 'features/stock/shared/model/stock-unit.model.ts',
+};
 const stock = {
-  model: 'features/stock/model/stock.model.ts',
-  interfaces: 'features/stock/interfaces/stock.service.interface.ts',
-  useCases: 'features/stock/use-cases/list-stock.use-case.ts',
+  model: 'features/stock/pages/stock-list/model/stock.model.ts',
+  interfaces: 'features/stock/pages/stock-list/interfaces/stock.service.interface.ts',
+  useCases: 'features/stock/pages/stock-list/use-cases/list-stock.use-case.ts',
   routes: 'features/stock/stock.routes.ts',
 };
 const shared = {
@@ -116,8 +140,23 @@ const layout = 'layouts/main.layout.ts';
 // Allowed dependencies: the table of ADR-001, section 2, plus the notes of 2026-12-07.
 const accepted: [string, string, string[]][] = [
   [
+    'the view of a page uses its model and arguments',
+    sales.view,
+    [sales.model, sales.arguments, shared.model],
+  ],
+  [
+    'a presenter uses the view of its page in interfaces',
+    'features/sales/pages/sale-list/presenters/sale-cancel.presenter.ts',
+    [sales.view, sales.useCases],
+  ],
+  [
+    'a page implements the view of its presenter',
+    'features/sales/pages/sale-list/sale-cancel.page.ts',
+    [sales.view, sales.presenters],
+  ],
+  [
     'model uses its own layer and shared/model',
-    'features/sales/model/sale-line.model.ts',
+    'features/sales/pages/sale-list/model/sale-line.model.ts',
     [sales.model, shared.model],
   ],
   [
@@ -157,17 +196,17 @@ const accepted: [string, string, string[]][] = [
   ],
   [
     'pages use the connection status of core (NFR-UX-003)',
-    'features/sales/pages/sale-form/sale-form.page.ts',
+    'features/sales/pages/sale-list/sale-form.page.ts',
     [sales.presenters, connection],
   ],
   [
     'pages use the values of the environment in core/config, such as the business name (FR-ACC-002)',
-    'features/sales/pages/sale-receipt/sale-receipt.page.ts',
+    'features/sales/pages/sale-list/sale-receipt.page.ts',
     [sales.presenters, appEnvironment],
   ],
   [
     'pages use the model of their module to validate what the user types (FR-ACC-002)',
-    'features/sales/pages/sale-entry/sale-entry.page.ts',
+    'features/sales/pages/sale-list/sale-entry.page.ts',
     [sales.presenters, sales.model, shared.model],
   ],
   [
@@ -243,21 +282,89 @@ const accepted: [string, string, string[]][] = [
   ],
   [
     'a test uses any layer of its own module',
-    'features/sales/presenters/sale-list.presenter.spec.ts',
+    'features/sales/pages/sale-list/presenters/sale-list.presenter.spec.ts',
     [sales.presenters, sales.interfaces, sales.services, sales.dto],
+  ],
+  [
+    'the shared model of a module uses itself and shared/model',
+    'features/sales/shared/model/sale-kind.model.ts',
+    [salesShared.model, shared.model],
+  ],
+  [
+    'the shared contracts of a module use its shared model',
+    salesShared.dto,
+    [salesShared.interfaces, salesShared.model, shared.model, shared.interfaces],
+  ],
+  [
+    'the shared services of a module use its shared contracts, mappers, model and core',
+    salesShared.services,
+    [salesShared.interfaces, salesShared.mappers, salesShared.dto, salesShared.model, core],
+  ],
+  [
+    'the shared organisms of a module use its shared arguments and the shared components',
+    salesShared.components,
+    [salesShared.arguments, salesShared.model, shared.atoms, shared.molecules],
+  ],
+  [
+    'a use case of a page uses the shared contract and model of its module',
+    'features/sales/pages/sale-list/use-cases/void-sale/void-sale.use-case.ts',
+    [salesShared.interfaces, salesShared.model, sales.model],
+  ],
+  [
+    'a service of a page uses the shared model and mappers of its module',
+    'features/sales/pages/sale-list/services/sale-totals-http.service.ts',
+    [salesShared.model, salesShared.mappers, sales.interfaces],
+  ],
+  [
+    'a page uses the shared organisms, arguments and model of its module',
+    'features/sales/pages/sale-list/sale-summary.page.ts',
+    [sales.presenters, salesShared.components, salesShared.arguments, salesShared.model],
+  ],
+  [
+    'config uses the shared services and contracts and the use cases of every page',
+    'features/sales/config/sales-all.config.ts',
+    [salesShared.interfaces, salesShared.services, sales.useCases, saleDetail.useCases],
+  ],
+  [
+    'module routes use every page of the module',
+    'features/sales/sales-all.routes.ts',
+    [sales.pages, saleDetail.page, sales.config],
+  ],
+  [
+    'another page of the module uses its own layers and the shared folder',
+    saleDetail.page,
+    [saleDetail.presenters, saleDetail.model, salesShared.components],
   ],
 ];
 
 const rejected: [string, string, string[], string[]][] = [
   [
+    'a view imports a use case',
+    'features/sales/pages/sale-list/interfaces/sale-edit.view.ts',
+    [sales.useCases],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a view imports a service contract',
+    'features/sales/pages/sale-list/interfaces/sale-copy.view.ts',
+    [sales.interfaces],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a presenter imports the view of another page',
+    'features/sales/pages/sale-list/presenters/sale-copy.presenter.ts',
+    ['features/sales/pages/sale-detail/interfaces/sale-detail.view.ts'],
+    ['boundaries/dependencies'],
+  ],
+  [
     'a module imports the model of another module',
-    'features/sales/model/sale-stock.model.ts',
+    'features/sales/pages/sale-list/model/sale-stock.model.ts',
     [stock.model],
     ['boundaries/dependencies'],
   ],
   [
     'a use case imports the contract of another module',
-    'features/sales/use-cases/check-stock.use-case.ts',
+    'features/sales/pages/sale-list/use-cases/check-stock.use-case.ts',
     [stock.interfaces],
     ['boundaries/dependencies'],
   ],
@@ -275,67 +382,67 @@ const rejected: [string, string, string[], string[]][] = [
   ],
   [
     'a module re-exports the model of another module',
-    'features/sales/model/sale-export.model.ts',
+    'features/sales/pages/sale-list/model/sale-export.model.ts',
     [`export:${stock.model}`],
     ['boundaries/dependencies'],
   ],
   [
     'a presenter imports a service',
-    'features/sales/presenters/sale-form.presenter.ts',
+    'features/sales/pages/sale-list/presenters/sale-form.presenter.ts',
     [sales.services],
     ['boundaries/dependencies'],
   ],
   [
     'a presenter imports a contract',
-    'features/sales/presenters/sale-edit.presenter.ts',
+    'features/sales/pages/sale-list/presenters/sale-edit.presenter.ts',
     [sales.interfaces],
     ['boundaries/dependencies'],
   ],
   [
     'a use case imports a service',
-    'features/sales/use-cases/list-sales.use-case.ts',
+    'features/sales/pages/sale-list/use-cases/list-sales.use-case.ts',
     [sales.services],
     ['boundaries/dependencies'],
   ],
   [
     'a component imports a use case',
-    'features/sales/components/organisms/sale-row/sale-row.component.ts',
+    'features/sales/pages/sale-list/components/organisms/sale-row/sale-row.component.ts',
     [sales.useCases],
     ['boundaries/dependencies'],
   ],
   [
     'a component imports a presenter',
-    'features/sales/components/organisms/sale-total/sale-total.component.ts',
+    'features/sales/pages/sale-list/components/organisms/sale-total/sale-total.component.ts',
     [sales.presenters],
     ['boundaries/dependencies'],
   ],
   [
     'a page imports a use case',
-    'features/sales/pages/sale-detail/sale-detail.page.ts',
+    'features/sales/pages/sale-list/sale-detail.page.ts',
     [sales.useCases],
     ['boundaries/dependencies'],
   ],
   [
     'a model imports a contract',
-    'features/sales/model/sale-total.model.ts',
+    'features/sales/pages/sale-list/model/sale-total.model.ts',
     [sales.interfaces],
     ['boundaries/dependencies'],
   ],
   [
     'a mapper imports a service',
-    'features/sales/mappers/sale-line.mapper.ts',
+    'features/sales/pages/sale-list/mappers/sale-line.mapper.ts',
     [sales.services],
     ['boundaries/dependencies'],
   ],
   [
     'a service imports a use case',
-    'features/sales/services/sale-lines-http.service.ts',
+    'features/sales/pages/sale-list/services/sale-lines-http.service.ts',
     [sales.useCases],
     ['boundaries/dependencies'],
   ],
   [
     'arguments import a component',
-    'features/sales/arguments/sale-row.args.ts',
+    'features/sales/pages/sale-list/arguments/sale-row.args.ts',
     [sales.components],
     ['boundaries/dependencies'],
   ],
@@ -353,19 +460,19 @@ const rejected: [string, string, string[], string[]][] = [
   ],
   [
     'a page imports core outside the connection status',
-    'features/sales/pages/sale-edit/sale-edit.page.ts',
+    'features/sales/pages/sale-list/sale-edit.page.ts',
     [core],
     ['boundaries/dependencies'],
   ],
   [
     'a presenter imports the connection status',
-    'features/sales/presenters/sale-total.presenter.ts',
+    'features/sales/pages/sale-list/presenters/sale-total.presenter.ts',
     [connection],
     ['boundaries/dependencies'],
   ],
   [
     'a component imports the connection status',
-    'features/sales/components/organisms/sale-save/sale-save.component.ts',
+    'features/sales/pages/sale-list/components/organisms/sale-save/sale-save.component.ts',
     [connection],
     ['boundaries/dependencies'],
   ],
@@ -377,31 +484,31 @@ const rejected: [string, string, string[], string[]][] = [
   ],
   [
     'a presenter imports the values of the environment',
-    'features/sales/presenters/sale-header/sale-header.presenter.ts',
+    'features/sales/pages/sale-list/presenters/sale-header/sale-header.presenter.ts',
     [appEnvironment],
     ['boundaries/dependencies'],
   ],
   [
     'a component imports the values of the environment',
-    'features/sales/components/organisms/sale-header/sale-header.component.ts',
+    'features/sales/pages/sale-list/components/organisms/sale-header/sale-header.component.ts',
     [appEnvironment],
     ['boundaries/dependencies'],
   ],
   [
     'a use case imports core',
-    'features/sales/use-cases/cancel-sale.use-case.ts',
+    'features/sales/pages/sale-list/use-cases/cancel-sale.use-case.ts',
     [core],
     ['boundaries/dependencies'],
   ],
   [
     'a model imports Angular',
-    'features/sales/model/sale-state.model.ts',
+    'features/sales/pages/sale-list/model/sale-state.model.ts',
     ['@angular/core'],
     ['boundaries/dependencies'],
   ],
   [
     'a model imports rxjs',
-    'features/sales/model/sale-stream.model.ts',
+    'features/sales/pages/sale-list/model/sale-stream.model.ts',
     ['rxjs'],
     ['boundaries/dependencies'],
   ],
@@ -492,7 +599,7 @@ const rejected: [string, string, string[], string[]][] = [
   ],
   [
     'a test imports another module',
-    'features/sales/use-cases/register-sale.use-case.spec.ts',
+    'features/sales/pages/sale-list/use-cases/register-sale.use-case.spec.ts',
     [sales.useCases, stock.useCases],
     ['boundaries/dependencies'],
   ],
@@ -507,6 +614,54 @@ const rejected: [string, string, string[], string[]][] = [
     'core/config/environment.ts',
     ['src/environments/environment.ts'],
     ['boundaries/no-unknown-dependencies'],
+  ],
+  [
+    'a page uses the presenter of another page of its module',
+    'features/sales/pages/sale-list/sale-print.page.ts',
+    [saleDetail.presenters],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a use case uses the contract of another page of its module',
+    'features/sales/pages/sale-list/use-cases/print-sale/print-sale.use-case.ts',
+    [saleDetail.interfaces],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a model uses the model of another page of its module',
+    'features/sales/pages/sale-list/model/sale-copy.model.ts',
+    [saleDetail.model],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'the shared folder of a module uses one of its pages',
+    'features/sales/shared/model/sale-origin.model.ts',
+    [sales.model],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a shared service of a module uses a use case',
+    'features/sales/shared/services/sale-notes-http.service.ts',
+    [sales.useCases],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a page uses the shared folder of another module',
+    'features/sales/pages/sale-list/model/sale-stock-unit.model.ts',
+    [stockShared.model],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'the shared folder of a module uses the shared folder of another module',
+    'features/sales/shared/model/sale-unit.model.ts',
+    [stockShared.model],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'shared imports the shared folder of a module',
+    'shared/model/unit.model.ts',
+    [salesShared.model],
+    ['boundaries/dependencies'],
   ],
 ];
 

@@ -4,7 +4,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { Subject, throwError } from 'rxjs';
 import { APP_ENVIRONMENT } from '../../../../core/config/app-environment';
 import { ApiError } from '../../../../shared/model/api-error.model';
-import { ResetPasswordUseCase } from '../../use-cases/reset-password.use-case';
+import { ResetPasswordUseCase } from './use-cases/reset-password/reset-password.use-case';
 import { ResetPasswordPage } from './reset-password.page';
 
 // FR-ACC-002 and FR-ACC-009: the page of the link of the email. It shows the form while the link
@@ -148,6 +148,9 @@ describe('FR-ACC-002 ResetPasswordPage', () => {
       'Tu contraseña quedó guardada. Ya puedes iniciar sesión.',
     );
     expect(input(element, 'new-password')).toBeNull();
+    harness.detectChanges();
+    const signIn = element.querySelector('a[href="/auth/login"]') as HTMLAnchorElement;
+    expect(signIn.textContent?.trim()).toBe('Iniciar sesión');
   });
 
   it('FR-ACC-002 shows the message of a used or expired link and offers a new one', async () => {

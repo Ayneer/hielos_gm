@@ -9,11 +9,11 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { APP_ENVIRONMENT } from '../../../../core/config/app-environment';
 import { ConnectionStatusService } from '../../../../core/connection/connection-status.service';
 import { AlertComponent } from '../../../../shared/components/atoms/alert/alert.component';
-import { ResetPasswordFormArgs } from '../../arguments/reset-password-form.args';
-import { ResetPasswordFormComponent } from '../../components/organisms/reset-password-form/reset-password-form.component';
-import { NewPassword } from '../../model/new-password.model';
-import { ResetPasswordPresenter } from '../../presenters/reset-password/reset-password.presenter';
-import { ResetPasswordView } from '../../presenters/reset-password/reset-password.view';
+import { ResetPasswordFormArgs } from './arguments/reset-password-form.args';
+import { ResetPasswordFormComponent } from './components/organisms/reset-password-form/reset-password-form.component';
+import { NewPassword } from '../../shared/model/new-password.model';
+import { ResetPasswordPresenter } from './presenters/reset-password/reset-password.presenter';
+import { ResetPasswordView } from './interfaces/reset-password.view';
 
 /** Where the screen is: typing, saved, or with a link that no longer works. */
 type ResetPasswordStatus = 'editing' | 'saved' | 'link-rejected';

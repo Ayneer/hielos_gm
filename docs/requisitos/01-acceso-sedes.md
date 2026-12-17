@@ -49,11 +49,12 @@ Orden: 18 · Depende de: FR-ACC-009, FR-ACC-002
 - Nota: `POST /auth/login` (`SignInUseCase`) comprueba la contraseña con Argon2id y, si el usuario está `ACTIVE`, guarda en `access.session` solo el SHA-256 de un token aleatorio de 256 bits, con vencimiento a las 24 horas. Responde 200 con `{ user, roles, expiresAt }` y el token solo en la cookie `HGM_SESSION` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api`). Un correo sin cuenta, una contraseña incorrecta o un usuario que no puede iniciar sesión responden igual, 401 con `INVALID_CREDENTIALS`, y sin cuenta se calcula igual un Argon2id para no delatarla por el tiempo. Sin auditoría ni `Idempotency-Key` ([ADR-009](../adr/ADR-009-autenticacion-y-sesion.md), [plan](../planes/FR-ACC-001-backend.md)).
 - Nota: el estado inhabilitado aún no existe; "usuario inhabilitado" se prueba hoy con `PENDING_PASSWORD`, y [FR-ACC-004](#fr-acc-004--inhabilitar-usuarios) lo cubrirá con `User.canSignIn()`. Las sedes del usuario llegan con [FR-ORG-003](#fr-org-003--crear-y-editar-sedes); hoy la respuesta trae los roles.
 
-**Frontend** · [ ] pendiente
+**Frontend** · [x] hecho
 - Pantalla de ingreso.
 - Pruebas: Ingreso correcto y rechazado.
-- Nota: el backend ya responde `POST /auth/login` ([OpenAPI](../openapi/hielos-gm.yaml)) y deja el token en una cookie `HttpOnly` que el JavaScript no lee, así que el frontend no guarda nada de la sesión ([ADR-009](../adr/ADR-009-autenticacion-y-sesion.md#2-cookie-httponly)). Un rechazo es 401 con `INVALID_CREDENTIALS`, ya en `ApiErrorCode`.
-- Nota: la contraseña escrita viaja como `RawPassword`, y la prueba de principio a fin comprueba con `e2e/support/browser-storage.ts` que no queda en el almacenamiento del navegador ([NFR-SEC-001](00-no-funcionales.md#nfr-sec-001--almacenamiento-seguro-de-contraseñas)).
+- Nota: `/auth/login` (`SignInPage`, dentro de `AuthLayout`) llama a `POST /auth/login` con `SessionsHttpService` y `SignInUseCase`. Pide un correo con forma válida y una contraseña no vacía, sin las reglas de [FR-ACC-002](#fr-acc-002--crear-y-recuperar-contraseña-por-correo). Al entrar abre `/`; un 401 `INVALID_CREDENTIALS` muestra el `detail` del backend, conserva el correo y borra la contraseña. El token queda en la cookie `HttpOnly` y el frontend no guarda nada de la sesión ([ADR-009](../adr/ADR-009-autenticacion-y-sesion.md#2-cookie-httponly), [plan](../planes/FR-ACC-001-frontend.md)).
+- Nota: la contraseña escrita viaja como `RawPassword`, y `e2e/sign-in.e2e.ts` comprueba con `e2e/support/browser-storage.ts` que no queda en el almacenamiento del navegador ([NFR-SEC-001](00-no-funcionales.md#nfr-sec-001--almacenamiento-seguro-de-contraseñas)). El campo de contraseña tiene un ícono de ojo al final para mostrar lo escrito, también en las pantallas de FR-ACC-002.
+- Nota: la respuesta (usuario, roles y vencimiento) no se guarda en memoria todavía; al recargar se pierde. Leer la sesión vigente y redirigir sin sesión llegan con [FR-ACC-003](#fr-acc-003--sesión-y-cierre).
 
 ## FR-ACC-003 · Sesión y cierre
 
