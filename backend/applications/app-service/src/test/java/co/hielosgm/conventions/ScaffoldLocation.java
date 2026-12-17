@@ -15,7 +15,8 @@ import java.util.Set;
  * {@code service} (ADR-007), {@code <root>.usecase.<module>.<useCase>} (one folder per use case, whose
  * name is the piece) and {@code <root>.usecase.shared},
  * {@code <root>.drivenadapter.<technology>.<module>}, {@code <root>.entrypoint.<technology>.<module>}
- * and {@code <root>.config}. The layer is the first segment after the root, except that the gateways
+ * with its {@code request} and {@code response} folders (the pieces of an entry point) and
+ * {@code <root>.config}. The layer is the first segment after the root, except that the gateways
  * of a module are the layer {@link #GATEWAYS}.
  *
  * @param className the fully qualified name of the class
@@ -23,7 +24,8 @@ import java.util.Set;
  * @param layer the layer, {@code null} for a library or the root package
  * @param technology the technology of a driven adapter or an entry point, otherwise {@code null}
  * @param module the business module, {@code null} when the layer has none or the package is unknown
- * @param piece the kind of piece of the model or of its gateways, otherwise {@code null}
+ * @param piece the kind of piece of the model, of its gateways or of an entry point, or the folder of a
+ *     use case, otherwise {@code null}
  * @param knownPackage whether the package is one of the packages above
  */
 record ScaffoldLocation(String className, boolean inProject, String layer, String technology, String module,
@@ -43,9 +45,12 @@ record ScaffoldLocation(String className, boolean inProject, String layer, Strin
     static final String EXCEPTION = "exception";
     static final String REPOSITORY = "repository";
     static final String SERVICE = "service";
+    static final String REQUEST = "request";
+    static final String RESPONSE = "response";
 
     private static final Set<String> MODEL_PIECES = Set.of(ENTITY, VALUE, ENUMS, EXCEPTION);
     private static final Set<String> GATEWAY_PIECES = Set.of(REPOSITORY, SERVICE);
+    private static final Set<String> ENTRY_POINT_PIECES = Set.of(REQUEST, RESPONSE);
 
     static ScaffoldLocation of(JavaClass type, String root) {
         String packageName = type.getPackageName();
@@ -58,9 +63,10 @@ record ScaffoldLocation(String className, boolean inProject, String layer, Strin
         return switch (first) {
             case MODEL -> model(type, segments);
             case USE_CASE -> useCase(type, segments);
-            case DRIVEN_ADAPTER, ENTRY_POINT -> size == 3
+            case DRIVEN_ADAPTER -> size == 3
                     ? located(type, first, segments.get(1), segments.get(2), null, true)
                     : located(type, first, null, null, null, false);
+            case ENTRY_POINT -> entryPoint(type, segments);
             case CONFIG -> located(type, CONFIG, null, null, null, true);
             default -> located(type, first, null, null, null, false);
         };
@@ -95,6 +101,20 @@ record ScaffoldLocation(String className, boolean inProject, String layer, Strin
         }
         String folder = size == 3 ? segments.get(2) : null;
         return located(type, USE_CASE, null, module, folder, folder != null);
+    }
+
+    /**
+     * The handler and the routes of a module stay in its root; its requests and responses go in the
+     * folders {@code request} and {@code response}.
+     */
+    private static ScaffoldLocation entryPoint(JavaClass type, List<String> segments) {
+        int size = segments.size();
+        if (size < 3 || size > 4) {
+            return located(type, ENTRY_POINT, null, null, null, false);
+        }
+        String piece = size == 4 ? segments.get(3) : null;
+        return located(type, ENTRY_POINT, segments.get(1), segments.get(2), piece,
+                piece == null || ENTRY_POINT_PIECES.contains(piece));
     }
 
     private static ScaffoldLocation located(JavaClass type, String layer, String technology, String module,

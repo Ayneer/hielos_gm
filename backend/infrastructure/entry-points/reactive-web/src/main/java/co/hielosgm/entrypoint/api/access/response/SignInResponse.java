@@ -1,4 +1,4 @@
-package co.hielosgm.entrypoint.api.access;
+package co.hielosgm.entrypoint.api.access.response;
 
 import co.hielosgm.model.access.value.RoleAssignmentValue;
 import co.hielosgm.model.shared.value.BusinessTimeValue;
@@ -20,7 +20,7 @@ public record SignInResponse(UserData user, List<RoleData> roles, String expires
     /**
      * Builds the body from the result of the sign-in, without the token or the password hash.
      */
-    static SignInResponse from(SignInResult result) {
+    public static SignInResponse from(SignInResult result) {
         return new SignInResponse(
                 new UserData(result.user().id(), result.user().name().value(), result.user().email().value()),
                 result.roles().stream().map(RoleData::from).toList(),

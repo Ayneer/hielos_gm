@@ -1,4 +1,4 @@
-package idempotencyfixture.entrypoint.api.sales;
+package idempotencyfixture.entrypoint.api.sales.response;
 
 import java.math.BigDecimal;
 import java.time.Instant;

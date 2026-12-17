@@ -1,4 +1,4 @@
-package co.hielosgm.entrypoint.api.access;
+package co.hielosgm.entrypoint.api.access.request;
 
 /**
  * FR-ACC-002: body of the request for a new password link (OpenAPI {@code PasswordRecoveryRequest}).

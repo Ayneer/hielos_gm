@@ -8,6 +8,7 @@ import static co.hielosgm.conventions.ScaffoldLocation.EXCEPTION;
 import static co.hielosgm.conventions.ScaffoldLocation.GATEWAYS;
 import static co.hielosgm.conventions.ScaffoldLocation.MODEL;
 import static co.hielosgm.conventions.ScaffoldLocation.REPOSITORY;
+import static co.hielosgm.conventions.ScaffoldLocation.REQUEST;
 import static co.hielosgm.conventions.ScaffoldLocation.SERVICE;
 import static co.hielosgm.conventions.ScaffoldLocation.USE_CASE;
 import static co.hielosgm.conventions.ScaffoldLocation.UTILS;
@@ -40,8 +41,9 @@ import java.util.Set;
  * that ends with {@code UseCase} and has a single public method {@code execute}, in its own folder
  * named like it without the suffix ({@code usecase.access.signin.SignInUseCase}), next to its
  * {@code Command}, {@code Query} and {@code Result}; the implementations of a gateway end with
- * {@code Adapter}; entry points only hold a {@code RouterRest}, a {@code Handler} and their
- * {@code Request} and {@code Response}. A field that holds one of these collaborators keeps the
+ * {@code Adapter}; entry points only hold a {@code RouterRest} and a {@code Handler} in the root of
+ * each module, its {@code Request} classes in {@code request} and its {@code Response} classes in
+ * {@code response}. A field that holds one of these collaborators keeps the
  * suffix of its type ({@code UserRepository usersRepository}, {@code PasswordTokenService
  * tokensService}). The package {@code shared} of each layer (ADR-005) holds
  * helpers that need no layer suffix, but a class there that takes a suffix still follows its rule
@@ -91,6 +93,9 @@ final class LayerNamingRules {
                         (location, type) -> !type.isAnnotatedWith(REST_CONTROLLER)
                                 && (!location.isLayer(ENTRY_POINT) || location.isShared()
                                         || endsWithAny(type, "RouterRest", "Handler", "Request", "Response"))),
+                rule("entryPointFolders", root,
+                        "keep RouterRest and Handler in the module root, Request in request and Response in response",
+                        LayerNamingRules::isInEntryPointFolder),
                 rule("suffixPlacement", root, "use each layer suffix only in its layer",
                         LayerNamingRules::suffixMatchesLayer),
                 rule("referenceNaming", root,
@@ -127,6 +132,16 @@ final class LayerNamingRules {
             case EXCEPTION -> type.isAssignableTo(Throwable.class);
             default -> false;
         };
+    }
+
+    private static boolean isInEntryPointFolder(ScaffoldLocation location, JavaClass type) {
+        if (!location.isLayer(ENTRY_POINT) || location.isShared() || !location.knownPackage()) {
+            return true;
+        }
+        if (location.piece() == null) {
+            return endsWithAny(type, "RouterRest", "Handler");
+        }
+        return type.getSimpleName().endsWith(REQUEST.equals(location.piece()) ? "Request" : "Response");
     }
 
     private static boolean isPort(ScaffoldLocation location, JavaClass type) {

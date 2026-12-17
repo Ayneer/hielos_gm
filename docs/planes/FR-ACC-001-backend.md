@@ -41,7 +41,7 @@ Parte backend: autenticación. Pruebas: credenciales válidas, inválidas y usua
 5. [x] Actualizar OpenAPI, la ficha (y notas en `FR-ACC-003` y `FR-ACC-004`), ADR-001, ADR-003, ADR-004, ADR-005, el índice de ADR, MODELO-LOGICO, PROJECT_RULES, el glosario, la guía senior y los README.
 7. [x] Agregar `INVALID_CREDENTIALS` a `ApiErrorCode` del frontend, porque su prueba exige la misma lista que OpenAPI.
 6. [x] Ejecutar `./gradlew clean build` completo.
-8. [x] Revisión del responsable (2026-12-17): la comprobación del hash SHA-256 sale de `PasswordLinkTokenValue.isHash` a `model.access.value.utils.HashUtils.isSha256Hex`, en el nuevo paquete `value/utils` (clases `final` `*Utils` con solo métodos estáticos; precisión de ADR-007 y regla `modelPieces`). Cada caso de uso pasa a su propia carpeta, `usecase/<module>/<useCase>/` con su `Command`, `Query` y `Result`, en todos los módulos (precisión de ADR-004 y nueva regla `useCaseFolder`). Se aclara que el hash fijo de `SignInUseCase` solo iguala el tiempo: aunque una contraseña coincidiera con él, no hay usuario que entre (prueba `matchingFixedHashWithoutUserIsRejected`).
+8. [x] Revisión del responsable (2026-12-17): la comprobación del hash SHA-256 sale de `PasswordLinkTokenValue.isHash` a `model.access.value.utils.HashUtils.isSha256Hex`, en el nuevo paquete `value/utils` (clases `final` `*Utils` con solo métodos estáticos; precisión de ADR-007 y regla `modelPieces`). Cada caso de uso pasa a su propia carpeta, `usecase/<module>/<useCase>/` con su `Command`, `Query` y `Result`, en todos los módulos (precisión de ADR-004 y nueva regla `useCaseFolder`). Se aclara que el hash fijo de `SignInUseCase` solo iguala el tiempo: aunque una contraseña coincidiera con él, no hay usuario que entre (prueba `matchingFixedHashWithoutUserIsRejected`). En cada módulo de `entrypoint`, los `Request` pasan a la carpeta `request` y los `Response` a `response`, y en la raíz solo quedan el `RouterRest` y el `Handler` (precisión de ADR-004 y nueva regla `entryPointFolders`).
 
 ## Diseño
 
@@ -65,7 +65,8 @@ applications/app-service/.../db/migration/V5__create_session.sql
 infrastructure/entry-points/reactive-web/.../entrypoint/api/
 ├── access/AccessRouterRest.java          + POST /api/v1/auth/login
 ├── access/AccessHandler.java             signIn: 200 con la cookie HGM_SESSION
-├── access/SignInRequest.java (se imprime con ***), SignInResponse.java
+├── access/request/SignInRequest.java     se imprime con ***
+├── access/response/SignInResponse.java
 └── shared/ApiErrorHandler.java           401 y textos en español de INVALID_CREDENTIALS
 ```
 
@@ -92,6 +93,7 @@ El flujo de `SignInUseCase` es: rechazar sin calcular el hash una contraseña de
 - `./gradlew clean build`: correcto. 641 pruebas (`model` 252, `usecase` 65, `password-token` 17, `reactive-web` 47, `app-service` 246 y el resto sin cambios), cobertura de líneas 100 % y de ramas 100 %.
 - Revisión (tarea 8): `./gradlew clean build` correcto otra vez. 657 pruebas (`app-service` 253, `model` 260, `usecase` 66, `password-token` 17, `reactive-web` 47, `password-hasher` 7, `mail-log` 4, `request-fingerprint` 3), cobertura de líneas 100 % y de ramas 100 %.
 - Avisos del editor (revisión): `Parameter.fromOrEmpty` de Spring está en desuso desde la versión 6.0; `UserR2dbcAdapter` y `PasswordResetTokenR2dbcAdapter` pasan ahora los valores opcionales con `io.r2dbc.spi.Parameters.in(R2dbcType, valor)`. En `SignInUseCase`, `Boolean.TRUE::equals` y una lambda evitan los avisos de nulos del editor. `./gradlew clean build` volvió a pasar con las mismas 657 pruebas y 100 % de cobertura.
+- Carpetas `request` y `response` en `entrypoint` (revisión): `./gradlew clean build` correcto con 661 pruebas (`app-service` 257, con las 4 muestras nuevas de `entryPointFolders`) y 100 % de líneas y de ramas.
 - Frontend: `ng test` (667 pruebas) y `npm run lint` correctos con `INVALID_CREDENTIALS` en `ApiErrorCode`. No se corrieron el build de producción ni las pruebas de principio a fin, porque solo cambió la lista de códigos.
 
 ## Pendientes y riesgos

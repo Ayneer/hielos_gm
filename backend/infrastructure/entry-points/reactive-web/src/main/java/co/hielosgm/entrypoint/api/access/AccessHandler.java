@@ -1,5 +1,9 @@
 package co.hielosgm.entrypoint.api.access;
 
+import co.hielosgm.entrypoint.api.access.request.PasswordRecoveryRequest;
+import co.hielosgm.entrypoint.api.access.request.PasswordResetRequest;
+import co.hielosgm.entrypoint.api.access.request.SignInRequest;
+import co.hielosgm.entrypoint.api.access.response.SignInResponse;
 import co.hielosgm.model.access.entity.Session;
 import co.hielosgm.model.access.value.EmailAddressValue;
 import co.hielosgm.model.access.value.RawPasswordValue;

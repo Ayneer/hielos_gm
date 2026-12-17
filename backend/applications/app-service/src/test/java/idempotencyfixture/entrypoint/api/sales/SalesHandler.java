@@ -1,6 +1,8 @@
 package idempotencyfixture.entrypoint.api.sales;
 
 import co.hielosgm.model.idempotency.value.IdempotencyKeyValue;
+import idempotencyfixture.entrypoint.api.sales.request.RegisterSaleRequest;
+import idempotencyfixture.entrypoint.api.sales.response.SaleResponse;
 import idempotencyfixture.usecase.sales.registersale.RegisterSaleCommand;
 import idempotencyfixture.usecase.sales.registersale.RegisterSaleUseCase;
 import java.net.URI;

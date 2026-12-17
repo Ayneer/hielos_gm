@@ -67,8 +67,8 @@ class LayerNamingRulesTests {
         "adapterwithoutgateway      | adapterNaming",
         "rowwithoutsuffix           | persistenceNaming",
         "restcontroller             | entryPointNaming",
-        "controllersuffix           | entryPointNaming suffixPlacement",
-        "dtowithoutsuffix           | entryPointNaming",
+        "controllersuffix           | entryPointNaming entryPointFolders suffixPlacement",
+        "dtowithoutsuffix           | entryPointNaming entryPointFolders",
         "suffixoutsidelayer         | suffixPlacement",
         "sharedwithforeignsuffix    | suffixPlacement",
         "sharedusecasewithtwomethods | useCaseNaming",
@@ -79,7 +79,11 @@ class LayerNamingRulesTests {
         "usecaseoutsidefolder       | layerPackages",
         "usecasefolderwrongname     | useCaseFolder",
         "twousecasesinfolder        | useCaseFolder",
-        "datawithoutusecase         | useCaseFolder"
+        "datawithoutusecase         | useCaseFolder",
+        "requestinroot              | entryPointFolders",
+        "responseinrequest          | entryPointFolders",
+        "handlerinresponse          | entryPointFolders",
+        "entrypointunknownfolder    | layerPackages"
     })
     void invalidSampleIsRejected(String sample, String expectedRules) {
         Set<String> expected = new TreeSet<>(Set.of(expectedRules.split(" ")));

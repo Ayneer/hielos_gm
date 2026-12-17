@@ -1,4 +1,4 @@
-package co.hielosgm.entrypoint.api.access;
+package co.hielosgm.entrypoint.api.access.request;
 
 /**
  * FR-ACC-001: body of the request to sign in (OpenAPI {@code SignInRequest}). Its text masks the

@@ -1,4 +1,4 @@
-package co.hielosgm.entrypoint.api.access;
+package co.hielosgm.entrypoint.api.access.request;
 
 /**
  * FR-ACC-002: body of the request to create or reset the password with a link (OpenAPI

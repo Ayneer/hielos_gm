@@ -1,4 +1,4 @@
-package conventionsfixture.valid.entrypoint.api.sales;
+package conventionsfixture.valid.entrypoint.api.sales.response;
 
 /**
  * Sample response.

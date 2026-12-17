@@ -3,7 +3,7 @@
 **Estado:** aceptado  
 **Fecha:** 2026-12-14  
 **Reemplaza:** la parte backend de la sección 2 de [ADR-001](ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture) (paquetes por capa, tabla de dependencias y nombres del backend) y la regla de la sección 1 que hace de `port.in` la API pública de un módulo.  
-**Cambios:** 2026-12-14, [ADR-005](ADR-005-errores-api-y-shared-por-capa.md#4-un-shared-por-capa) permite un paquete `shared` en cada capa, no solo en el modelo. 2026-12-15, [ADR-006](ADR-006-administrador-inicial-y-enlaces.md#2-única-excepción-a-no-suscribirse) agrega los subproyectos `:password-token` y `:mail-log`, y permite esperar un flujo solo en un `ApplicationRunner` de `config`. 2026-12-15, [ADR-007](ADR-007-modelo-por-tipo-de-pieza.md) divide el modelo y los gateways de cada módulo por tipo de pieza, cambia el sufijo `Gateway` por `Service` y lo permite solo en `gateways.service`. 2026-12-17, `:password-token` también genera los tokens de sesión ([ADR-009](ADR-009-autenticacion-y-sesion.md)). 2026-12-17, cada caso de uso vive en su propia carpeta, `usecase.<module>.<useCase>`, con su `Command`, `Query` y `Result`, y la regla `useCaseFolder` lo verifica (revisión del responsable, plan de [FR-ACC-001, backend](../planes/FR-ACC-001-backend.md)).  
+**Cambios:** 2026-12-14, [ADR-005](ADR-005-errores-api-y-shared-por-capa.md#4-un-shared-por-capa) permite un paquete `shared` en cada capa, no solo en el modelo. 2026-12-15, [ADR-006](ADR-006-administrador-inicial-y-enlaces.md#2-única-excepción-a-no-suscribirse) agrega los subproyectos `:password-token` y `:mail-log`, y permite esperar un flujo solo en un `ApplicationRunner` de `config`. 2026-12-15, [ADR-007](ADR-007-modelo-por-tipo-de-pieza.md) divide el modelo y los gateways de cada módulo por tipo de pieza, cambia el sufijo `Gateway` por `Service` y lo permite solo en `gateways.service`. 2026-12-17, `:password-token` también genera los tokens de sesión ([ADR-009](ADR-009-autenticacion-y-sesion.md)). 2026-12-17, cada caso de uso vive en su propia carpeta, `usecase.<module>.<useCase>`, con su `Command`, `Query` y `Result`, y la regla `useCaseFolder` lo verifica (revisión del responsable, plan de [FR-ACC-001, backend](../planes/FR-ACC-001-backend.md)). 2026-12-17, en cada módulo de `entrypoint` los `Request` van en `request`, los `Response` en `response` y en la raíz solo quedan el `RouterRest` y el `Handler`; la regla `entryPointFolders` lo verifica (revisión del responsable, mismo plan).  
 **Requisitos relacionados:** [NFR-MNT-001](../requisitos/00-no-funcionales.md#nfr-mnt-001--idioma-técnico-y-de-documentación), [NFR-MNT-002](../requisitos/00-no-funcionales.md#nfr-mnt-002--módulos-con-límites-de-dominio-claros), [NFR-TST-001](../requisitos/00-no-funcionales.md#nfr-tst-001--pruebas-del-backend), [NFR-DATA-002](../requisitos/00-no-funcionales.md#nfr-data-002--consistencia-transaccional), [NFR-DATA-003](../requisitos/00-no-funcionales.md#nfr-data-003--reintentos-sin-duplicados)
 
 Los términos técnicos de este documento se definen en el [glosario técnico](../GLOSARIO-TECNICO.md).
@@ -33,7 +33,7 @@ backend/
 │   │   ├── password-token/       tokens de los enlaces de contraseña (FR-ACC-009) y de las sesiones (FR-ACC-001)
 │   │   └── mail-log/             correo escrito en el log, sin enviarlo (FR-ACC-009)
 │   └── entry-points/
-│       └── reactive-web/      RouterRest y Handler por módulo (WebFlux)
+│       └── reactive-web/      RouterRest y Handler por módulo, con sus carpetas request y response (WebFlux)
 └── applications/
     └── app-service/           clase principal, configuración, application*.yml y migraciones Flyway
 ```
@@ -58,7 +58,7 @@ Los módulos de negocio de [ADR-001, sección 1](ADR-001-arquitectura-base.md#1-
 | Gateways | `co.hielosgm.model.<module>.gateways.repository` y `.gateways.service` ([ADR-007](ADR-007-modelo-por-tipo-de-pieza.md)) |
 | Casos de uso | `co.hielosgm.usecase.<module>.<useCase>`: una carpeta por caso de uso, con su nombre sin el sufijo y en minúsculas (`usecase.access.signin.SignInUseCase`), que guarda solo ese `UseCase` y sus `Command`, `Query` y `Result` (precisión del 2026-12-17) |
 | Adaptadores de salida | `co.hielosgm.drivenadapter.<technology>.<module>` |
-| Puntos de entrada | `co.hielosgm.entrypoint.<technology>.<module>` |
+| Puntos de entrada | `co.hielosgm.entrypoint.<technology>.<module>` con el `RouterRest` y el `Handler`, y sus carpetas `.request` y `.response` con los DTO (precisión del 2026-12-17) |
 | Configuración | `co.hielosgm.config` |
 | Compartido de cada capa ([ADR-005](ADR-005-errores-api-y-shared-por-capa.md#4-un-shared-por-capa)) | `co.hielosgm.model.shared`, `co.hielosgm.usecase.shared`, `co.hielosgm.drivenadapter.<technology>.shared`, `co.hielosgm.entrypoint.<technology>.shared` |
 
@@ -87,7 +87,7 @@ Reglas entre módulos, que reemplazan la regla de `port.in` de ADR-001, sección
 - **Registro de los casos de uso.** Los `UseCase` no llevan estereotipos de Spring (`@Component`); `UseCasesConfig` en `app-service` los registra como beans con un `@ComponentScan` filtrado por el sufijo `UseCase`, como hace el scaffold.
 - **Transacción.** Cada clase `*UseCase` lleva `@Transactional` en la clase; `drivenadapter` y `entrypoint` no lo usan nunca. Cuando un caso de uso llama al caso de uso de otro módulo, este se une a la transacción abierta, que viaja en el contexto de Reactor. Siguen prohibidas las suscripciones propias (`subscribe`, `block`, …) en el código de producción. Se mantiene sin cambios la decisión de ADR-001, sección 2 (`NFR-DATA-002`). *Precisión del 2026-12-15 ([ADR-006](ADR-006-administrador-inicial-y-enlaces.md#2-única-excepción-a-no-suscribirse)):* la única clase que puede esperar un flujo (`block`) es un `ApplicationRunner` de `config`, que corre una vez al arrancar, antes de atender solicitudes.
 - **Rutas.** Cada módulo declara sus rutas en un `<Module>RouterRest` (`@Configuration` con un `@Bean` de `RouterFunction`) y las atiende un `<Module>Handler`. El nombre lleva el módulo porque dos clases `@Configuration` llamadas `RouterRest` chocan como beans de Spring con el mismo nombre.
-- Las filas R2DBC (`*Row`) viven en `drivenadapter.r2dbc.<module>` y los DTO de la API (`*Request`, `*Response`) en `entrypoint`, separados de las entidades del `model`.
+- Las filas R2DBC (`*Row`) viven en `drivenadapter.r2dbc.<module>` y los DTO de la API en `entrypoint.<technology>.<module>.request` (`*Request`) y `.response` (`*Response`), separados de las entidades del `model`.
 - `model` y `usecase` se prueban con dobles de los gateways, sin base de datos ni servidor, en su propio subproyecto. Las pruebas de integración de punta a punta y las de convenciones viven en `app-service`, que tiene todos los subproyectos en el classpath.
 
 ### 4. Nombres
@@ -103,13 +103,15 @@ Reglas entre módulos, que reemplazan la regla de `port.in` de ADR-001, sección
 | Fila de base de datos (en `drivenadapter.r2dbc`) | `Row` | `SaleRow` |
 | Rutas (en `entrypoint`, `@Configuration`) | `RouterRest` | `SalesRouterRest` |
 | Atención de las rutas (en `entrypoint`) | `Handler` | `SalesHandler` |
-| DTO de la API (en `entrypoint`) | `Request`, `Response` | `RegisterSaleRequest`, `SaleResponse` |
+| DTO de la API (en `entrypoint.<technology>.<module>.request` y `.response`) | `Request`, `Response` | `RegisterSaleRequest`, `SaleResponse` |
 
 No se usan `@RestController`, el sufijo `Controller` ni el sufijo `Gateway`. El sufijo `Service` solo se usa en una interfaz de `gateways.service` ([ADR-007](ADR-007-modelo-por-tipo-de-pieza.md)). Cada sufijo solo se usa en su capa.
 
 *Precisión del 2026-12-16 (`FR-ACC-002`, revisión del responsable):* el sufijo también se conserva en el nombre de la referencia. Un campo que guarda un `Repository`, un `Service`, un `UseCase`, un `Adapter`, un `Handler` o un `RouterRest` termina con ese mismo sufijo: `UserRepository usersRepository`, `PasswordTokenService tokensService`, `RecordAuditUseCase recordAuditUseCase`. Así conviven `tokensRepository` y `tokensService` y cada nombre dice qué es. Los métodos se nombran por lo que hacen y sobre qué, de modo que se entiendan sin abrirlos: `hashReceivedToken` y no `read`, `markUsedIfStillValid` y no `use`, `saveKeyIfAbsent` y no `claim`. La regla `referenceNaming` de `LayerNamingRules` verifica los campos (muestra `referencewithoutsuffix`); los nombres de los métodos se revisan en la revisión de código, porque una regla automática no juzga si un nombre es claro.
 
 *Precisión del 2026-12-17 (`FR-ACC-001`, revisión del responsable):* cada caso de uso tiene su propia carpeta dentro de su módulo, con su nombre sin el sufijo y en minúsculas: `usecase.access.signin` guarda `SignInUseCase`, `SignInCommand` y `SignInResult`. Una carpeta tiene un solo `UseCase`, y sus `Command`, `Query` y `Result` viven junto a él. `usecase.shared` sigue sin carpetas. Así, abrir una carpeta muestra un caso de uso completo y nada más. `ScaffoldLocation` solo reconoce `usecase.<module>.<useCase>` (o `usecase.shared`), y la regla `useCaseFolder` de `LayerNamingRules` exige el nombre de la carpeta y un solo caso de uso en ella (muestras `usecaseoutsidefolder`, `usecasefolderwrongname`, `twousecasesinfolder` y `datawithoutusecase`).
+
+*Precisión del 2026-12-17 (`FR-ACC-001`, revisión del responsable):* dentro de cada módulo de `entrypoint`, los `Request` van en la carpeta `request` y los `Response` en `response`; en la raíz del módulo solo quedan el `RouterRest` y el `Handler`. Así la raíz muestra las rutas y su atención, y los DTO del contrato OpenAPI quedan aparte: `entrypoint.api.access` guarda `AccessRouterRest` y `AccessHandler`, `entrypoint.api.access.request` guarda `SignInRequest` y `entrypoint.api.access.response` guarda `SignInResponse`. `entrypoint.<technology>.shared` no cambia. `ScaffoldLocation` solo reconoce esas dos carpetas dentro de un módulo, y la regla `entryPointFolders` de `LayerNamingRules` exige que cada clase esté en la suya (muestras `requestinroot`, `responseinrequest`, `handlerinresponse` y `entrypointunknownfolder`).
 
 ### 5. Verificación
 
