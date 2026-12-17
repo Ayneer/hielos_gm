@@ -6,11 +6,12 @@ import co.hielosgm.model.access.enums.UserStatus;
 import co.hielosgm.model.access.gateways.repository.UserRepository;
 import co.hielosgm.model.access.value.EmailAddressValue;
 import co.hielosgm.model.access.value.PersonNameValue;
+import io.r2dbc.spi.Parameters;
+import io.r2dbc.spi.R2dbcType;
 import io.r2dbc.spi.Readable;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.r2dbc.core.DatabaseClient;
-import org.springframework.r2dbc.core.Parameter;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
@@ -53,7 +54,7 @@ public class UserR2dbcAdapter implements UserRepository {
                 .bind("organizationId", user.organizationId())
                 .bind("name", user.name().value())
                 .bind("email", user.email().value())
-                .bind("passwordHash", Parameter.fromOrEmpty(user.passwordHash(), String.class))
+                .bind("passwordHash", Parameters.in(R2dbcType.VARCHAR, user.passwordHash()))
                 .bind("status", user.status().name())
                 .bind("createdAt", user.createdAt())
                 .map(row -> row.get("id", UUID.class))

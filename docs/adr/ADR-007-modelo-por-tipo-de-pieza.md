@@ -2,6 +2,7 @@
 
 **Estado:** aceptado  
 **Fecha:** 2026-12-15  
+**Cambios:** 2026-12-17, se agrega `model.<module>.value.utils` para ayudantes de los objetos de valor: clases `final` con sufijo `Utils` y solo métodos estáticos; la primera es `access.value.utils.HashUtils` (revisión del responsable, plan de [FR-ACC-001, backend](../planes/FR-ACC-001-backend.md)).  
 **Precisa:** las secciones 2, 3 y 4 de [ADR-004](ADR-004-estructura-scaffold-backend.md) (paquetes del modelo y de los gateways, y sus sufijos) y la regla de ADR-004 que prohíbe el sufijo `Service`.  
 **Requisitos relacionados:** [NFR-MNT-001](../requisitos/00-no-funcionales.md#nfr-mnt-001--idioma-técnico-y-de-documentación), [NFR-MNT-002](../requisitos/00-no-funcionales.md#nfr-mnt-002--módulos-con-límites-de-dominio-claros)
 
@@ -21,13 +22,14 @@ El modelo de cada módulo, `model.shared` incluido, se divide en estos paquetes,
 |---|---|---|---|---|
 | `model.<module>.entity` | Entidades: tienen identidad propia y se guardan por un repositorio | `record` | ninguno | `User`, `Role`, `PasswordResetToken` |
 | `model.<module>.value` | Objetos de valor: se identifican por su contenido, validan al crearse y no cambian | `record` | `Value` | `EmailAddressValue`, `MoneyValue` |
+| `model.<module>.value.utils` | Comprobaciones puras que comparten varios objetos de valor o entidades (precisión del 2026-12-17) | `final class`, constructor privado y solo métodos `static` | `Utils` | `HashUtils` |
 | `model.<module>.enums` | Listas cerradas de valores | `enum` | ninguno | `UserStatus`, `ErrorCode`, `SystemActor` |
 | `model.<module>.exception` | Reglas de negocio rotas | `class` que hereda de una excepción | `Exception` | `IdempotencyKeyReusedException`, `BusinessRuleException` |
 | `model.<module>.gateways.repository` | Puertos de salida hacia la base de datos | `interface` | `Repository` | `UserRepository` |
 | `model.<module>.gateways.service` | Puertos de salida hacia otros servicios (correo, generadores, algoritmos) | `interface` | `Service` | `MailSenderService`, `PasswordHasherService` |
 
 - Un tipo del modelo no vive directamente en `model.<module>` ni en `model.<module>.gateways`.
-- La única `class` del modelo es una excepción, porque Java exige heredar de `Throwable` y un `record` no puede heredar. Todo lo demás es `record`, `enum` o `interface`, así que el compilador garantiza que el modelo es inmutable.
+- Las únicas `class` del modelo son las excepciones, porque Java exige heredar de `Throwable` y un `record` no puede heredar, y los ayudantes `*Utils` de `value.utils`, que no tienen estado ni se pueden crear. Todo lo demás es `record`, `enum` o `interface`, así que el compilador garantiza que el modelo es inmutable.
 - Un `record` que guarda un objeto mutable (`List`, `Map`) lo copia en su constructor, como `AuditEntry`.
 - Un objeto de valor que guarda un secreto (`RawPasswordValue`, `PasswordLinkTokenValue`) sobrescribe `toString()` para mostrar `***`.
 
@@ -73,7 +75,7 @@ Los esquemas de [OpenAPI](../openapi/hielos-gm.yaml) no cambian: el esquema `Mon
 `LayerNamingRules` (ArchUnit) lo verifica en el build con estas reglas, cada una con muestras inválidas en `conventionsfixture`:
 
 - `layerPackages`: el modelo solo usa los paquetes de la tabla.
-- `modelPieces`: `entity` solo tiene `record`; `value`, `record` que terminan en `Value`; `enums`, `enum`; y `exception`, subclases de `Throwable`.
+- `modelPieces`: `entity` solo tiene `record`; `value`, `record` que terminan en `Value`; `value.utils`, clases `final` que terminan en `Utils`, con constructores privados y solo métodos estáticos (muestras `utilsnotfinal`, `utilswithoutsuffix` y `utilswithinstancemethod`); `enums`, `enum`; y `exception`, subclases de `Throwable`.
 - `portNaming`: los puertos son interfaces, que terminan en `Repository` en `gateways.repository` y en `Service` en `gateways.service`.
 - `suffixPlacement`: `Repository`, `Service` y `Value` solo se usan en su paquete, y `Gateway` no se usa en ningún lado.
 - `referenceNaming` (precisión del 2026-12-16, ADR-004): un campo que guarda un `Repository`, `Service`, `UseCase`, `Adapter`, `Handler` o `RouterRest` termina con ese sufijo (muestra `referencewithoutsuffix`).

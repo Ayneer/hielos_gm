@@ -30,6 +30,9 @@ public enum ErrorCode {
     /** The new password breaks the password rules (FR-ACC-002). */
     PASSWORD_TOO_WEAK,
 
+    /** The email or the password is not correct, or the user cannot sign in (FR-ACC-001). */
+    INVALID_CREDENTIALS,
+
     /** An unexpected error; the details are only in the log. */
     INTERNAL_ERROR
 }

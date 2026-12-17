@@ -28,13 +28,13 @@ import transactionfixture.TransactionFixtureConfiguration;
 import transactionfixture.model.finance.exception.InsufficientBalanceException;
 import transactionfixture.model.finance.gateways.service.FinanceCheckpointService;
 import transactionfixture.model.sales.gateways.service.SaleCheckpointService;
-import transactionfixture.usecase.finance.AccountResult;
-import transactionfixture.usecase.finance.CorrectBalanceCommand;
-import transactionfixture.usecase.finance.CorrectBalanceUseCase;
-import transactionfixture.usecase.finance.WithdrawCommand;
-import transactionfixture.usecase.finance.WithdrawUseCase;
-import transactionfixture.usecase.sales.RegisterSaleCommand;
-import transactionfixture.usecase.sales.RegisterSaleUseCase;
+import transactionfixture.usecase.finance.correctbalance.AccountResult;
+import transactionfixture.usecase.finance.correctbalance.CorrectBalanceCommand;
+import transactionfixture.usecase.finance.correctbalance.CorrectBalanceUseCase;
+import transactionfixture.usecase.finance.withdraw.WithdrawCommand;
+import transactionfixture.usecase.finance.withdraw.WithdrawUseCase;
+import transactionfixture.usecase.sales.registersale.RegisterSaleCommand;
+import transactionfixture.usecase.sales.registersale.RegisterSaleUseCase;
 
 /**
  * NFR-DATA-002: cash, inventory, balance, state and audit are confirmed together or nothing is saved.

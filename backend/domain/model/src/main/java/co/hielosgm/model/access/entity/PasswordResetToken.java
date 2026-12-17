@@ -3,6 +3,7 @@ package co.hielosgm.model.access.entity;
 import co.hielosgm.model.access.exception.PasswordLinkExpiredException;
 import co.hielosgm.model.access.exception.PasswordLinkInvalidException;
 import co.hielosgm.model.access.value.PasswordLinkTokenValue;
+import co.hielosgm.model.access.value.utils.HashUtils;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
@@ -30,7 +31,7 @@ public record PasswordResetToken(UUID userId, String tokenHash, Instant expiresA
         if (userId == null || expiresAt == null) {
             throw new IllegalArgumentException("The user and the expiry of a password link are required");
         }
-        if (!PasswordLinkTokenValue.isHash(tokenHash)) {
+        if (!HashUtils.isSha256Hex(tokenHash)) {
             throw new IllegalArgumentException("A password link keeps only the SHA-256 hash of its token");
         }
     }

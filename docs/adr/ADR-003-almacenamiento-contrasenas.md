@@ -2,14 +2,14 @@
 
 **Estado:** aceptado  
 **Fecha:** 2026-12-10  
-**Cambios:** 2026-12-14, nombres y ubicación según el scaffold de [ADR-004](ADR-004-estructura-scaffold-backend.md) (el puerto `PasswordHasherPort` pasa a ser el gateway `PasswordHasherGateway`); la decisión no cambia. 2026-12-15, el hash de los enlaces de contraseña se adelanta a `FR-ACC-009` ([ADR-006](ADR-006-administrador-inicial-y-enlaces.md#3-enlaces-de-contraseña)). 2026-12-15, [ADR-007](ADR-007-modelo-por-tipo-de-pieza.md) renombra el gateway a `PasswordHasherService` (en `model.access.gateways.service`) y `RawPassword` a `RawPasswordValue` (`record` en `model.access.value`); la decisión no cambia.  
+**Cambios:** 2026-12-14, nombres y ubicación según el scaffold de [ADR-004](ADR-004-estructura-scaffold-backend.md) (el puerto `PasswordHasherPort` pasa a ser el gateway `PasswordHasherGateway`); la decisión no cambia. 2026-12-15, el hash de los enlaces de contraseña se adelanta a `FR-ACC-009` ([ADR-006](ADR-006-administrador-inicial-y-enlaces.md#3-enlaces-de-contraseña)). 2026-12-15, [ADR-007](ADR-007-modelo-por-tipo-de-pieza.md) renombra el gateway a `PasswordHasherService` (en `model.access.gateways.service`) y `RawPassword` a `RawPasswordValue` (`record` en `model.access.value`); la decisión no cambia. 2026-12-17, el inicio de sesión de `FR-ACC-001` comprueba la contraseña con `passwordMatchesHash` y, si el correo no tiene cuenta, la compara contra un hash Argon2id fijo con los mismos parámetros, para que el tiempo no delate qué correos existen ([ADR-009](ADR-009-autenticacion-y-sesion.md#4-inicio-de-sesión-fr-acc-001)).  
 **Requisitos relacionados:** [NFR-SEC-001](../requisitos/00-no-funcionales.md#nfr-sec-001--almacenamiento-seguro-de-contraseñas), [FR-ACC-009](../requisitos/01-acceso-sedes.md#fr-acc-009--administrador-inicial), [FR-ACC-002](../requisitos/01-acceso-sedes.md#fr-acc-002--crear-y-recuperar-contraseña-por-correo), [FR-ACC-001](../requisitos/01-acceso-sedes.md#fr-acc-001--inicio-de-sesión)
 
 Los términos técnicos de este documento se definen en el [glosario técnico](../GLOSARIO-TECNICO.md).
 
 ## Contexto
 
-`NFR-SEC-001` pide guardar las contraseñas con un hash adecuado y que nunca queden en texto plano ni en los logs. [MODELO-LOGICO](../MODELO-LOGICO.md) ya prevé `User.passwordHash` y prohíbe guardar la contraseña. [PROJECT_RULES](../PROJECT_RULES.md) deja la autenticación para un ADR; este solo decide **cómo se guarda y se comprueba una contraseña**. La sesión, los tokens y el inicio de sesión quedan para el ADR de autenticación y sesión, antes de `FR-ACC-001`.
+`NFR-SEC-001` pide guardar las contraseñas con un hash adecuado y que nunca queden en texto plano ni en los logs. [MODELO-LOGICO](../MODELO-LOGICO.md) ya prevé `User.passwordHash` y prohíbe guardar la contraseña. [PROJECT_RULES](../PROJECT_RULES.md) deja la autenticación para un ADR; este solo decide **cómo se guarda y se comprueba una contraseña**. La sesión, los tokens y el inicio de sesión quedan para el ADR de autenticación y sesión, antes de `FR-ACC-001` (hoy [ADR-009](ADR-009-autenticacion-y-sesion.md)).
 
 Lo que pesa en la decisión:
 

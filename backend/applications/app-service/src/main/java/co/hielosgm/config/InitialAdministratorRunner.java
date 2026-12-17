@@ -1,8 +1,8 @@
 package co.hielosgm.config;
 
-import co.hielosgm.usecase.access.ProvisionInitialAdministratorCommand;
-import co.hielosgm.usecase.access.ProvisionInitialAdministratorResult;
-import co.hielosgm.usecase.access.ProvisionInitialAdministratorUseCase;
+import co.hielosgm.usecase.access.provisioninitialadministrator.ProvisionInitialAdministratorCommand;
+import co.hielosgm.usecase.access.provisioninitialadministrator.ProvisionInitialAdministratorResult;
+import co.hielosgm.usecase.access.provisioninitialadministrator.ProvisionInitialAdministratorUseCase;
 import java.time.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

@@ -86,7 +86,7 @@ Ninguna cambia una regla del negocio. Quedan para la revisión del responsable:
 | `backend/infrastructure/driven-adapters/r2dbc-postgresql/src/main/java/co/hielosgm/drivenadapter/r2dbc/audit/` | Nuevo: `AuditLogR2dbcAdapter` y `AuditLogRow` |
 | `backend/applications/app-service/src/main/resources/db/migration/V2__create_audit_log.sql` | Nuevo: esquema `audit`, tabla y triggers |
 | `backend/domain/model/src/test/java/co/hielosgm/model/audit/` | Nuevo: `AuditEntryTests` y `gateways/AuditLogRepositoryTests` |
-| `backend/domain/usecase/src/test/java/co/hielosgm/usecase/audit/RecordAuditUseCaseTests.java` | Nuevo |
+| `backend/domain/usecase/src/test/java/co/hielosgm/usecase/audit/recordaudit/RecordAuditUseCaseTests.java` | Nuevo |
 | `backend/applications/app-service/src/test/java/co/hielosgm/AuditLogTests.java` | Nuevo: 8 pruebas de integración |
 | `backend/applications/app-service/src/test/java/auditfixture/` | Nuevo: módulo de ejemplo `finance` (6 clases) y `AuditFixtureConfiguration` |
 | `backend/applications/app-service/src/test/resources/db/auditfixture/V1__create_audit_fixture_tables.sql` | Nuevo: tabla de pagos de ejemplo |

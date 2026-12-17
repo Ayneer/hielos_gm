@@ -12,6 +12,7 @@ describe('NFR-UX-001 API error codes', () => {
       'PASSWORD_LINK_INVALID',
       'PASSWORD_LINK_EXPIRED',
       'PASSWORD_TOO_WEAK',
+      'INVALID_CREDENTIALS',
       'INTERNAL_ERROR',
       'NETWORK_ERROR',
       'UNKNOWN_ERROR',

@@ -142,6 +142,8 @@ public class ApiErrorHandler implements WebExceptionHandler {
         texts.put(ErrorCode.PASSWORD_TOO_WEAK, new ErrorText(HttpStatus.BAD_REQUEST, "Contraseña insegura",
                 "La contraseña debe tener entre 8 y 128 caracteres, con al menos una mayúscula, una minúscula,"
                         + " un número y un carácter especial."));
+        texts.put(ErrorCode.INVALID_CREDENTIALS, new ErrorText(HttpStatus.UNAUTHORIZED,
+                "Correo o contraseña incorrectos", "El correo o la contraseña no son correctos."));
         texts.put(ErrorCode.INTERNAL_ERROR, new ErrorText(HttpStatus.INTERNAL_SERVER_ERROR, "Error inesperado",
                 "Ocurrió un error inesperado. Intenta de nuevo y, si continúa, avisa al administrador."));
         return texts;

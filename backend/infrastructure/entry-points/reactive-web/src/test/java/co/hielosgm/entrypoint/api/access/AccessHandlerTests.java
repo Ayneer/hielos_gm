@@ -7,15 +7,31 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import co.hielosgm.entrypoint.api.access.request.PasswordResetRequest;
+import co.hielosgm.entrypoint.api.access.request.SignInRequest;
 import co.hielosgm.entrypoint.api.shared.ApiErrorHandler;
+import co.hielosgm.model.access.entity.User;
+import co.hielosgm.model.access.enums.RoleScope;
+import co.hielosgm.model.access.enums.UserStatus;
+import co.hielosgm.model.access.exception.InvalidCredentialsException;
 import co.hielosgm.model.access.exception.PasswordLinkExpiredException;
 import co.hielosgm.model.access.exception.PasswordLinkInvalidException;
 import co.hielosgm.model.access.exception.PasswordTooWeakException;
-import co.hielosgm.usecase.access.RequestPasswordRecoveryCommand;
-import co.hielosgm.usecase.access.RequestPasswordRecoveryUseCase;
-import co.hielosgm.usecase.access.ResetPasswordCommand;
-import co.hielosgm.usecase.access.ResetPasswordUseCase;
+import co.hielosgm.model.access.value.EmailAddressValue;
+import co.hielosgm.model.access.value.PersonNameValue;
+import co.hielosgm.model.access.value.RoleAssignmentValue;
+import co.hielosgm.model.access.value.SessionTokenValue;
+import co.hielosgm.usecase.access.requestpasswordrecovery.RequestPasswordRecoveryCommand;
+import co.hielosgm.usecase.access.requestpasswordrecovery.RequestPasswordRecoveryUseCase;
+import co.hielosgm.usecase.access.resetpassword.ResetPasswordCommand;
+import co.hielosgm.usecase.access.resetpassword.ResetPasswordUseCase;
+import co.hielosgm.usecase.access.signin.SignInCommand;
+import co.hielosgm.usecase.access.signin.SignInResult;
+import co.hielosgm.usecase.access.signin.SignInUseCase;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -27,20 +43,28 @@ import reactor.core.publisher.Mono;
 
 /**
  * FR-ACC-002: the routes to ask for a password link and to use it answer 202 and 204, and their errors
- * answer with Problem Details and the stable code of the broken rule. The use cases are doubles.
+ * answer with Problem Details and the stable code of the broken rule. FR-ACC-001: signing in answers
+ * 200 with the user, the roles and the session cookie, or 401. The use cases are doubles.
  */
 class AccessHandlerTests {
 
     private static final String TOKEN = "q9Vx3mLr8TzK2pWb7NcY5hJd4FgS6aEu1oIyR0tUkXw";
+    private static final UUID USER = UUID.fromString("00000000-0000-0000-0000-0000000000b1");
+    private static final Instant EXPIRES_AT = Instant.parse("2026-12-18T15:00:00Z");
+    private static final User SIGNED_IN = new User(USER, UUID.fromString("00000000-0000-0000-0000-0000000000c1"),
+            new PersonNameValue("Ana Gómez"), new EmailAddressValue("ana@hielosgm.co"),
+            "$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA", UserStatus.ACTIVE, Instant.parse("2026-12-15T15:00:00Z"));
 
     private final RequestPasswordRecoveryUseCase requestPasswordRecoveryUseCase =
             mock(RequestPasswordRecoveryUseCase.class);
     private final ResetPasswordUseCase resetPasswordUseCase = mock(ResetPasswordUseCase.class);
+    private final SignInUseCase signInUseCase = mock(SignInUseCase.class);
 
     private final WebTestClient client = WebTestClient
             .bindToRouterFunction(
                     new AccessRouterRest().accessRoutes(
-                            new AccessHandler(requestPasswordRecoveryUseCase, resetPasswordUseCase)))
+                            new AccessHandler(requestPasswordRecoveryUseCase, resetPasswordUseCase,
+                                    signInUseCase)))
             .handlerStrategies(HandlerStrategies.empty()
                     .codecs(codecs -> codecs.registerDefaults(true))
                     .exceptionHandler(new ApiErrorHandler(ServerCodecConfigurer.create())).build())
@@ -121,6 +145,85 @@ class AccessHandlerTests {
         PasswordResetRequest request = new PasswordResetRequest(TOKEN, "Hielo#2026");
 
         assertThat(request.toString()).doesNotContain(TOKEN).doesNotContain("Hielo#2026");
+    }
+
+    @Test
+    @DisplayName("FR-ACC-001: signing in answers 200 with the user, the roles, the expiry and the session cookie")
+    void signInAnswersSessionCookie() {
+        when(signInUseCase.execute(any())).thenReturn(Mono.just(new SignInResult(SIGNED_IN, List.of(
+                new RoleAssignmentValue("ADMINISTRATOR", RoleScope.ORGANIZATION, null)),
+                SessionTokenValue.of(TOKEN, "d".repeat(64)), EXPIRES_AT)));
+
+        client.post().uri(AccessRouterRest.SIGN_IN).contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"email\":\" Ana@HielosGM.co \",\"password\":\" Hielo#2026 \"}")
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().contentType(MediaType.APPLICATION_JSON)
+                .expectCookie().valueEquals(AccessHandler.SESSION_COOKIE, TOKEN)
+                .expectCookie().httpOnly(AccessHandler.SESSION_COOKIE, true)
+                .expectCookie().secure(AccessHandler.SESSION_COOKIE, true)
+                .expectCookie().sameSite(AccessHandler.SESSION_COOKIE, "Strict")
+                .expectCookie().path(AccessHandler.SESSION_COOKIE, "/api")
+                .expectCookie().maxAge(AccessHandler.SESSION_COOKIE, Duration.ofHours(24))
+                .expectBody()
+                .jsonPath("$.user.id").isEqualTo(USER.toString())
+                .jsonPath("$.user.name").isEqualTo("Ana Gómez")
+                .jsonPath("$.user.email").isEqualTo("ana@hielosgm.co")
+                .jsonPath("$.user.passwordHash").doesNotExist()
+                .jsonPath("$.roles[0].name").isEqualTo("ADMINISTRATOR")
+                .jsonPath("$.roles[0].scope").isEqualTo("ORGANIZATION")
+                .jsonPath("$.roles[0].siteId").isEmpty()
+                .jsonPath("$.expiresAt").isEqualTo("2026-12-18T10:00:00-05:00")
+                .jsonPath("$.token").doesNotExist();
+
+        ArgumentCaptor<SignInCommand> command = ArgumentCaptor.forClass(SignInCommand.class);
+        verify(signInUseCase).execute(command.capture());
+        assertThat(command.getValue().email().value()).isEqualTo("ana@hielosgm.co");
+        assertThat(command.getValue().password().value()).isEqualTo(" Hielo#2026 ");
+    }
+
+    @Test
+    @DisplayName("FR-ACC-001: rejected credentials answer 401 INVALID_CREDENTIALS without a session cookie")
+    void signInRejectedAnswersUnauthorized() {
+        when(signInUseCase.execute(any())).thenReturn(Mono.error(new InvalidCredentialsException()));
+
+        client.post().uri(AccessRouterRest.SIGN_IN).contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"email\":\"ana@hielosgm.co\",\"password\":\"Hielo#2027\"}")
+                .exchange()
+                .expectStatus().isUnauthorized()
+                .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .expectCookie().doesNotExist(AccessHandler.SESSION_COOKIE)
+                .expectBody()
+                .jsonPath("$.code").isEqualTo("INVALID_CREDENTIALS")
+                .jsonPath("$.instance").isEqualTo(AccessRouterRest.SIGN_IN);
+    }
+
+    @Test
+    @DisplayName("FR-ACC-001: a sign-in without valid email, without password or without body is INVALID_REQUEST")
+    void signInWithoutValidDataIsRejected() {
+        for (String body : new String[] {"{\"email\":\"ana\",\"password\":\"Hielo#2026\"}",
+            "{\"email\":\"ana@hielosgm.co\",\"password\":\"\"}", "{\"email\":\"ana@hielosgm.co\"}",
+            "{\"password\":\"Hielo#2026\"}", "{}"}) {
+            client.post().uri(AccessRouterRest.SIGN_IN).contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue(body)
+                    .exchange()
+                    .expectStatus().isBadRequest()
+                    .expectBody().jsonPath("$.code").isEqualTo("INVALID_REQUEST");
+        }
+        client.post().uri(AccessRouterRest.SIGN_IN).contentType(MediaType.APPLICATION_JSON)
+                .exchange()
+                .expectStatus().isBadRequest()
+                .expectBody().jsonPath("$.code").isEqualTo("INVALID_REQUEST");
+
+        verifyNoInteractions(signInUseCase);
+    }
+
+    @Test
+    @DisplayName("FR-ACC-001: the sign-in request never shows the password in its text")
+    void signInRequestIsMasked() {
+        SignInRequest request = new SignInRequest("ana@hielosgm.co", "Hielo#2026");
+
+        assertThat(request.toString()).doesNotContain("Hielo#2026").contains("ana@hielosgm.co");
     }
 
     private void expectResetError(RuntimeException error, String code) {

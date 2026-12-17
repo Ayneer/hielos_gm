@@ -2,10 +2,11 @@ package co.hielosgm.drivenadapter.r2dbc.access;
 
 import co.hielosgm.model.access.entity.PasswordResetToken;
 import co.hielosgm.model.access.gateways.repository.PasswordResetTokenRepository;
+import io.r2dbc.spi.Parameters;
+import io.r2dbc.spi.R2dbcType;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.r2dbc.core.DatabaseClient;
-import org.springframework.r2dbc.core.Parameter;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
@@ -40,7 +41,7 @@ public class PasswordResetTokenR2dbcAdapter implements PasswordResetTokenReposit
                 .bind("userId", token.userId())
                 .bind("tokenHash", token.tokenHash())
                 .bind("expiresAt", token.expiresAt())
-                .bind("usedAt", Parameter.fromOrEmpty(token.usedAt(), Instant.class))
+                .bind("usedAt", Parameters.in(R2dbcType.TIMESTAMP_WITH_TIME_ZONE, token.usedAt()))
                 .then();
     }
 

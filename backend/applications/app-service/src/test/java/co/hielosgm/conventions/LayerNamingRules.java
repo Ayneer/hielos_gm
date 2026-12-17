@@ -8,8 +8,10 @@ import static co.hielosgm.conventions.ScaffoldLocation.EXCEPTION;
 import static co.hielosgm.conventions.ScaffoldLocation.GATEWAYS;
 import static co.hielosgm.conventions.ScaffoldLocation.MODEL;
 import static co.hielosgm.conventions.ScaffoldLocation.REPOSITORY;
+import static co.hielosgm.conventions.ScaffoldLocation.REQUEST;
 import static co.hielosgm.conventions.ScaffoldLocation.SERVICE;
 import static co.hielosgm.conventions.ScaffoldLocation.USE_CASE;
+import static co.hielosgm.conventions.ScaffoldLocation.UTILS;
 import static co.hielosgm.conventions.ScaffoldLocation.VALUE;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 
@@ -23,6 +25,7 @@ import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -30,14 +33,17 @@ import java.util.Set;
  *
  * <p>Every class lives in a package of the scaffold (see {@link ScaffoldLocation}). The model of each
  * module is split by kind of piece (ADR-007): {@code entity} only holds records, {@code value} only
- * records named with {@code Value}, {@code enums} only enumerations and {@code exception} only
+ * records named with {@code Value}, {@code value.utils} only final classes named with {@code Utils}
+ * whose methods are all static, {@code enums} only enumerations and {@code exception} only
  * exceptions; its ports are interfaces, in {@code gateways.repository} named with {@code Repository}
  * and in {@code gateways.service} named with {@code Service}. The suffix {@code Service} is only
  * allowed there, and the old suffix {@code Gateway} is never used. A use case is a class
- * that ends with {@code UseCase} and has a single public method {@code execute}, next to its
+ * that ends with {@code UseCase} and has a single public method {@code execute}, in its own folder
+ * named like it without the suffix ({@code usecase.access.signin.SignInUseCase}), next to its
  * {@code Command}, {@code Query} and {@code Result}; the implementations of a gateway end with
- * {@code Adapter}; entry points only hold a {@code RouterRest}, a {@code Handler} and their
- * {@code Request} and {@code Response}. A field that holds one of these collaborators keeps the
+ * {@code Adapter}; entry points only hold a {@code RouterRest} and a {@code Handler} in the root of
+ * each module, its {@code Request} classes in {@code request} and its {@code Response} classes in
+ * {@code response}. A field that holds one of these collaborators keeps the
  * suffix of its type ({@code UserRepository usersRepository}, {@code PasswordTokenService
  * tokensService}). The package {@code shared} of each layer (ADR-005) holds
  * helpers that need no layer suffix, but a class there that takes a suffix still follows its rule
@@ -73,6 +79,10 @@ final class LayerNamingRules {
                         "name use case classes with UseCase, a single execute and no inner types, and their data"
                                 + " with Command, Query or Result",
                         (location, type) -> !location.isLayer(USE_CASE) || isUseCaseOrData(location, type)),
+                rule("useCaseFolder", root,
+                        "keep each use case alone in a folder named like it, with its Command, Query and Result",
+                        (location, type) -> !location.isLayer(USE_CASE) || location.isShared()
+                                || !location.knownPackage() || isInOwnFolder(location, type)),
                 rule("adapterNaming", root, "name gateway implementations with Adapter, and only those",
                         (location, type) -> implementsGateway(type, root) == isAdapter(location, type)),
                 rule("persistenceNaming", root, "keep only adapters and Row classes in the R2DBC driven adapter",
@@ -83,6 +93,9 @@ final class LayerNamingRules {
                         (location, type) -> !type.isAnnotatedWith(REST_CONTROLLER)
                                 && (!location.isLayer(ENTRY_POINT) || location.isShared()
                                         || endsWithAny(type, "RouterRest", "Handler", "Request", "Response"))),
+                rule("entryPointFolders", root,
+                        "keep RouterRest and Handler in the module root, Request in request and Response in response",
+                        LayerNamingRules::isInEntryPointFolder),
                 rule("suffixPlacement", root, "use each layer suffix only in its layer",
                         LayerNamingRules::suffixMatchesLayer),
                 rule("referenceNaming", root,
@@ -114,10 +127,21 @@ final class LayerNamingRules {
         return switch (location.piece()) {
             case ENTITY -> type.isRecord();
             case VALUE -> type.isRecord() && type.getSimpleName().endsWith("Value");
+            case UTILS -> isUtilityClass(type);
             case ENUMS -> type.isEnum();
             case EXCEPTION -> type.isAssignableTo(Throwable.class);
             default -> false;
         };
+    }
+
+    private static boolean isInEntryPointFolder(ScaffoldLocation location, JavaClass type) {
+        if (!location.isLayer(ENTRY_POINT) || location.isShared() || !location.knownPackage()) {
+            return true;
+        }
+        if (location.piece() == null) {
+            return endsWithAny(type, "RouterRest", "Handler");
+        }
+        return type.getSimpleName().endsWith(REQUEST.equals(location.piece()) ? "Request" : "Response");
     }
 
     private static boolean isPort(ScaffoldLocation location, JavaClass type) {
@@ -133,6 +157,38 @@ final class LayerNamingRules {
             return !type.isInterface() && hasSingleExecuteMethod(type) && declaresNoTypes(type);
         }
         return location.isShared() || endsWithAny(type, "Command", "Query", "Result");
+    }
+
+    /**
+     * A helper of the values: a final class named with Utils that cannot be created and only has static
+     * methods.
+     */
+    private static boolean isUtilityClass(JavaClass type) {
+        return !type.isRecord() && !type.isInterface() && !type.isEnum()
+                && type.getModifiers().contains(JavaModifier.FINAL)
+                && type.getSimpleName().endsWith("Utils")
+                && type.getConstructors().stream()
+                        .allMatch(constructor -> constructor.getModifiers().contains(JavaModifier.PRIVATE))
+                && type.getMethods().stream()
+                        .filter(method -> method.getModifiers().stream().noneMatch(GENERATED::contains))
+                        .allMatch(method -> method.getModifiers().contains(JavaModifier.STATIC));
+    }
+
+    /**
+     * Each use case has its own folder, named like it without the suffix and in lower case; its folder
+     * holds only that use case and its data.
+     */
+    private static boolean isInOwnFolder(ScaffoldLocation location, JavaClass type) {
+        List<JavaClass> useCases = type.getPackage().getClasses().stream()
+                .filter(JavaClass::isTopLevelClass)
+                .filter(other -> other.getSimpleName().endsWith("UseCase"))
+                .toList();
+        if (useCases.size() != 1) {
+            return false;
+        }
+        String name = useCases.getFirst().getSimpleName();
+        String folder = name.substring(0, name.length() - "UseCase".length()).toLowerCase(Locale.ROOT);
+        return folder.equals(location.piece());
     }
 
     /**

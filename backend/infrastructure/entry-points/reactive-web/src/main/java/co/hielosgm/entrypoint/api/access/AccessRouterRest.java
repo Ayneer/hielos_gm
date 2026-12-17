@@ -10,7 +10,8 @@ import org.springframework.web.reactive.function.server.ServerResponse;
 
 /**
  * FR-ACC-002: the routes of the module {@code access}, served by {@link AccessHandler}. They work
- * without a session, because the user cannot sign in yet.
+ * without a session: the password links, because the user cannot sign in yet, and the sign-in of
+ * FR-ACC-001, which opens it.
  */
 @Configuration(proxyBeanMethods = false)
 public class AccessRouterRest {
@@ -21,12 +22,16 @@ public class AccessRouterRest {
     /** Route to create or reset the password with a link. */
     public static final String PASSWORD_RESET = "/api/v1/auth/password-reset";
 
+    /** Route to sign in with email and password (FR-ACC-001). */
+    public static final String SIGN_IN = "/api/v1/auth/login";
+
     /**
-     * Declares the routes of the password links.
+     * Declares the routes of the password links and of the sign-in.
      */
     @Bean
     public RouterFunction<ServerResponse> accessRoutes(AccessHandler handler) {
         return route(POST(PASSWORD_RECOVERY), handler::requestPasswordRecovery)
-                .andRoute(POST(PASSWORD_RESET), handler::resetPassword);
+                .andRoute(POST(PASSWORD_RESET), handler::resetPassword)
+                .andRoute(POST(SIGN_IN), handler::signIn);
     }
 }
