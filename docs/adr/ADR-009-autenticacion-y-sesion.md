@@ -3,6 +3,7 @@
 **Estado:** aceptado  
 **Fecha:** 2026-12-17  
 **Amplía:** [ADR-001](ADR-001-arquitectura-base.md) (deja la autenticación y la sesión para un ADR propio) y [ADR-003](ADR-003-almacenamiento-contrasenas.md) (la comprobación de la contraseña al iniciar sesión).  
+**Cambios:** 2026-12-17, el cuerpo del 200 va dentro del sobre `data` de [ADR-010](ADR-010-sobre-de-respuesta.md); su contenido no cambia.  
 **Requisitos relacionados:** [FR-ACC-001](../requisitos/01-acceso-sedes.md#fr-acc-001--inicio-de-sesión), [FR-ACC-003](../requisitos/01-acceso-sedes.md#fr-acc-003--sesión-y-cierre), [NFR-SEC-001](../requisitos/00-no-funcionales.md#nfr-sec-001--almacenamiento-seguro-de-contraseñas), [NFR-SEC-002](../requisitos/00-no-funcionales.md#nfr-sec-002--autorización-verificada-en-servidor)
 
 Los términos técnicos de este documento se definen en el [glosario técnico](../GLOSARIO-TECNICO.md).
@@ -34,7 +35,7 @@ Faltaba decidir: qué token se usa, dónde lo guarda el navegador, cuánto dura,
 ### 4. Inicio de sesión (`FR-ACC-001`)
 
 - `POST /api/v1/auth/login` con `{ email, password }`. Sin `Idempotency-Key`, como los endpoints de [FR-ACC-002](../requisitos/01-acceso-sedes.md#fr-acc-002--crear-y-recuperar-contraseña-por-correo): repetir el ingreso solo crea otra sesión.
-- Éxito: 200 con la cookie y el cuerpo `{ user: { id, name, email }, roles: [{ name, scope, siteId }], expiresAt }`. Los roles son las asignaciones activas del usuario; hoy solo existe `ADMINISTRATOR` con alcance de organización. Las sedes llegan con `FR-ORG-003`.
+- Éxito: 200 con la cookie y el cuerpo `{ user: { id, name, email }, roles: [{ name, scope, siteId }], expiresAt }`, dentro del sobre `data` de [ADR-010](ADR-010-sobre-de-respuesta.md). Los roles son las asignaciones activas del usuario; hoy solo existe `ADMINISTRATOR` con alcance de organización. Las sedes llegan con `FR-ORG-003`.
 - Rechazo: correo sin cuenta, contraseña incorrecta o usuario no activo responden igual, 401 con el código `INVALID_CREDENTIALS`, el título "Correo o contraseña incorrectos" y el texto "El correo o la contraseña no son correctos.", para no revelar qué correos tienen cuenta. Si el correo no tiene cuenta, igual se calcula un Argon2id contra un hash fijo, para que el tiempo de respuesta no lo delate.
 - Las reglas de contraseña de `FR-ACC-002` no se aplican al iniciar sesión. Un correo sin forma válida o una contraseña vacía son `INVALID_REQUEST` (400); una contraseña de más de 128 caracteres se rechaza como `INVALID_CREDENTIALS` sin calcular el hash.
 - Hoy "no activo" es `PENDING_PASSWORD`. El estado de inhabilitado llega con `FR-ACC-004`, y `User.canSignIn()` lo cubrirá sin cambiar el caso de uso.

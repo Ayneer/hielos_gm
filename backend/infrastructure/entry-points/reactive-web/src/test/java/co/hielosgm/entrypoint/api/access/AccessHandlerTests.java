@@ -166,15 +166,17 @@ class AccessHandlerTests {
                 .expectCookie().path(AccessHandler.SESSION_COOKIE, "/api")
                 .expectCookie().maxAge(AccessHandler.SESSION_COOKIE, Duration.ofHours(24))
                 .expectBody()
-                .jsonPath("$.user.id").isEqualTo(USER.toString())
-                .jsonPath("$.user.name").isEqualTo("Ana Gómez")
-                .jsonPath("$.user.email").isEqualTo("ana@hielosgm.co")
-                .jsonPath("$.user.passwordHash").doesNotExist()
-                .jsonPath("$.roles[0].name").isEqualTo("ADMINISTRATOR")
-                .jsonPath("$.roles[0].scope").isEqualTo("ORGANIZATION")
-                .jsonPath("$.roles[0].siteId").isEmpty()
-                .jsonPath("$.expiresAt").isEqualTo("2026-12-18T10:00:00-05:00")
-                .jsonPath("$.token").doesNotExist();
+                .jsonPath("$.user").doesNotExist()
+                .jsonPath("$.meta").doesNotExist()
+                .jsonPath("$.data.user.id").isEqualTo(USER.toString())
+                .jsonPath("$.data.user.name").isEqualTo("Ana Gómez")
+                .jsonPath("$.data.user.email").isEqualTo("ana@hielosgm.co")
+                .jsonPath("$.data.user.passwordHash").doesNotExist()
+                .jsonPath("$.data.roles[0].name").isEqualTo("ADMINISTRATOR")
+                .jsonPath("$.data.roles[0].scope").isEqualTo("ORGANIZATION")
+                .jsonPath("$.data.roles[0].siteId").isEmpty()
+                .jsonPath("$.data.expiresAt").isEqualTo("2026-12-18T10:00:00-05:00")
+                .jsonPath("$.data.token").doesNotExist();
 
         ArgumentCaptor<SignInCommand> command = ArgumentCaptor.forClass(SignInCommand.class);
         verify(signInUseCase).execute(command.capture());
