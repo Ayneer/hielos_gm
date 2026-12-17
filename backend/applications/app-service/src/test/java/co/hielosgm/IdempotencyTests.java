@@ -4,14 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import co.hielosgm.model.idempotency.value.IdempotencyKeyValue;
 import co.hielosgm.model.idempotency.exception.IdempotencyKeyReusedException;
-import co.hielosgm.usecase.idempotency.ApplyIdempotencyCommand;
-import co.hielosgm.usecase.idempotency.ApplyIdempotencyUseCase;
+import co.hielosgm.usecase.idempotency.applyidempotency.ApplyIdempotencyCommand;
+import co.hielosgm.usecase.idempotency.applyidempotency.ApplyIdempotencyUseCase;
 import idempotencyfixture.IdempotencyFixtureConfiguration;
 import idempotencyfixture.StepGate;
 import idempotencyfixture.entrypoint.api.sales.SalesHandler;
 import idempotencyfixture.model.sales.gateways.service.SaleCheckpointService;
-import idempotencyfixture.usecase.sales.RegisterSaleCommand;
-import idempotencyfixture.usecase.sales.RegisterSaleUseCase;
+import idempotencyfixture.usecase.sales.registersale.RegisterSaleCommand;
+import idempotencyfixture.usecase.sales.registersale.RegisterSaleUseCase;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.UUID;

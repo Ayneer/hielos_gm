@@ -1,8 +1,8 @@
 package idempotencyfixture.entrypoint.api.sales;
 
 import co.hielosgm.model.idempotency.value.IdempotencyKeyValue;
-import idempotencyfixture.usecase.sales.RegisterSaleCommand;
-import idempotencyfixture.usecase.sales.RegisterSaleUseCase;
+import idempotencyfixture.usecase.sales.registersale.RegisterSaleCommand;
+import idempotencyfixture.usecase.sales.registersale.RegisterSaleUseCase;
 import java.net.URI;
 import java.util.UUID;
 import org.springframework.stereotype.Component;

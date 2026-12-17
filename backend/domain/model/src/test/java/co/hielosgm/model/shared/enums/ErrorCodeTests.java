@@ -35,7 +35,8 @@ class ErrorCodeTests {
     void initialCodes() {
         assertThat(ErrorCode.values()).extracting(ErrorCode::name).containsExactly(
                 "INVALID_REQUEST", "RESOURCE_NOT_FOUND", "IDEMPOTENCY_KEY_REUSED", "CONCURRENT_MODIFICATION",
-                "PASSWORD_LINK_INVALID", "PASSWORD_LINK_EXPIRED", "PASSWORD_TOO_WEAK", "INTERNAL_ERROR");
+                "PASSWORD_LINK_INVALID", "PASSWORD_LINK_EXPIRED", "PASSWORD_TOO_WEAK", "INVALID_CREDENTIALS",
+                "INTERNAL_ERROR");
     }
 
     @Test

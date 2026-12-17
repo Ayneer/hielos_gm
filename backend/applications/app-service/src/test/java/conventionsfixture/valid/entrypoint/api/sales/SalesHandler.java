@@ -1,7 +1,7 @@
 package conventionsfixture.valid.entrypoint.api.sales;
 
-import conventionsfixture.valid.usecase.sales.RegisterSaleCommand;
-import conventionsfixture.valid.usecase.sales.RegisterSaleUseCase;
+import conventionsfixture.valid.usecase.sales.registersale.RegisterSaleCommand;
+import conventionsfixture.valid.usecase.sales.registersale.RegisterSaleUseCase;
 
 /**
  * Sample handler.

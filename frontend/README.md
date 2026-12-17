@@ -375,7 +375,7 @@ Ninguna pantalla muestra un código, un estado HTTP ni un mensaje técnico (`NFR
 
 | Respuesta | `code` | Mensaje |
 |---|---|---|
-| Problem Details con un código conocido | ese código (`INVALID_REQUEST`, `RESOURCE_NOT_FOUND`, `IDEMPOTENCY_KEY_REUSED`, `CONCURRENT_MODIFICATION`, `PASSWORD_LINK_INVALID`, `PASSWORD_LINK_EXPIRED`, `PASSWORD_TOO_WEAK`, `INTERNAL_ERROR`) | el `detail` del backend |
+| Problem Details con un código conocido | ese código (`INVALID_REQUEST`, `RESOURCE_NOT_FOUND`, `IDEMPOTENCY_KEY_REUSED`, `CONCURRENT_MODIFICATION`, `PASSWORD_LINK_INVALID`, `PASSWORD_LINK_EXPIRED`, `PASSWORD_TOO_WEAK`, `INVALID_CREDENTIALS`, `INTERNAL_ERROR`) | el `detail` del backend |
 | Problem Details con un código desconocido | `UNKNOWN_ERROR` | el `detail` del backend |
 | Problem Details con el `detail` vacío | su código, o `UNKNOWN_ERROR` | el texto genérico del frontend |
 | Sin respuesta del servidor | `NETWORK_ERROR` | "No hay conexión con el servidor. No se pudo confirmar el guardado; …" |

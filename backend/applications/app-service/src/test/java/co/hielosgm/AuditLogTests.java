@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import auditfixture.AuditFixtureConfiguration;
 import auditfixture.drivenadapter.checkpoint.finance.PaymentCheckpointAdapter;
-import auditfixture.usecase.finance.CorrectPaymentCommand;
-import auditfixture.usecase.finance.CorrectPaymentUseCase;
+import auditfixture.usecase.finance.correctpayment.CorrectPaymentCommand;
+import auditfixture.usecase.finance.correctpayment.CorrectPaymentUseCase;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;

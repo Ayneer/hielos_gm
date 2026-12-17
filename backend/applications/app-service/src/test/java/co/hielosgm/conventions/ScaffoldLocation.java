@@ -9,8 +9,11 @@ import java.util.Set;
  * Position of a class in the packages of the scaffold (ADR-004), relative to a root package.
  *
  * <p>The packages are {@code <root>.model.<module>.<piece>}, with the pieces {@code entity},
- * {@code value}, {@code enums} and {@code exception}, {@code <root>.model.<module>.gateways.<piece>},
- * with the pieces {@code repository} and {@code service} (ADR-007), {@code <root>.usecase.<module>},
+ * {@code value}, {@code enums} and {@code exception}, the helpers of the values in
+ * {@code <root>.model.<module>.value.utils} (piece {@code utils}),
+ * {@code <root>.model.<module>.gateways.<piece>}, with the pieces {@code repository} and
+ * {@code service} (ADR-007), {@code <root>.usecase.<module>.<useCase>} (one folder per use case, whose
+ * name is the piece) and {@code <root>.usecase.shared},
  * {@code <root>.drivenadapter.<technology>.<module>}, {@code <root>.entrypoint.<technology>.<module>}
  * and {@code <root>.config}. The layer is the first segment after the root, except that the gateways
  * of a module are the layer {@link #GATEWAYS}.
@@ -35,6 +38,7 @@ record ScaffoldLocation(String className, boolean inProject, String layer, Strin
     static final String SHARED_MODULE = "shared";
     static final String ENTITY = "entity";
     static final String VALUE = "value";
+    static final String UTILS = "utils";
     static final String ENUMS = "enums";
     static final String EXCEPTION = "exception";
     static final String REPOSITORY = "repository";
@@ -53,7 +57,7 @@ record ScaffoldLocation(String className, boolean inProject, String layer, Strin
         int size = segments.size();
         return switch (first) {
             case MODEL -> model(type, segments);
-            case USE_CASE -> located(type, USE_CASE, null, size >= 2 ? segments.get(1) : null, null, size == 2);
+            case USE_CASE -> useCase(type, segments);
             case DRIVEN_ADAPTER, ENTRY_POINT -> size == 3
                     ? located(type, first, segments.get(1), segments.get(2), null, true)
                     : located(type, first, null, null, null, false);
@@ -72,8 +76,25 @@ record ScaffoldLocation(String className, boolean inProject, String layer, Strin
             String piece = size == 4 ? segments.get(3) : null;
             return located(type, GATEWAYS, null, module, piece, piece != null && GATEWAY_PIECES.contains(piece));
         }
+        if (size == 4 && segments.get(2).equals(VALUE) && segments.get(3).equals(UTILS)) {
+            return located(type, MODEL, null, module, UTILS, true);
+        }
         String piece = size == 3 ? segments.get(2) : null;
         return located(type, MODEL, null, module, piece, piece != null && MODEL_PIECES.contains(piece));
+    }
+
+    /**
+     * Each use case of a module has its own folder, whose name is the piece; the helpers of the layer
+     * live in {@code usecase.shared} without folders.
+     */
+    private static ScaffoldLocation useCase(JavaClass type, List<String> segments) {
+        int size = segments.size();
+        String module = size >= 2 ? segments.get(1) : null;
+        if (SHARED_MODULE.equals(module)) {
+            return located(type, USE_CASE, null, module, null, size == 2);
+        }
+        String folder = size == 3 ? segments.get(2) : null;
+        return located(type, USE_CASE, null, module, folder, folder != null);
     }
 
     private static ScaffoldLocation located(JavaClass type, String layer, String technology, String module,

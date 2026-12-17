@@ -56,13 +56,13 @@ class LayerNamingRulesTests {
         "repositoryinservice        | portNaming suffixPlacement",
         "serviceinrepository        | portNaming suffixPlacement",
         "repositoryoutsidegateways  | suffixPlacement",
-        "usecasewithoutsuffix       | useCaseNaming",
+        "usecasewithoutsuffix       | useCaseNaming useCaseFolder",
         "usecasewithtwomethods      | useCaseNaming",
         "usecasewithoutexecute      | useCaseNaming",
         "usecaseinterface           | useCaseNaming",
         "usecasewithnestedtype      | useCaseNaming",
-        "servicesuffix              | suffixPlacement useCaseNaming",
-        "usecasedatawithoutsuffix   | useCaseNaming",
+        "servicesuffix              | suffixPlacement useCaseNaming useCaseFolder",
+        "usecasedatawithoutsuffix   | useCaseNaming useCaseFolder",
         "adapterwithoutsuffix       | adapterNaming",
         "adapterwithoutgateway      | adapterNaming",
         "rowwithoutsuffix           | persistenceNaming",
@@ -72,7 +72,14 @@ class LayerNamingRulesTests {
         "suffixoutsidelayer         | suffixPlacement",
         "sharedwithforeignsuffix    | suffixPlacement",
         "sharedusecasewithtwomethods | useCaseNaming",
-        "referencewithoutsuffix     | referenceNaming"
+        "referencewithoutsuffix     | referenceNaming",
+        "utilsnotfinal              | modelPieces",
+        "utilswithoutsuffix         | modelPieces",
+        "utilswithinstancemethod    | modelPieces",
+        "usecaseoutsidefolder       | layerPackages",
+        "usecasefolderwrongname     | useCaseFolder",
+        "twousecasesinfolder        | useCaseFolder",
+        "datawithoutusecase         | useCaseFolder"
     })
     void invalidSampleIsRejected(String sample, String expectedRules) {
         Set<String> expected = new TreeSet<>(Set.of(expectedRules.split(" ")));

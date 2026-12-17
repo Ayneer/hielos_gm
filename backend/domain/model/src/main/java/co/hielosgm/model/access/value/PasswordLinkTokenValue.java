@@ -1,6 +1,6 @@
 package co.hielosgm.model.access.value;
 
-import java.util.HexFormat;
+import co.hielosgm.model.access.value.utils.HashUtils;
 
 /**
  * FR-ACC-009: the secret of a password link, as it goes in the link, with its hash.
@@ -12,9 +12,6 @@ import java.util.HexFormat;
  * @param hash its SHA-256 hash in lower-case hexadecimal, the only part that is stored
  */
 public record PasswordLinkTokenValue(String value, String hash) {
-
-    /** Characters of a SHA-256 hash in hexadecimal. */
-    public static final int HASH_LENGTH = 64;
 
     /** Path of the frontend page where the user creates the password; the token goes as a parameter. */
     public static final String CREATE_PASSWORD_PATH = "/auth/create-password?token=";
@@ -33,7 +30,7 @@ public record PasswordLinkTokenValue(String value, String hash) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException("A password link token cannot be missing or empty");
         }
-        if (!isHash(hash)) {
+        if (!HashUtils.isSha256Hex(hash)) {
             throw new IllegalArgumentException("The hash of a password link token is SHA-256 in hexadecimal");
         }
     }
@@ -61,14 +58,6 @@ public record PasswordLinkTokenValue(String value, String hash) {
      */
     public String buildResetPasswordLink(PublicUrlValue publicUrl) {
         return publicUrl.buildLink(RESET_PASSWORD_PATH + value);
-    }
-
-    /**
-     * Tells whether the text is a SHA-256 hash in lower-case hexadecimal.
-     */
-    public static boolean isHash(String text) {
-        return text != null && text.length() == HASH_LENGTH && text.equals(text.toLowerCase())
-                && text.chars().allMatch(HexFormat::isHexDigit);
     }
 
     @Override

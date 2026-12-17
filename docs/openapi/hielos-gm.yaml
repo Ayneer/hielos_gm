@@ -73,6 +73,62 @@ paths:
                     code: PASSWORD_LINK_EXPIRED
         '500':
           $ref: '#/components/responses/InternalError'
+  /auth/login:
+    post:
+      operationId: signIn
+      tags: [access]
+      summary: Iniciar sesión con correo y contraseña
+      description: >-
+        FR-ACC-001 (ADR-009). Un usuario ACTIVE cuya contraseña coincide con el hash guardado abre una
+        sesión de 24 horas. El token de la sesión viaja solo en la cookie HGM_SESSION (HttpOnly, Secure,
+        SameSite=Strict, Path=/api, Max-Age de 24 horas), nunca en el cuerpo; solo se guarda su SHA-256.
+        Un correo sin cuenta, una contraseña incorrecta o un usuario que no puede iniciar sesión
+        responden igual, con 401 e INVALID_CREDENTIALS, para no revelar qué correos tienen cuenta. Las
+        reglas de contraseña de FR-ACC-002 no se aplican al iniciar sesión. Cada ingreso abre su propia
+        sesión. No exige sesión ni Idempotency-Key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignInRequest'
+      responses:
+        '200':
+          description: >-
+            Sesión abierta. La cookie HGM_SESSION lleva el token; el cuerpo trae el usuario, sus roles
+            activos y el vencimiento de la sesión.
+          headers:
+            Set-Cookie:
+              description: >-
+                HGM_SESSION=<token>; Max-Age=86400; Path=/api; Secure; HttpOnly; SameSite=Strict. El
+                token tiene 43 caracteres en Base64 para URL y el JavaScript del frontend no lo puede leer.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInResponse'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          description: >-
+            No se abrió sesión: el correo no tiene cuenta, la contraseña no es correcta o el usuario no
+            puede iniciar sesión (INVALID_CREDENTIALS). La respuesta es la misma en todos los casos.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              examples:
+                invalidCredentials:
+                  value:
+                    type: about:blank
+                    title: Correo o contraseña incorrectos
+                    status: 401
+                    detail: El correo o la contraseña no son correctos.
+                    instance: /api/v1/auth/login
+                    code: INVALID_CREDENTIALS
+        '500':
+          $ref: '#/components/responses/InternalError'
 components:
   parameters:
     IdempotencyKey:
@@ -184,6 +240,80 @@ components:
             lo que no sea letra ni número, incluido el espacio; las letras con tilde y la ñ son letras).
             Si no cumple, la respuesta es PASSWORD_TOO_WEAK. Nunca se guarda ni se escribe en el log.
       description: Consumo de un enlace de contraseña (FR-ACC-002).
+    SignInRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          examples:
+            - admin@hielosgm.co
+          description: >-
+            Correo con el que el usuario inicia sesión. Se compara sin espacios alrededor y sin
+            distinguir mayúsculas. Un correo sin la forma nombre@dominio.tld es INVALID_REQUEST.
+        password:
+          type: string
+          format: password
+          minLength: 1
+          description: >-
+            Contraseña tal como la escribió el usuario, con espacios incluidos. Vacía es INVALID_REQUEST;
+            de más de 128 caracteres se rechaza con INVALID_CREDENTIALS sin calcular el hash. Nunca se
+            guarda ni se escribe en el log.
+      description: Inicio de sesión (FR-ACC-001).
+    SignInResponse:
+      type: object
+      required: [user, roles, expiresAt]
+      properties:
+        user:
+          $ref: '#/components/schemas/SignedInUser'
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoleAssignment'
+          description: >-
+            Roles activos del usuario, ordenados por nombre; dicen a qué funciones y sedes accede. Hoy
+            solo existe ADMINISTRATOR, con alcance de organización. Las sedes llegan con FR-ORG-003.
+        expiresAt:
+          $ref: '#/components/schemas/Instant'
+      description: >-
+        Usuario que inició sesión, sus roles y el vencimiento de la sesión (FR-ACC-001). No incluye el
+        token, que va solo en la cookie.
+    SignedInUser:
+      type: object
+      required: [id, name, email]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          examples:
+            - Ana Gómez
+        email:
+          type: string
+          format: email
+          examples:
+            - admin@hielosgm.co
+      description: Datos del usuario que inició sesión (FR-ACC-001).
+    RoleAssignment:
+      type: object
+      required: [name, scope, siteId]
+      properties:
+        name:
+          type: string
+          examples:
+            - ADMINISTRATOR
+        scope:
+          type: string
+          enum: [ORGANIZATION, SITE]
+          description: ORGANIZATION abarca toda la organización; SITE, una sola sede.
+        siteId:
+          type: [string, 'null']
+          format: uuid
+          description: Sede del rol; null cuando el alcance es ORGANIZATION.
+      description: Un rol activo del usuario (FR-ACC-001, FR-ACC-006).
     ErrorCode:
       type: string
       enum:
@@ -194,6 +324,7 @@ components:
         - PASSWORD_LINK_INVALID
         - PASSWORD_LINK_EXPIRED
         - PASSWORD_TOO_WEAK
+        - INVALID_CREDENTIALS
         - INTERNAL_ERROR
       description: >-
         Código estable de un error (NFR-UX-001, ADR-005). Es un identificador en inglés que no cambia

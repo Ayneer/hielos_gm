@@ -43,13 +43,16 @@ Orden: 18 · Depende de: FR-ACC-009, FR-ACC-002
 
 **Criterio de aceptación:** Un usuario activo con correo y contraseña válidos accede a sus sedes y funciones; si no, se rechaza.
 
-**Backend** · [ ] pendiente
+**Backend** · [x] hecho
 - Autenticación.
 - Pruebas: Credenciales válidas, inválidas y usuario inhabilitado.
+- Nota: `POST /auth/login` (`SignInUseCase`) comprueba la contraseña con Argon2id y, si el usuario está `ACTIVE`, guarda en `access.session` solo el SHA-256 de un token aleatorio de 256 bits, con vencimiento a las 24 horas. Responde 200 con `{ user, roles, expiresAt }` y el token solo en la cookie `HGM_SESSION` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api`). Un correo sin cuenta, una contraseña incorrecta o un usuario que no puede iniciar sesión responden igual, 401 con `INVALID_CREDENTIALS`, y sin cuenta se calcula igual un Argon2id para no delatarla por el tiempo. Sin auditoría ni `Idempotency-Key` ([ADR-009](../adr/ADR-009-autenticacion-y-sesion.md), [plan](../planes/FR-ACC-001-backend.md)).
+- Nota: el estado inhabilitado aún no existe; "usuario inhabilitado" se prueba hoy con `PENDING_PASSWORD`, y [FR-ACC-004](#fr-acc-004--inhabilitar-usuarios) lo cubrirá con `User.canSignIn()`. Las sedes del usuario llegan con [FR-ORG-003](#fr-org-003--crear-y-editar-sedes); hoy la respuesta trae los roles.
 
 **Frontend** · [ ] pendiente
 - Pantalla de ingreso.
 - Pruebas: Ingreso correcto y rechazado.
+- Nota: el backend ya responde `POST /auth/login` ([OpenAPI](../openapi/hielos-gm.yaml)) y deja el token en una cookie `HttpOnly` que el JavaScript no lee, así que el frontend no guarda nada de la sesión ([ADR-009](../adr/ADR-009-autenticacion-y-sesion.md#2-cookie-httponly)). Un rechazo es 401 con `INVALID_CREDENTIALS`, ya en `ApiErrorCode`.
 - Nota: la contraseña escrita viaja como `RawPassword`, y la prueba de principio a fin comprueba con `e2e/support/browser-storage.ts` que no queda en el almacenamiento del navegador ([NFR-SEC-001](00-no-funcionales.md#nfr-sec-001--almacenamiento-seguro-de-contraseñas)).
 
 ## FR-ACC-003 · Sesión y cierre
@@ -61,6 +64,7 @@ Orden: 19 · Depende de: FR-ACC-001
 **Backend** · [ ] pendiente
 - Expiración y revocación.
 - Pruebas: Sesión vigente, vencida y cerrada.
+- Nota: la tabla `access.session` (solo el SHA-256 del token, `expires_at` a las 24 horas y `revoked_at`) y la cookie `HGM_SESSION` llegaron con [FR-ACC-001](#fr-acc-001--inicio-de-sesión). Falta leer la cookie en cada solicitud, rechazar la sesión vencida o revocada y `POST /auth/logout` ([ADR-009, sección 5](../adr/ADR-009-autenticacion-y-sesion.md#5-qué-llega-con-cada-requisito)).
 
 **Frontend** · [ ] pendiente
 - Mantiene la sesión y permite cerrarla.
@@ -145,6 +149,7 @@ Orden: 26 · Depende de: FR-ACC-003, FR-ACC-007
 **Backend** · [ ] pendiente
 - Baja lógica y revocación de sesiones.
 - Pruebas: Sesión abierta al inhabilitar.
+- Nota: el inicio de sesión ya rechaza a quien no cumple `User.canSignIn()` ([FR-ACC-001](#fr-acc-001--inicio-de-sesión)); el estado inhabilitado debe hacer que responda falso y traer su prueba de ingreso rechazado, y revocar es llenar `access.session.revoked_at` ([ADR-009](../adr/ADR-009-autenticacion-y-sesion.md)).
 
 **Frontend** · [ ] pendiente
 - Acción de inhabilitar.

@@ -2,6 +2,7 @@ package co.hielosgm.entrypoint.api.shared;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import co.hielosgm.model.access.exception.InvalidCredentialsException;
 import co.hielosgm.model.access.exception.PasswordLinkExpiredException;
 import co.hielosgm.model.access.exception.PasswordLinkInvalidException;
 import co.hielosgm.model.access.exception.PasswordTooWeakException;
@@ -57,6 +58,7 @@ class ApiErrorHandlerTests {
                 Arguments.of(new PasswordLinkExpiredException(Instant.parse("2026-12-15T15:30:00Z")), 400,
                         "PASSWORD_LINK_EXPIRED"),
                 Arguments.of(new PasswordTooWeakException(INTERNAL_DETAIL), 400, "PASSWORD_TOO_WEAK"),
+                Arguments.of(new InvalidCredentialsException(), 401, "INVALID_CREDENTIALS"),
                 Arguments.of(new IllegalArgumentException(INTERNAL_DETAIL), 500, "INTERNAL_ERROR"),
                 Arguments.of(new IllegalStateException(INTERNAL_DETAIL), 500, "INTERNAL_ERROR"),
                 Arguments.of(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, INTERNAL_DETAIL), 500,
@@ -93,6 +95,7 @@ class ApiErrorHandlerTests {
         "PASSWORD_LINK_INVALID   | 400 | Enlace no válido",
         "PASSWORD_LINK_EXPIRED   | 400 | Enlace vencido",
         "PASSWORD_TOO_WEAK       | 400 | Contraseña insegura",
+        "INVALID_CREDENTIALS     | 401 | Correo o contraseña incorrectos",
         "INTERNAL_ERROR          | 500 | Error inesperado"
     })
     void translatesEveryCodeToSpanish(ErrorCode code, int status, String title) {

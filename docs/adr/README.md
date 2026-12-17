@@ -16,10 +16,10 @@ Los términos técnicos se definen en el [glosario técnico](../GLOSARIO-TECNICO
 | [ADR-006](ADR-006-administrador-inicial-y-enlaces.md) | Administrador inicial, enlaces de contraseña y ambientes `dev`, `qa` y `pdn` | aceptado | 2026-12-15 |
 | [ADR-007](ADR-007-modelo-por-tipo-de-pieza.md) | Modelo del backend segmentado por tipo de pieza (`entity`, `value`, `enums`, `exception`, `gateways/repository`, `gateways/service`) | aceptado | 2026-12-15 |
 | [ADR-008](ADR-008-atomic-design-frontend.md) | Componentes del frontend con atomic design (precisa la parte frontend de la sección 2 de ADR-001) | aceptado | 2026-12-15 |
+| [ADR-009](ADR-009-autenticacion-y-sesion.md) | Autenticación y sesión con token opaco en cookie | aceptado | 2026-12-17 |
 
 ADR pendientes:
 
-- Autenticación y sesión (antes de `FR-ACC-001`). El almacenamiento de contraseñas ya está decidido en [ADR-003](ADR-003-almacenamiento-contrasenas.md).
 - Despliegue en AWS: alojamiento, copias, monitoreo, proveedor de correo y tarea programada de cotizaciones (antes de `NFR-OPS-002`). Hasta que elija el proveedor de correo, el perfil `pdn` no arranca ([ADR-006](ADR-006-administrador-inicial-y-enlaces.md#5-correo-por-modo)).
 
 ## Estados
