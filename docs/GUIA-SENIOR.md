@@ -24,6 +24,7 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
    - [Administrador inicial y enlaces de contraseña](#26-administrador-inicial-y-enlaces-de-contraseña)
    - [Inicio de sesión: token opaco en cookie `HttpOnly`](#27-inicio-de-sesión-token-opaco-en-cookie-httponly)
    - [Sobre de las respuestas: `data` y `meta`](#28-sobre-de-las-respuestas-data-y-meta)
+   - [Quién pide y permisos sin ciclos entre módulos](#29-quién-pide-y-permisos-sin-ciclos-entre-módulos)
 3. [Datos](#3-datos)
    - [PostgreSQL](#31-postgresql)
    - [R2DBC](#32-r2dbc)
@@ -370,6 +371,30 @@ Fuera del modelo, los casos de uso, adaptadores, handlers y la configuración so
 > **Dilo así:** "Las respuestas exitosas vienen en un sobre con `data`, que es un objeto o un arreglo según la ruta, y `meta` cuando hay paginación. Los errores siguen el estándar Problem Details sin sobre, y no repetimos en el cuerpo lo que ya dice HTTP."
 
 **Conceptos clave:** sobre de respuesta, `data` y `meta`, paginación, Problem Details, no duplicar el código de estado.
+
+### 2.9 Quién pide y permisos sin ciclos entre módulos
+
+**Estado:** implementado en el backend (`FR-ORG-003`, [ADR-009, sección 7](adr/ADR-009-autenticacion-y-sesion.md#7-quién-pide-en-cada-solicitud-fr-org-003), [plan](planes/FR-ORG-003-backend.md)): [`RequesterValue`](../backend/domain/model/src/main/java/co/hielosgm/model/shared/value/RequesterValue.java), [`AccessDeniedException`](../backend/domain/model/src/main/java/co/hielosgm/model/shared/exception/AccessDeniedException.java), [`Requesters`](../backend/infrastructure/entry-points/reactive-web/src/main/java/co/hielosgm/entrypoint/api/shared/Requesters.java), el cambio de [`SessionWebFilter`](../backend/infrastructure/entry-points/reactive-web/src/main/java/co/hielosgm/entrypoint/api/access/SessionWebFilter.java) y su primer uso, las sedes de [`OrganizationHandler`](../backend/infrastructure/entry-points/reactive-web/src/main/java/co/hielosgm/entrypoint/api/organization/OrganizationHandler.java). Lo prueban `RequesterValueTests`, `RequestersTests`, `SessionWebFilterTests`, `OrganizationHandlerTests`, los `*SiteUseCaseTests` y `SiteManagementTests`.
+
+**Qué es.** El [solicitante](GLOSARIO-TECNICO.md) es quién hace una solicitud: su usuario, su organización y sus roles. Es un dato neutro que cualquier módulo puede leer para decidir qué se permite, sin conocer cómo funciona la sesión.
+
+**Cómo funciona aquí.**
+- `SessionWebFilter` ya buscaba la sesión en cada solicitud. Ahora, además, crea un `RequesterValue` con los roles de la sesión, sin interpretarlos, y lo guarda en los [atributos de la solicitud](GLOSARIO-TECNICO.md), que viven solo mientras dura esa solicitud.
+- El handler de cualquier módulo lo lee con `Requesters.require(request.exchange())` y lo pone en el comando del caso de uso.
+- El caso de uso decide qué rol necesita: declara `REQUIRED_ROLE` (en las sedes, `ADMINISTRATOR`) y `requester.requireOrganizationRole(REQUIRED_ROLE)` lanza `AccessDeniedException` y la API responde [403](GLOSARIO-TECNICO.md) `ACCESS_DENIED`. El permiso se revisa antes que los datos, así que quien no tiene permiso no aprende nada de la sede ni del nombre.
+- La organización de la idempotencia y el actor de la auditoría también salen del solicitante: el cliente nunca los envía.
+
+**Por qué no leer la sesión de `access` desde otro módulo.** Era lo más directo: `SessionWebFilter.currentSession(...)` ya trae el usuario y sus roles. Pero `access` usa a `organization` para crear la organización al instalar, así que si `organization` leyera la sesión de `access` habría un [ciclo entre módulos](GLOSARIO-TECNICO.md), y además usaría un entry point ajeno. Las reglas `moduleCycles` y `modulePublicApi` de ArchUnit lo rechazan en el build. Con un tipo en `shared`, la dependencia apunta a algo que no es de nadie.
+
+**Por qué el filtro no decide quién es Administrador.** Si el filtro guardara un "es administrador: sí o no", la sesión decidiría por todos los módulos qué rol importa, y cada rol nuevo obligaría a cambiar el filtro y el solicitante. El filtro solo transporta los roles; la regla de quién puede hacer qué es de cada módulo. Por eso `RoleAssignmentValue` y `RoleScope` viven en `shared`.
+
+**Por qué el caso de uso y no el handler.** La regla "solo el Administrador" es del negocio; en el caso de uso se prueba sin HTTP y nadie puede saltársela llamando al caso de uso desde otro lado. El handler solo transporta.
+
+**Por qué 403 y no 404.** Quien no tiene permiso sí tiene sesión: 401 lo mandaría a iniciar sesión otra vez. 404 se reserva para la sede que no existe o es de otra organización, que es lo que no se debe revelar.
+
+> **Dilo así:** "El filtro de sesión deja en cada solicitud un objeto inmutable con quién pide: usuario, organización y sus roles, sin interpretarlos. Vive en `shared`, así que cualquier módulo lo usa sin depender del módulo de acceso, y evitamos un ciclo que ArchUnit no deja pasar. Cada caso de uso dice qué rol necesita y responde 403 si falta; la organización y el autor de la auditoría salen de ahí, nunca del cliente."
+
+**Conceptos clave:** solicitante, atributos de la solicitud, ciclo entre módulos, inversión de dependencias, tipo neutro en `shared`, 401 frente a 403, comprobar el permiso antes que los datos.
 
 ---
 

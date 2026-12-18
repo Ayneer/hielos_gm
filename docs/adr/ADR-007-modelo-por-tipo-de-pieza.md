@@ -62,6 +62,8 @@ Un `UseCase` coordina el modelo y los gateways, y nada más. No declara tipos in
 | `organization.Organization`, `organization.gateways.OrganizationRepository` | `organization.entity.Organization`, `organization.gateways.repository.OrganizationRepository` |
 | `shared.Money` (`class`), `BusinessTime` (`class`), `EventTime` | `shared.value.MoneyValue`, `BusinessTimeValue`, `EventTimeValue` (los tres `record`) |
 | `shared.ErrorCode`, `SystemActor` (`class` con la constante `ID`) | `shared.enums.ErrorCode`, `SystemActor` (`enum`; el actor es `SystemActor.APPLICATION.id()`) |
+
+- Precisión del 2026-12-18 (`FR-ORG-003`): `RoleAssignmentValue` y `RoleScope` pasan de `access.value` y `access.enums` a `shared.value` y `shared.enums`, porque el solicitante (`RequesterValue`) lleva los roles a todos los módulos ([ADR-009, sección 7](ADR-009-autenticacion-y-sesion.md#7-quién-pide-en-cada-solicitud-fr-org-003)).
 | `shared.BusinessRuleException` | `shared.exception.BusinessRuleException` |
 
 *Precisión del 2026-12-16 (`FR-ACC-002`, [ADR-004, sección 4](ADR-004-estructura-scaffold-backend.md#4-nombres)):* los métodos pasan a nombres que dicen qué hacen. `PasswordLinkTokenValue.createPasswordLink` es ahora `buildCreatePasswordLink`, `PublicUrlValue.link` es `buildLink`, `RecordAuditCommand.creation` es `forCreatedRecord` (y el nuevo `forChangedRecord`), `BusinessTimeValue.capture` es `captureEventTime`, `PasswordHasherService.hash` y `matches` son `hashPassword` y `passwordMatchesHash`, e `IdempotencyRecordRepository.claim`, `complete` y `find` son `saveKeyIfAbsent`, `saveResult` y `findStoredOutcome`.

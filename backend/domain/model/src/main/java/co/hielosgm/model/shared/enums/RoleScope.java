@@ -1,4 +1,4 @@
-package co.hielosgm.model.access.enums;
+package co.hielosgm.model.shared.enums;
 
 /**
  * FR-ACC-009: where a role applies.

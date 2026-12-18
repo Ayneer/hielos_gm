@@ -36,6 +36,15 @@ public enum ErrorCode {
     /** There is no session, or it expired or was closed; the user signs in again (FR-ACC-003). */
     SESSION_INVALID,
 
+    /** The requester may not do this action (FR-ORG-003). */
+    ACCESS_DENIED,
+
+    /** The name of the site is empty or longer than allowed (FR-ORG-003). */
+    SITE_NAME_INVALID,
+
+    /** Another site of the organization already has this name (FR-ORG-003). */
+    SITE_NAME_TAKEN,
+
     /** An unexpected error; the details are only in the log. */
     INTERNAL_ERROR
 }

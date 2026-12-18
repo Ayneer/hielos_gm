@@ -1,7 +1,7 @@
 package co.hielosgm.usecase.access.findcurrentsession;
 
 import co.hielosgm.model.access.entity.User;
-import co.hielosgm.model.access.value.RoleAssignmentValue;
+import co.hielosgm.model.shared.value.RoleAssignmentValue;
 import java.time.Instant;
 import java.util.List;
 

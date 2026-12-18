@@ -8,11 +8,15 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import co.hielosgm.entrypoint.api.shared.Requesters;
 import co.hielosgm.model.access.entity.User;
+import co.hielosgm.model.shared.enums.RoleScope;
 import co.hielosgm.model.access.enums.UserStatus;
 import co.hielosgm.model.access.exception.SessionInvalidException;
 import co.hielosgm.model.access.value.EmailAddressValue;
 import co.hielosgm.model.access.value.PersonNameValue;
+import co.hielosgm.model.shared.value.RoleAssignmentValue;
+import co.hielosgm.model.shared.value.RequesterValue;
 import co.hielosgm.usecase.access.findcurrentsession.FindCurrentSessionQuery;
 import co.hielosgm.usecase.access.findcurrentsession.FindCurrentSessionResult;
 import co.hielosgm.usecase.access.findcurrentsession.FindCurrentSessionUseCase;
@@ -39,12 +43,9 @@ import reactor.core.publisher.Mono;
 class SessionWebFilterTests {
 
     private static final String TOKEN = "q9Vx3mLr8TzK2pWb7NcY5hJd4FgS6aEu1oIyR0tUkXw";
-    private static final FindCurrentSessionResult SESSION = new FindCurrentSessionResult(
-            new User(UUID.fromString("00000000-0000-0000-0000-0000000000b1"),
-                    UUID.fromString("00000000-0000-0000-0000-0000000000c1"), new PersonNameValue("Ana Gómez"),
-                    new EmailAddressValue("ana@hielosgm.co"), "$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA",
-                    UserStatus.ACTIVE, Instant.parse("2026-12-15T15:00:00Z")),
-            List.of(), Instant.parse("2026-12-18T15:00:00Z"));
+    private static final UUID USER = UUID.fromString("00000000-0000-0000-0000-0000000000b1");
+    private static final UUID ORGANIZATION = UUID.fromString("00000000-0000-0000-0000-0000000000c1");
+    private static final FindCurrentSessionResult SESSION = session(List.of());
 
     private final FindCurrentSessionUseCase findCurrentSessionUseCase = mock(FindCurrentSessionUseCase.class);
     private final SessionWebFilter filter = new SessionWebFilter(findCurrentSessionUseCase);
@@ -87,6 +88,22 @@ class SessionWebFilterTests {
         verify(findCurrentSessionUseCase).execute(new FindCurrentSessionQuery(TOKEN));
     }
 
+    @Test
+    @DisplayName("FR-ORG-003: the filter leaves the requester with the roles of the session, without judging them")
+    void sessionLeavesRequesterWithItsRoles() {
+        List<RoleAssignmentValue> roles = List.of(
+                new RoleAssignmentValue("ADMINISTRATOR", RoleScope.ORGANIZATION, null),
+                new RoleAssignmentValue("SELLER", RoleScope.SITE, UUID.fromString(
+                        "00000000-0000-0000-0000-0000000000d1")));
+        when(findCurrentSessionUseCase.execute(any())).thenReturn(Mono.just(session(roles)));
+
+        filter.filter(exchange(MockServerHttpRequest.get("/api/v1/sites")), chain).block();
+
+        assertThat(passed).singleElement()
+                .satisfies(passedExchange -> assertThat(Requesters.current(passedExchange))
+                        .contains(new RequesterValue(USER, ORGANIZATION, roles)));
+    }
+
     @ParameterizedTest(name = "FR-ACC-003: {0} needs a session")
     @ValueSource(strings = {AccessRouterRest.CURRENT_SESSION, "/api/v1/sales", "/api/v2/anything"})
     @DisplayName("FR-ACC-003: any other route of the API without a working session is rejected before the handler")
@@ -104,6 +121,13 @@ class SessionWebFilterTests {
     @DisplayName("FR-ACC-003: a request that did not pass the filter has no session")
     void requestWithoutFilterHasNoSession() {
         assertThat(SessionWebFilter.currentSession(exchange(MockServerHttpRequest.get("/api/v1/sales")))).isEmpty();
+    }
+
+    private static FindCurrentSessionResult session(List<RoleAssignmentValue> roles) {
+        return new FindCurrentSessionResult(new User(USER, ORGANIZATION, new PersonNameValue("Ana Gómez"),
+                new EmailAddressValue("ana@hielosgm.co"), "$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA",
+                UserStatus.ACTIVE, Instant.parse("2026-12-15T15:00:00Z")), roles,
+                Instant.parse("2026-12-18T15:00:00Z"));
     }
 
     private static MockServerWebExchange exchange(MockServerHttpRequest.BaseBuilder<?> request) {

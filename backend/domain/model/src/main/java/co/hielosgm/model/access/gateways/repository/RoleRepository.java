@@ -1,7 +1,7 @@
 package co.hielosgm.model.access.gateways.repository;
 
 import co.hielosgm.model.access.entity.Role;
-import co.hielosgm.model.access.value.RoleAssignmentValue;
+import co.hielosgm.model.shared.value.RoleAssignmentValue;
 import java.util.UUID;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;

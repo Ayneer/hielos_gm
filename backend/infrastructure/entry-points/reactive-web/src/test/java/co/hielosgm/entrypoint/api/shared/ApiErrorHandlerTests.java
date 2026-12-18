@@ -10,6 +10,7 @@ import co.hielosgm.model.access.exception.SessionInvalidException;
 import co.hielosgm.model.idempotency.exception.IdempotencyKeyReusedException;
 import co.hielosgm.model.idempotency.value.IdempotencyKeyValue;
 import co.hielosgm.model.shared.enums.ErrorCode;
+import co.hielosgm.model.shared.exception.AccessDeniedException;
 import co.hielosgm.model.shared.exception.BusinessRuleException;
 import com.jayway.jsonpath.JsonPath;
 import java.time.Instant;
@@ -61,6 +62,7 @@ class ApiErrorHandlerTests {
                 Arguments.of(new PasswordTooWeakException(INTERNAL_DETAIL), 400, "PASSWORD_TOO_WEAK"),
                 Arguments.of(new InvalidCredentialsException(), 401, "INVALID_CREDENTIALS"),
                 Arguments.of(new SessionInvalidException(), 401, "SESSION_INVALID"),
+                Arguments.of(new AccessDeniedException(), 403, "ACCESS_DENIED"),
                 Arguments.of(new IllegalArgumentException(INTERNAL_DETAIL), 500, "INTERNAL_ERROR"),
                 Arguments.of(new IllegalStateException(INTERNAL_DETAIL), 500, "INTERNAL_ERROR"),
                 Arguments.of(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, INTERNAL_DETAIL), 500,
@@ -99,6 +101,9 @@ class ApiErrorHandlerTests {
         "PASSWORD_TOO_WEAK       | 400 | Contraseña insegura",
         "INVALID_CREDENTIALS     | 401 | Correo o contraseña incorrectos",
         "SESSION_INVALID         | 401 | Sesión no válida",
+        "ACCESS_DENIED           | 403 | Sin permiso",
+        "SITE_NAME_INVALID       | 400 | Nombre de sede no válido",
+        "SITE_NAME_TAKEN         | 409 | Nombre de sede repetido",
         "INTERNAL_ERROR          | 500 | Error inesperado"
     })
     void translatesEveryCodeToSpanish(ErrorCode code, int status, String title) {
