@@ -1,19 +1,36 @@
 import { formatNumber } from '@angular/common';
-import { LOCALE_ID } from '@angular/core';
+import { LOCALE_ID, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { throwError } from 'rxjs';
 import { App } from './app';
 import { appConfig } from './app.config';
 import { routes } from './app.routes';
+import { CurrentSessionService } from './core/session/current-session.service';
 import { AuthLayout } from './layouts/auth/auth.layout';
 import { MainLayout } from './layouts/main/main.layout';
+import { ApiError } from './shared/model/api-error.model';
+
+// FR-ACC-003: the session in force is simulated; without one, its check fails as the backend does.
+const currentSession = {
+  active: true,
+  userName: signal('Ana Gómez'),
+  hasActiveSession: () => currentSession.active,
+  knowsThereIsNoSession: () => false,
+  restore: () => throwError(() => ApiError.fromProblem('SESSION_INVALID', 'Terminó.')),
+  signInRedirect: () => TestBed.inject(Router).parseUrl('/auth/login'),
+};
 
 describe('NFR-FE-001 application startup', () => {
   beforeEach(async () => {
+    currentSession.active = true;
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: appConfig.providers,
+      providers: [
+        ...appConfig.providers,
+        { provide: CurrentSessionService, useValue: currentSession },
+      ],
     }).compileComponents();
   });
 
@@ -58,7 +75,17 @@ describe('NFR-FE-001 application startup', () => {
     expect(harness.routeDebugElement?.componentInstance).toBeInstanceOf(MainLayout);
   });
 
+  it('FR-ACC-003 opens the sign-in instead of the main layout without a session in force', async () => {
+    currentSession.active = false;
+
+    const harness = await RouterTestingHarness.create('/');
+
+    expect(TestBed.inject(Router).url).toBe('/auth/login');
+    expect(harness.routeDebugElement?.componentInstance).toBeInstanceOf(AuthLayout);
+  });
+
   it('FR-ACC-002 shows the password screens inside the auth layout, loading the access module lazily', async () => {
+    currentSession.active = false;
     const harness = await RouterTestingHarness.create('/auth/forgot-password');
     const element = harness.routeNativeElement as HTMLElement;
 

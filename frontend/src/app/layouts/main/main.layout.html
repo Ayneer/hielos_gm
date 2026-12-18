@@ -1,10 +1,10 @@
-<div class="app-connection" role="status">
+<div class="app-connection" role="status" [attr.inert]="signingOut() ? '' : null">
   @if (!online()) {
     <app-offline-notice />
   }
 </div>
 
-<header class="app-header text-white">
+<header class="app-header text-white" [attr.inert]="signingOut() ? '' : null">
   <div class="container-fluid d-flex align-items-center gap-2 py-2">
     <button
       type="button"
@@ -26,10 +26,35 @@
       </svg>
     </button>
     <h1 class="app-title mb-0">{{ businessName }}</h1>
+    <span class="app-user ms-auto text-truncate">{{ userName() }}</span>
+    <button
+      type="button"
+      class="btn app-menu-button app-sign-out"
+      aria-label="Cerrar sesión"
+      [disabled]="!online() || signingOut()"
+      [attr.aria-busy]="signingOut() ? 'true' : null"
+      (click)="signOut()"
+    >
+      <svg
+        class="app-icon"
+        viewBox="0 0 24 24"
+        width="24"
+        height="24"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
+      </svg>
+      <span class="app-sign-out-label">Cerrar sesión</span>
+    </button>
   </div>
 </header>
 
-<div class="app-body">
+@if (signOutError(); as message) {
+  <app-alert [args]="errorArgs">{{ message }}</app-alert>
+}
+
+<div class="app-body" [attr.inert]="signingOut() ? '' : null">
   <nav
     id="main-menu"
     class="app-menu"
@@ -71,3 +96,7 @@
     </div>
   </main>
 </div>
+
+@if (signingOut()) {
+  <app-loading-overlay [args]="signingOutArgs" />
+}

@@ -3,7 +3,7 @@ import { Subject, throwError } from 'rxjs';
 import { ApiError } from '../../../../../../shared/model/api-error.model';
 import { ApiErrorCode } from '../../../../../../shared/model/api-error-code.model';
 import { RawPassword } from '../../../../shared/model/raw-password.model';
-import { SignedInSession } from '../../model/signed-in-session.model';
+import { UserSession } from '../../../../../../shared/model/user-session.model';
 import { SignInUseCase } from '../../use-cases/sign-in/sign-in.use-case';
 import { SignInPresenter } from './sign-in.presenter';
 import { SignInView } from '../../interfaces/sign-in.view';
@@ -33,7 +33,7 @@ describe('FR-ACC-001 SignInPresenter', () => {
   const password = RawPassword.of('Hielo-2026 secreto');
 
   it('FR-ACC-001 signs in and tells the page that it is signing in and then signed in', () => {
-    const answer = new Subject<SignedInSession>();
+    const answer = new Subject<UserSession>();
     const execute = jest.fn().mockReturnValue(answer);
     const view = viewDouble();
 
@@ -43,10 +43,11 @@ describe('FR-ACC-001 SignInPresenter', () => {
     expect(view.showSigningIn).toHaveBeenLastCalledWith(true);
     expect(view.showSignedIn).not.toHaveBeenCalled();
 
-    answer.next(new SignedInSession('id', 'Ana Gómez', 'admin@hielosgm.co', [], new Date()));
+    answer.next(new UserSession('id', 'Ana Gómez', 'admin@hielosgm.co', [], new Date()));
     answer.complete();
     expect(view.showSignedIn).toHaveBeenCalledTimes(1);
-    expect(view.showSigningIn).toHaveBeenLastCalledWith(false);
+    // FR-ACC-003: the page keeps signing in until the main screen opens.
+    expect(view.showSigningIn).toHaveBeenCalledTimes(1);
   });
 
   it('FR-ACC-001 tells the page the message of the backend when it rejects the credentials', () => {

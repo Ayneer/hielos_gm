@@ -77,6 +77,21 @@ $shadow-high:
   }
 }
 
+.app-user {
+  min-width: 0;
+  font-weight: 600;
+}
+
+// FR-ACC-003: on a phone the button shows only its icon; from md it also shows its label.
+.app-sign-out {
+  flex: 0 0 auto;
+  gap: 0.5rem;
+}
+
+.app-sign-out-label {
+  display: none;
+}
+
 .app-body {
   flex: 1 0 auto;
 }
@@ -148,6 +163,15 @@ $shadow-high:
 }
 
 @media (min-width: $md) {
+  .app-sign-out {
+    width: auto;
+    padding: 0 0.75rem;
+  }
+
+  .app-sign-out-label {
+    display: inline;
+  }
+
   .app-body {
     display: flex;
   }

@@ -210,6 +210,7 @@ const boundaryElements = [
   element('module', 'features/*', ['module']),
   element('core-connection', 'core/connection'),
   element('core-config', 'core/config'),
+  element('core-guards', 'core/guards'),
   element('core', 'core'),
   element('layouts', 'layouts'),
   element('shared-model', 'shared/model'),
@@ -234,8 +235,8 @@ const sharedBase = ['shared', 'shared-model', 'shared-interfaces'];
 const sharedComponents = ['shared-atoms', 'shared-molecules', 'shared-organisms'];
 const shared = [...sharedBase, ...sharedComponents];
 // core/connection and core/config are part of core; they are their own elements only because
-// pages may use them.
-const core = ['core', 'core-connection', 'core-config'];
+// pages may use them. core/guards, for the same reason, because routes files may use them.
+const core = ['core', 'core-connection', 'core-config', 'core-guards'];
 const packages = { module: { origin: ['external', 'core'] } };
 
 function layer(type) {
@@ -350,9 +351,11 @@ const boundaryPolicies = [
     },
     packages,
   ),
+  // FR-ACC-003: the routes of a module may protect their pages with the guards of core.
   allow(
     { element: { type: 'module' }, file: { categories: 'routes' } },
     { element: { types: ['page', 'config'], captured: sameModule } },
+    layer('core-guards'),
     packages,
   ),
   allow(layer('shared-model'), layer('shared-model')),

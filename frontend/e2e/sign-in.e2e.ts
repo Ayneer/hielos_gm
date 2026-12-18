@@ -1,10 +1,11 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { readBrowserStorage } from './support/browser-storage';
+import { activeSession, sessionInvalid, sessionUrl, simulateNoSession } from './support/session';
 
 // FR-ACC-001: sign in with the email and the password. The API is simulated with page.route, with
 // the answers of the OpenAPI contract: the token travels only in the HttpOnly cookie, so the
-// screen keeps nothing of the session (ADR-009). Each test runs on a computer and on a phone
-// (playwright.config.ts).
+// screen keeps nothing of the session (ADR-009). Before signing in there is no session in force
+// (FR-ACC-003). Each test runs on a computer and on a phone (playwright.config.ts).
 
 const email = 'admin@hielosgm.co';
 const secret = 'Hielo-2026 secreto';
@@ -40,10 +41,21 @@ async function noHorizontalScroll(page: Page) {
 }
 
 test.describe('FR-ACC-001 sign in', () => {
+  test.beforeEach(({ page }) => simulateNoSession(page));
+
   test('FR-ACC-001 signs in with valid credentials and leaves nothing of the password in the browser', async ({
     page,
   }) => {
     const sent: Request[] = [];
+    // FR-ACC-003: once signed in, the main screen reads the session that the cookie opened.
+    await page.route(sessionUrl, (route) =>
+      sent.length === 0
+        ? route.fulfill(sessionInvalid)
+        : route.fulfill({
+            contentType: 'application/json',
+            body: JSON.stringify(activeSession()),
+          }),
+    );
     await page.route(loginUrl, async (route) => {
       sent.push(route.request());
       await route.fulfill({

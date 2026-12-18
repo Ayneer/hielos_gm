@@ -7,13 +7,13 @@ import { Observable } from 'rxjs';
 import { SessionsService } from '../../interfaces/sessions.service.interface';
 import { EmailAddress } from '../../../../shared/model/email-address.model';
 import { RawPassword } from '../../../../shared/model/raw-password.model';
-import { SignedInSession } from '../../model/signed-in-session.model';
+import { UserSession } from '../../../../../../shared/model/user-session.model';
 
 @Injectable()
 export class SignInUseCase {
   private readonly sessionsService = inject(SessionsService);
 
-  execute(email: string, password: RawPassword): Observable<SignedInSession> {
+  execute(email: string, password: RawPassword): Observable<UserSession> {
     if (!EmailAddress.isValid(email)) {
       throw new Error('The email must have the form name@domain.tld.');
     }

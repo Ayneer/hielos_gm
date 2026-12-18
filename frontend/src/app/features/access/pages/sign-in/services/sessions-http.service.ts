@@ -13,16 +13,16 @@ import { SessionsService } from '../interfaces/sessions.service.interface';
 import { SignInRequestDto } from '../interfaces/requests/sign-in-request.dto';
 import { SignInResponseDto } from '../interfaces/responses/sign-in-response.dto';
 import { RawPassword } from '../../../shared/model/raw-password.model';
-import { RoleAssignment } from '../model/role-assignment.model';
-import { RoleScope } from '../model/role-scope.model';
-import { SignedInSession } from '../model/signed-in-session.model';
+import { RoleAssignment } from '../../../../../shared/model/role-assignment.model';
+import { RoleScope } from '../../../../../shared/model/role-scope.model';
+import { UserSession } from '../../../../../shared/model/user-session.model';
 
 @Injectable()
 export class SessionsHttpService extends SessionsService {
   private readonly httpClient = inject(HttpClient);
   private readonly apiBaseUrl = inject(API_BASE_URL);
 
-  signIn(email: string, password: RawPassword): Observable<SignedInSession> {
+  signIn(email: string, password: RawPassword): Observable<UserSession> {
     const body: SignInRequestDto = { email, password: password.reveal() };
     return this.httpClient
       .post<ApiResponse<SignInResponseDto>>(`${this.apiBaseUrl}/auth/login`, body)
@@ -32,8 +32,8 @@ export class SessionsHttpService extends SessionsService {
       );
   }
 
-  private toSession(answer: SignInResponseDto): SignedInSession {
-    return new SignedInSession(
+  private toSession(answer: SignInResponseDto): UserSession {
+    return new UserSession(
       answer.user.id,
       answer.user.name,
       answer.user.email,

@@ -74,6 +74,22 @@ describe('FR-ACC-002 ButtonComponent', () => {
     expect(button.textContent?.trim()).toBe('Guardando…');
   });
 
+  it('FR-ACC-003 shows a spinner only while the action is in progress', () => {
+    const busy = render({
+      label: 'Ingresar',
+      type: 'submit',
+      busyLabel: 'Ingresando…',
+      busy: true,
+    });
+    const spinner = busy.button.querySelector('.spinner-border');
+
+    expect(spinner).not.toBeNull();
+    expect(spinner?.getAttribute('aria-hidden')).toBe('true');
+
+    const idle = render({ label: 'Ingresar', type: 'submit' });
+    expect(idle.button.querySelector('.spinner-border')).toBeNull();
+  });
+
   it('FR-ACC-002 keeps its label while busy when there is no busy label', () => {
     const { button } = render({ label: 'Guardar', type: 'submit', busy: true });
 

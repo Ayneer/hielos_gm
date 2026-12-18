@@ -432,11 +432,30 @@ Las pantallas de `FR-ACC-001`, `FR-ACC-002` y `FR-ACC-009` viven en [`src/app/fe
 - El nombre del negocio en los textos y en el título de la pestaña sale de `APP_ENVIRONMENT`; las rutas solo declaran su título ("Recupera tu contraseña") y `BusinessTitleStrategy` le agrega el nombre.
 - Guardar se activa solo con todas las reglas, las dos contraseñas iguales, sin otro guardado en curso y con conexión.
 - Un enlace usado o vencido (`PASSWORD_LINK_INVALID`, `PASSWORD_LINK_EXPIRED`) muestra el `detail` del backend y ofrece "Pedir un enlace nuevo". Una contraseña rechazada (`PASSWORD_TOO_WEAK`) o una falla de red conservan lo escrito. Un enlace sin `token` se rechaza sin llamar al backend.
-- `SignInPage` activa "Ingresar" con un correo de forma válida, una contraseña no vacía, con conexión y sin otro ingreso en curso; no aplica las reglas de `NewPassword`. Al entrar abre `/`. Un 401 `INVALID_CREDENTIALS` muestra el `detail` del backend, conserva el correo y borra la contraseña; otra falla conserva los dos campos. El token queda en la cookie `HttpOnly` `HGM_SESSION` ([ADR-009](../docs/adr/ADR-009-autenticacion-y-sesion.md)) y la aplicación no guarda nada de la sesión; mantenerla al recargar llega con `FR-ACC-003`.
+- `SignInPage` activa "Ingresar" con un correo de forma válida, una contraseña no vacía, con conexión y sin otro ingreso en curso; no aplica las reglas de `NewPassword`. Al entrar abre `/`. Un 401 `INVALID_CREDENTIALS` muestra el `detail` del backend, conserva el correo y borra la contraseña; otra falla conserva los dos campos. El token queda en la cookie `HttpOnly` `HGM_SESSION` ([ADR-009](../docs/adr/ADR-009-autenticacion-y-sesion.md)); la sesión se lee al abrir `/` (ver la sección siguiente).
 - Todo campo de contraseña (`PasswordFieldComponent`) tiene un ícono de ojo al final para mostrar u ocultar lo escrito.
 - La URL base de la API es `API_BASE_URL` (`core/http/api-base-url.ts`, `/api/v1` por defecto).
 - Toda respuesta exitosa con cuerpo llega en el sobre `{ data }` ([ADR-010](../docs/adr/ADR-010-sobre-de-respuesta.md)); el servicio HTTP la desenvuelve con `unwrapData()` de `core/http/api-response.ts` antes de su mapper. `SessionsHttpService` lo usa para `POST /auth/login`; los dos endpoints de contraseña responden sin cuerpo, así que no lo usan.
 - Sin `Idempotency-Key`: el contrato no lo pide para estos tres endpoints.
+
+## Sesión: `CurrentSessionService`, guards y cierre
+
+La sesión se mantiene al recargar y se cierra desde el encabezado (`FR-ACC-003`, [plan](../docs/planes/FR-ACC-003-frontend.md), [ADR-009, sección 6](../docs/adr/ADR-009-autenticacion-y-sesion.md#6-sesión-en-cada-solicitud-y-cierre-fr-acc-003)):
+
+| Pieza | Qué hace |
+|---|---|
+| [`CurrentSessionService`](src/app/core/session/current-session.service.ts) | Guarda en memoria la sesión (`UserSession`), la lee con `GET /api/v1/auth/session`, la cierra con `POST /api/v1/auth/logout` y, al llegar `expiresAt`, pregunta al backend si sigue vigente. |
+| [`sessionRequiredGuard`](src/app/core/guards/session-required.guard.ts) | En la ruta `''` de `MainLayout`: sin sesión vigente, abre `/auth/login`. |
+| [`noSessionGuard`](src/app/core/guards/no-session.guard.ts) | En `/auth/login` y `/auth/forgot-password`: con sesión vigente, abre `/`. Los enlaces del correo abren siempre. |
+| [`sessionExpiredInterceptor`](src/app/core/interceptors/session-expired.interceptor.ts) | Ante un 401 `SESSION_INVALID` de cualquier ruta, olvida la sesión y abre el ingreso con el `detail` del backend. |
+
+- Nada de la sesión va al almacenamiento del navegador; al recargar, el guard la pide de nuevo. Tras cerrar o terminar la sesión, `knowsThereIsNoSession()` deja abrir el ingreso sin volver a preguntar.
+- Al iniciar sesión, "Ingresando…" (con el indicador de carga de `ButtonComponent`) sigue hasta que `/` termina de leer la sesión, así que no se envía un segundo ingreso. Mientras tanto, `LoadingOverlayComponent` cubre la pantalla y `SignInPage` queda `inert`, así que tampoco se abre "¿Olvidaste tu contraseña?".
+- Cuando la sesión termina sola, `SignInPage` muestra el `detail` del backend, que llega en el estado de la navegación ([`SessionEndedNotice`](src/app/shared/model/session-ended-notice.model.ts)). Cerrar sesión abre el ingreso sin aviso.
+- El encabezado de `MainLayout` muestra el nombre del usuario y "Cerrar sesión", que solo muestra el ícono en celular. Sin conexión el botón queda desactivado; si el cierre falla, la sesión sigue abierta y se muestra el mensaje.
+- Mientras se cierra la sesión, [`LoadingOverlayComponent`](src/app/shared/components/atoms/loading-overlay/loading-overlay.component.ts) cubre la pantalla con "Cerrando sesión…" y el resto del layout queda con el atributo `inert`, así que ningún otro control responde al ratón ni al teclado.
+- Una ruta nueva de un módulo que deba abrirse sin sesión usa `canActivate: [noSessionGuard]` en su `<module>.routes.ts`; es lo único de `core` que las rutas de un módulo pueden importar.
+- En las pruebas de Playwright, [`e2e/support/session.ts`](e2e/support/session.ts) simula la sesión: `simulateSession(page)` para las pantallas de `MainLayout` y `simulateNoSession(page)` para las de `/auth`.
 
 ## Contraseñas: `RawPassword`, consola y almacenamiento del navegador
 

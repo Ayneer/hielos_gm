@@ -1,9 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readBrowserStorage } from './support/browser-storage';
+import { simulateSession } from './support/session';
 
 // NFR-UX-003: the layout fits a phone and a computer, and the application warns while there is no
 // connection. Each test runs in both projects of playwright.config.ts: on a computer (desktop)
-// and on a phone (mobile, Pixel 7), where `isMobile` is true.
+// and on a phone (mobile, Pixel 7), where `isMobile` is true. The main layout needs a session in
+// force (FR-ACC-003).
 
 const minimumTouchTarget = 48;
 // Width of the collapsed sidebar on a computer: the icons and their padding.
@@ -31,6 +33,8 @@ async function heightOf(locator: ReturnType<Page['locator']>): Promise<number> {
 }
 
 test.describe('NFR-UX-003 layout for phone and computer', () => {
+  test.beforeEach(({ page }) => simulateSession(page));
+
   test('NFR-UX-003 shows a hamburger button of touch size on every screen', async ({ page }) => {
     await page.goto('/');
 
@@ -167,6 +171,8 @@ test.describe('NFR-UX-003 layout for phone and computer', () => {
 });
 
 test.describe('NFR-UX-003 loss of connection', () => {
+  test.beforeEach(({ page }) => simulateSession(page));
+
   test('NFR-UX-003 warns while there is no connection and stops when it comes back', async ({
     page,
     context,

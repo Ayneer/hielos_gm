@@ -1,0 +1,19 @@
+// FR-ACC-003: above every part of the layout, including the strip without connection (z-index
+// 1030) and the menu.
+.app-loading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1060;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: center;
+  background-color: rgb(255 255 255 / 75%);
+  backdrop-filter: blur(2px);
+}
+
+.app-loading-message {
+  font-weight: 600;
+  color: var(--bs-emphasis-color);
+}

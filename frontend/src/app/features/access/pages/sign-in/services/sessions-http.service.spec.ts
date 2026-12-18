@@ -5,8 +5,8 @@ import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../../../../../core/http/api-base-url';
 import { SignInResponseDto } from '../interfaces/responses/sign-in-response.dto';
 import { RawPassword } from '../../../shared/model/raw-password.model';
-import { RoleScope } from '../model/role-scope.model';
-import { SignedInSession } from '../model/signed-in-session.model';
+import { RoleScope } from '../../../../../shared/model/role-scope.model';
+import { UserSession } from '../../../../../shared/model/user-session.model';
 import { SessionsHttpService } from './sessions-http.service';
 
 // FR-ACC-001: the HTTP call that signs in, as the OpenAPI contract describes it (ADR-009). The
@@ -59,7 +59,7 @@ describe('FR-ACC-001 SessionsHttpService', () => {
     request.flush({ data: answer });
 
     const session = await signedIn;
-    expect(session).toBeInstanceOf(SignedInSession);
+    expect(session).toBeInstanceOf(UserSession);
     expect(session.userId).toBe('0b6f2d1e-4a3c-4f5e-9d8b-7c6a5b4e3d2f');
     expect(session.userName).toBe('Ana Gómez');
     expect(session.userEmail).toBe('admin@hielosgm.co');
