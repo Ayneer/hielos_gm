@@ -4,15 +4,32 @@
 // collapses to a narrow rail with the icon of each option; choosing an option keeps it as it is.
 // Below, it is a list under the header that starts closed and closes after choosing. Each
 // functional requirement adds the entry of its screen, with the path of a 24 x 24 line icon.
+// FR-ACC-003: the header shows who signed in and a button to sign out, which waits for the
+// connection; if the session could not be closed it stays open and the layout says why. While
+// signing out a loading layer covers the screen and the rest of the layout is inert, so no other
+// control can be used or send anything to the backend.
 
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { APP_ENVIRONMENT } from '../../core/config/app-environment';
 import { ConnectionStatusService } from '../../core/connection/connection-status.service';
+import { CurrentSessionService } from '../../core/session/current-session.service';
+import { AlertArgs } from '../../shared/arguments/alert.args';
+import { LoadingOverlayArgs } from '../../shared/arguments/loading-overlay.args';
+import { AlertComponent } from '../../shared/components/atoms/alert/alert.component';
+import { LoadingOverlayComponent } from '../../shared/components/atoms/loading-overlay/loading-overlay.component';
 import { OfflineNoticeComponent } from '../../shared/components/molecules/offline-notice/offline-notice.component';
+import { ApiError } from '../../shared/model/api-error.model';
 
 @Component({
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, OfflineNoticeComponent],
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    OfflineNoticeComponent,
+    AlertComponent,
+    LoadingOverlayComponent,
+  ],
   selector: 'app-main-layout',
   styleUrl: './main.layout.scss',
   templateUrl: './main.layout.html',
@@ -20,6 +37,12 @@ import { OfflineNoticeComponent } from '../../shared/components/molecules/offlin
 export class MainLayout {
   protected readonly businessName = inject(APP_ENVIRONMENT).businessName;
   protected readonly online = inject(ConnectionStatusService).online;
+  private readonly currentSession = inject(CurrentSessionService);
+  protected readonly userName = this.currentSession.userName;
+  protected readonly signingOut = signal(false);
+  protected readonly signOutError = signal<string | null>(null);
+  protected readonly errorArgs: AlertArgs = { tone: 'danger' };
+  protected readonly signingOutArgs: LoadingOverlayArgs = { message: 'Cerrando sesión…' };
   protected readonly menuOpen = signal(MainLayout.wideScreen());
   protected readonly menuItems: readonly { label: string; path: string; icon: string }[] = [
     { label: 'Inicio', path: '/', icon: 'M3 11l9-8 9 8M5 9.5V20h5v-6h4v6h5V9.5' },
@@ -31,12 +54,33 @@ export class MainLayout {
   }
 
   protected toggleMenu(): void {
+    if (this.signingOut()) {
+      return;
+    }
     this.menuOpen.update((open) => !open);
+  }
+
+  /**
+   * Closes the session; on success the session service opens the sign-in, so the button stays
+   * busy until this layout closes.
+   */
+  protected signOut(): void {
+    if (!this.online() || this.signingOut()) {
+      return;
+    }
+    this.signingOut.set(true);
+    this.signOutError.set(null);
+    this.currentSession.signOut().subscribe({
+      error: (error: unknown) => {
+        this.signingOut.set(false);
+        this.signOutError.set((error instanceof ApiError ? error : ApiError.unknown()).message);
+      },
+    });
   }
 
   /** On a phone the list covers the screen, so it closes after choosing an option. */
   protected optionChosen(): void {
-    if (!MainLayout.wideScreen()) {
+    if (!this.signingOut() && !MainLayout.wideScreen()) {
       this.menuOpen.set(false);
     }
   }

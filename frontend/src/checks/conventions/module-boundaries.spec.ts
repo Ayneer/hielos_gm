@@ -135,6 +135,7 @@ const shared = {
 const core = 'core/interceptors/error.interceptor.ts';
 const connection = 'core/connection/connection-status.service.ts';
 const appEnvironment = 'core/config/app-environment.ts';
+const guards = 'core/guards/session-required.guard.ts';
 const layout = 'layouts/main.layout.ts';
 
 // Allowed dependencies: the table of ADR-001, section 2, plus the notes of 2026-12-07.
@@ -237,6 +238,11 @@ const accepted: [string, string, string[]][] = [
     'module routes use pages and config',
     sales.routes,
     [sales.pages, sales.config, '@angular/router'],
+  ],
+  [
+    'module routes protect their pages with the guards of core (FR-ACC-003)',
+    'features/sales/sales-guarded.routes.ts',
+    [guards],
   ],
   [
     'shared uses only shared',
@@ -456,6 +462,18 @@ const rejected: [string, string, string[], string[]][] = [
     'module routes import a use case',
     'features/sales/sales-admin.routes.ts',
     [sales.useCases],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'module routes import core outside the guards (FR-ACC-003)',
+    'features/sales/sales-core.routes.ts',
+    [core],
+    ['boundaries/dependencies'],
+  ],
+  [
+    'a page imports the guards of core',
+    'features/sales/pages/sale-list/sale-guarded.page.ts',
+    [guards],
     ['boundaries/dependencies'],
   ],
   [

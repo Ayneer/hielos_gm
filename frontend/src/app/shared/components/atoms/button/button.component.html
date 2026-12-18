@@ -9,5 +9,8 @@
   [attr.aria-controls]="args().controls ?? null"
   (click)="press()"
 >
+  @if (args().busy) {
+    <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+  }
   {{ label() }}
 </button>

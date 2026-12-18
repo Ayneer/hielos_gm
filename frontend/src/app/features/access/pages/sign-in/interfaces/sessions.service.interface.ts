@@ -3,9 +3,9 @@
 
 import { Observable } from 'rxjs';
 import { RawPassword } from '../../../shared/model/raw-password.model';
-import { SignedInSession } from '../model/signed-in-session.model';
+import { UserSession } from '../../../../../shared/model/user-session.model';
 
 export abstract class SessionsService {
   /** Opens a session with the email and the typed password. The token stays in the cookie. */
-  abstract signIn(email: string, password: RawPassword): Observable<SignedInSession>;
+  abstract signIn(email: string, password: RawPassword): Observable<UserSession>;
 }

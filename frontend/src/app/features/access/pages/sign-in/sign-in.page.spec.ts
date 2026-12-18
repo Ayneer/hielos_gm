@@ -1,13 +1,14 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter, Router, RouterOutlet } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { APP_ENVIRONMENT } from '../../../../core/config/app-environment';
 import { ApiError } from '../../../../shared/model/api-error.model';
 import { ApiErrorCode } from '../../../../shared/model/api-error-code.model';
 import { RawPassword } from '../../shared/model/raw-password.model';
-import { SignedInSession } from './model/signed-in-session.model';
+import { SessionEndedNotice } from '../../../../shared/model/session-ended-notice.model';
+import { UserSession } from '../../../../shared/model/user-session.model';
 import { SignInUseCase } from './use-cases/sign-in/sign-in.use-case';
 import { SignInPage } from './sign-in.page';
 
@@ -17,8 +18,12 @@ import { SignInPage } from './sign-in.page';
 @Component({ template: '<p id="home">Inicio</p>' })
 class HomeStubComponent {}
 
+// FR-ACC-003: a layout that renders the page only after the navigation ends, as AuthLayout does.
+@Component({ imports: [RouterOutlet], template: '<router-outlet />' })
+class LayoutStubComponent {}
+
 const rejection = 'El correo o la contraseña no son correctos.';
-const session = new SignedInSession('id', 'Ana Gómez', 'admin@hielosgm.co', [], new Date());
+const session = new UserSession('id', 'Ana Gómez', 'admin@hielosgm.co', [], new Date());
 
 describe('FR-ACC-001 SignInPage', () => {
   let execute: jest.Mock;
@@ -57,6 +62,11 @@ describe('FR-ACC-001 SignInPage', () => {
         { provide: APP_ENVIRONMENT, useValue: { name: 'qa', businessName: 'Hielos Prueba' } },
         provideRouter([
           { path: 'auth/login', component: SignInPage },
+          {
+            path: 'layout',
+            component: LayoutStubComponent,
+            children: [{ path: 'login', component: SignInPage }],
+          },
           { path: '', component: HomeStubComponent },
         ]),
       ],
@@ -164,7 +174,7 @@ describe('FR-ACC-001 SignInPage', () => {
   );
 
   it('FR-ACC-001 does not sign in twice while the first attempt is on its way', async () => {
-    const answer = new Subject<SignedInSession>();
+    const answer = new Subject<UserSession>();
     execute.mockReturnValue(answer);
 
     await signInWith('admin@hielosgm.co', 'Hielo-2026');
@@ -181,5 +191,112 @@ describe('FR-ACC-001 SignInPage', () => {
     type('sign-in-password', 'Hielo-2026');
 
     expect(signInButton().disabled).toBe(true);
+  });
+
+  describe('FR-ACC-003 while the main screen reads the new session', () => {
+    async function slowMainScreen(): Promise<Subject<boolean>> {
+      const entry = new Subject<boolean>();
+      const router = TestBed.inject(Router);
+      router.resetConfig([
+        { path: 'auth/login', component: SignInPage },
+        { path: '', component: HomeStubComponent, canActivate: [() => entry] },
+      ]);
+      type('sign-in-email', 'admin@hielosgm.co');
+      type('sign-in-password', 'Hielo-2026 secreto');
+      signInButton().click();
+      // The navigation waits for the guard, so the test cannot wait until the page is stable.
+      await new Promise((resolve) => setTimeout(resolve));
+      harness.detectChanges();
+      return entry;
+    }
+
+    it('FR-ACC-003 keeps Ingresando… and does not sign in twice until the main screen opens', async () => {
+      const entry = await slowMainScreen();
+
+      expect(signInButton().textContent?.trim()).toBe('Ingresando…');
+      expect(signInButton().disabled).toBe(true);
+      element.querySelector('form')?.dispatchEvent(new Event('submit'));
+      expect(execute).toHaveBeenCalledTimes(1);
+
+      entry.next(true);
+      entry.complete();
+      await harness.fixture.whenStable();
+      expect(TestBed.inject(Router).url).toBe('/');
+    });
+
+    it('FR-ACC-003 covers the page and blocks its links and fields while signing in', async () => {
+      const entry = await slowMainScreen();
+      const content = element.querySelector('.app-sign-in') as HTMLElement;
+
+      expect(element.querySelector('app-loading-overlay')?.textContent?.trim()).toBe('Ingresando…');
+      expect(content.hasAttribute('inert')).toBe(true);
+      expect(content.querySelector('a[href="/auth/forgot-password"]')).not.toBeNull();
+
+      entry.next(false);
+      entry.complete();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+
+      expect(element.querySelector('app-loading-overlay')).toBeNull();
+      expect(content.hasAttribute('inert')).toBe(false);
+    });
+
+    it('FR-ACC-003 frees the page when the backend rejects the sign-in', async () => {
+      execute.mockReturnValue(
+        throwError(() => ApiError.fromProblem(ApiErrorCode.INVALID_CREDENTIALS, rejection)),
+      );
+
+      await signInWith('admin@hielosgm.co', 'incorrecta');
+
+      expect(element.querySelector('app-loading-overlay')).toBeNull();
+      expect(element.querySelector('.app-sign-in')?.hasAttribute('inert')).toBe(false);
+    });
+
+    it('FR-ACC-003 lets the user try again when the main screen does not open', async () => {
+      const entry = await slowMainScreen();
+
+      entry.next(false);
+      entry.complete();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+
+      expect(TestBed.inject(Router).url).toBe('/auth/login');
+      expect(signInButton().disabled).toBe(false);
+      expect(signInButton().textContent?.trim()).toBe('Ingresar');
+    });
+  });
+
+  describe('FR-ACC-003 notice of a session that ended', () => {
+    const ended = 'Tu sesión terminó. Inicia sesión de nuevo.';
+
+    function notice(): HTMLElement | null {
+      return element.querySelector('.alert-info');
+    }
+
+    async function openSignIn(state?: Record<string, string>, url = '/auth/login'): Promise<void> {
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl('/');
+      await router.navigateByUrl(url, state ? { state } : {});
+      harness.detectChanges();
+      element = harness.routeNativeElement as HTMLElement;
+    }
+
+    it('FR-ACC-003 tells why the user has to sign in again when the session ended by itself', async () => {
+      await openSignIn(SessionEndedNotice.state(ended));
+
+      expect(notice()?.textContent?.trim()).toBe(ended);
+    });
+
+    it('FR-ACC-003 shows the notice too when a layout renders the page after the navigation', async () => {
+      await openSignIn(SessionEndedNotice.state(ended), '/layout/login');
+
+      expect(notice()?.textContent?.trim()).toBe(ended);
+    });
+
+    it('FR-ACC-003 shows no notice when the user opens the sign-in or signed out', async () => {
+      await openSignIn();
+
+      expect(notice()).toBeNull();
+    });
   });
 });

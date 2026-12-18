@@ -9,16 +9,18 @@ describe('NFR-TST-002 application entry point', () => {
   it('NFR-TST-002 boots the application from main.ts', async () => {
     document.body.innerHTML = '<app-root></app-root>';
 
-    await jest.isolateModulesAsync(async () => {
-      await import('./main');
-    });
-
     // The business name comes from the environment, bound once the first navigation renders.
+    // Without a session in force the first navigation ends in the sign-in, which loads the access
+    // module lazily (FR-ACC-003), so the test waits inside the isolated modules where it started.
     const title = (): string | undefined =>
       document.querySelector('app-root h1')?.textContent?.trim();
-    for (let tick = 0; tick < 50 && !title(); tick++) {
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
+    await jest.isolateModulesAsync(async () => {
+      await import('./main');
+      for (let tick = 0; tick < 100 && !title(); tick++) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    });
+
     expect(title()).toBe(environment.businessName);
   });
 

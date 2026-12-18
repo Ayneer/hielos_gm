@@ -1,9 +1,13 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { readBrowserStorage } from './support/browser-storage';
+import { simulateNoSession } from './support/session';
 
 // FR-ACC-002 and FR-ACC-009: create or reset a password with the link of the email, and ask for a
-// new link. The API is simulated with page.route, with the answers of the OpenAPI contract. Each
-// test runs on a computer and on a phone (playwright.config.ts).
+// new link. The API is simulated with page.route, with the answers of the OpenAPI contract, and
+// without a session in force (FR-ACC-003). Each test runs on a computer and on a phone
+// (playwright.config.ts).
+
+test.beforeEach(({ page }) => simulateNoSession(page));
 
 const token = 'q9Vx3mLr8TzK2pWb7NcY5hJd4FgS6aEu1oIyR0tUkXw';
 const secret = 'Hielo-2026 secreto';

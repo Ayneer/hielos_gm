@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readBrowserStorage } from './support/browser-storage';
+import { simulateSession } from './support/session';
 
 // NFR-SEC-001: the password does not stay in the browser storage. Until the forms with a password
 // arrive (FR-ACC-001, FR-ACC-002), these tests show that the storage check finds a value in every
@@ -8,6 +9,9 @@ import { readBrowserStorage } from './support/browser-storage';
 const secret = 'Hielo-2026 secreto';
 
 test.describe('NFR-SEC-001 browser storage', () => {
+  // The main layout needs a session in force (FR-ACC-003); its token never reaches the storage.
+  test.beforeEach(({ page }) => simulateSession(page));
+
   test('NFR-SEC-001 the storage check finds a value left in each storage', async ({ page }) => {
     await page.goto('/');
     await page.context().addCookies([{ name: 'planted', value: 'secreto', url: page.url() }]);

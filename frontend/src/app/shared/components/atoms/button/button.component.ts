@@ -1,5 +1,5 @@
 // ADR-008: atom for a button of touch size (at least 48 px, NFR-UX-003). While its action is in
-// progress it cannot be pressed again and may show another label.
+// progress it cannot be pressed again, shows a spinner and may show another label.
 
 import { Component, computed, input, output } from '@angular/core';
 import { ButtonArgs } from '../../../arguments/button.args';

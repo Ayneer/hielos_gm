@@ -17,10 +17,11 @@ export class SignInPresenter {
 
   signIn(email: string, password: RawPassword): void {
     this.view.showSigningIn(true);
+    // FR-ACC-003: after signing in the page keeps signing in while the main screen reads the new
+    // session, so a slow network does not allow a second attempt.
     this.signInUseCase.execute(email, password).subscribe({
       next: () => this.view.showSignedIn(),
       error: (error: unknown) => this.showFailure(error),
-      complete: () => this.view.showSigningIn(false),
     });
   }
 

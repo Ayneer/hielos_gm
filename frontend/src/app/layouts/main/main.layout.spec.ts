@@ -1,7 +1,18 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { Observable, Subject } from 'rxjs';
 import { APP_ENVIRONMENT } from '../../core/config/app-environment';
+import { CurrentSessionService } from '../../core/session/current-session.service';
+import { ApiError } from '../../shared/model/api-error.model';
 import { MainLayout } from './main.layout';
+
+// FR-ACC-003: the session in force; signing out answers through a subject the test controls.
+class FakeCurrentSession {
+  readonly userName = signal('Ana Gómez');
+  answer = new Subject<void>();
+  readonly signOut = jest.fn((): Observable<void> => this.answer);
+}
 
 // NFR-UX-003: the main layout opens and closes its menu with a hamburger button on any screen and
 // warns while there is no connection. The size and look of each layout are checked in the
@@ -9,6 +20,7 @@ import { MainLayout } from './main.layout';
 describe('NFR-UX-003 main layout', () => {
   let fixture: ComponentFixture<MainLayout>;
   let element: HTMLElement;
+  let currentSession: FakeCurrentSession;
 
   async function render(): Promise<void> {
     fixture = TestBed.createComponent(MainLayout);
@@ -49,10 +61,12 @@ describe('NFR-UX-003 main layout', () => {
   beforeEach(async () => {
     jest.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
     screen(false);
+    currentSession = new FakeCurrentSession();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         { provide: APP_ENVIRONMENT, useValue: { name: 'dev', businessName: 'Hielos Prueba' } },
+        { provide: CurrentSessionService, useValue: currentSession },
       ],
     });
     await render();
@@ -179,5 +193,103 @@ describe('NFR-UX-003 main layout', () => {
     await render();
 
     expect(status().textContent).toContain('Sin conexión a internet');
+  });
+
+  describe('FR-ACC-003 signing out from the header', () => {
+    function signOutButton(): HTMLButtonElement {
+      return element.querySelector('button[aria-label="Cerrar sesión"]') as HTMLButtonElement;
+    }
+
+    function alert(): HTMLElement | null {
+      return element.querySelector('[role="alert"]');
+    }
+
+    it('FR-ACC-003 shows the name of the user who signed in', () => {
+      expect(element.querySelector('header .app-user')?.textContent?.trim()).toBe('Ana Gómez');
+    });
+
+    it('FR-ACC-003 closes the session with the Cerrar sesión button', async () => {
+      expect(signOutButton().textContent?.trim()).toBe('Cerrar sesión');
+
+      await click(signOutButton());
+
+      expect(currentSession.signOut).toHaveBeenCalledTimes(1);
+      expect(signOutButton().disabled).toBe(true);
+      expect(signOutButton().getAttribute('aria-busy')).toBe('true');
+      currentSession.answer.next();
+      currentSession.answer.complete();
+      await fixture.whenStable();
+      // The layout is about to close: the button stays busy until the sign-in opens.
+      expect(signOutButton().disabled).toBe(true);
+    });
+
+    it('FR-ACC-003 covers the whole screen and blocks every other control while signing out', async () => {
+      const overlay = () => element.querySelector('app-loading-overlay');
+      const blocked = () =>
+        Array.from(element.querySelectorAll('.app-connection, header, .app-body')).map((part) =>
+          part.hasAttribute('inert'),
+        );
+      expect(overlay()).toBeNull();
+      expect(blocked()).toEqual([false, false, false]);
+
+      await click(signOutButton());
+
+      expect(overlay()?.textContent?.trim()).toBe('Cerrando sesión…');
+      expect(blocked()).toEqual([true, true, true]);
+      const openBefore = menuIsOpen();
+      fixture.componentInstance['toggleMenu']();
+      fixture.componentInstance['optionChosen']();
+      await fixture.whenStable();
+      expect(menuIsOpen()).toBe(openBefore);
+    });
+
+    it('FR-ACC-003 frees the screen again when the session could not be closed', async () => {
+      await click(signOutButton());
+      currentSession.answer.error(ApiError.network());
+      await fixture.whenStable();
+
+      expect(element.querySelector('app-loading-overlay')).toBeNull();
+      expect(element.querySelector('header')?.hasAttribute('inert')).toBe(false);
+      await click(menuButton());
+      expect(menuIsOpen()).toBe(true);
+    });
+
+    it('FR-ACC-003 does not close the session twice while the first attempt is on its way', async () => {
+      await click(signOutButton());
+      fixture.componentInstance['signOut']();
+
+      expect(currentSession.signOut).toHaveBeenCalledTimes(1);
+    });
+
+    it('FR-ACC-003 keeps the session and shows why when it could not be closed', async () => {
+      await click(signOutButton());
+      currentSession.answer.error(ApiError.network());
+      await fixture.whenStable();
+
+      expect(alert()?.textContent?.trim()).toBe(ApiError.network().message);
+      expect(signOutButton().disabled).toBe(false);
+
+      currentSession.answer = new Subject<void>();
+      await click(signOutButton());
+      expect(alert()).toBeNull();
+    });
+
+    it('FR-ACC-003 shows the generic message when the failure is not an answer of the API', async () => {
+      await click(signOutButton());
+      currentSession.answer.error(new Error('fallo inesperado'));
+      await fixture.whenStable();
+
+      expect(alert()?.textContent?.trim()).toBe(ApiError.unknown().message);
+    });
+
+    it('FR-ACC-003 cannot close the session without connection', async () => {
+      jest.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      window.dispatchEvent(new Event('offline'));
+      await fixture.whenStable();
+
+      expect(signOutButton().disabled).toBe(true);
+      fixture.componentInstance['signOut']();
+      expect(currentSession.signOut).not.toHaveBeenCalled();
+    });
   });
 });

@@ -1,5 +1,6 @@
-// FR-ACC-001: an active role of the user who signed in. Today only ADMINISTRATOR exists, with the
-// scope of the organization; roles by site arrive with FR-ACC-006.
+// FR-ACC-001: an active role of the user who signed in, shared by the sign-in and the session in
+// force (FR-ACC-003). Today only ADMINISTRATOR exists, with the scope of the organization; roles
+// by site arrive with FR-ACC-006.
 
 import { RoleScope } from './role-scope.model';
 

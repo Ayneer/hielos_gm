@@ -2,7 +2,7 @@
 
 **Estado:** aceptado  
 **Fecha:** 2026-12-15  
-**Cambios:** 2026-12-16, cada componente, página, presentador y layout vive en su propia carpeta y tiene su plantilla y sus estilos en archivos aparte (sección 1, revisión del responsable). 2026-12-17, se agrega el átomo `IconButtonComponent`, que `PasswordFieldComponent` usa como ícono de ojo al final del campo (pedido del responsable, plan de [FR-ACC-001, frontend](../planes/FR-ACC-001-frontend.md)). 2026-12-17, los organismos de un módulo viven en la carpeta de su página o en el `shared` del módulo, y los eventos de las plantillas solo llaman a un método del componente (revisión del responsable, [plan del cambio](../planes/REFACTOR-frontend-page-folders.md)).  
+**Cambios:** 2026-12-16, cada componente, página, presentador y layout vive en su propia carpeta y tiene su plantilla y sus estilos en archivos aparte (sección 1, revisión del responsable). 2026-12-17, se agrega el átomo `IconButtonComponent`, que `PasswordFieldComponent` usa como ícono de ojo al final del campo (pedido del responsable, plan de [FR-ACC-001, frontend](../planes/FR-ACC-001-frontend.md)). 2026-12-17, los organismos de un módulo viven en la carpeta de su página o en el `shared` del módulo, y los eventos de las plantillas solo llaman a un método del componente (revisión del responsable, [plan del cambio](../planes/REFACTOR-frontend-page-folders.md)). 2026-12-17, nuevo átomo `LoadingOverlayComponent`, y `ButtonComponent` muestra un indicador de carga mientras está ocupado (revisión del responsable, plan de [FR-ACC-003, frontend](../planes/FR-ACC-003-frontend.md)).  
 **Precisa:** [ADR-001, sección 2, frontend](ADR-001-arquitectura-base.md#frontend): las carpetas `shared/components` y `features/<module>/components`, y la regla de dependencias que las verifica.  
 **Requisitos relacionados:** [NFR-MNT-001](../requisitos/00-no-funcionales.md#nfr-mnt-001--idioma-técnico-y-de-documentación), [NFR-MNT-002](../requisitos/00-no-funcionales.md#nfr-mnt-002--módulos-con-límites-de-dominio-claros), [NFR-UX-003](../requisitos/00-no-funcionales.md#nfr-ux-003--diseño-para-celular-y-con-conexión), [FR-ACC-002](../requisitos/01-acceso-sedes.md#fr-acc-002--crear-y-recuperar-contraseña-por-correo)
 
@@ -18,7 +18,7 @@ Hasta [FR-ACC-002](../requisitos/01-acceso-sedes.md#fr-acc-002--crear-y-recupera
 
 | Nivel | Qué es | Dónde vive | Ejemplos |
 |---|---|---|---|
-| [Átomo](../GLOSARIO-TECNICO.md) | La pieza visual mínima, que no se divide más | `shared/components/atoms/` | `AlertComponent`, `ButtonComponent`, `IconButtonComponent`, `TextInputComponent` |
+| [Átomo](../GLOSARIO-TECNICO.md) | La pieza visual mínima, que no se divide más | `shared/components/atoms/` | `AlertComponent`, `ButtonComponent`, `IconButtonComponent`, `LoadingOverlayComponent`, `TextInputComponent` |
 | [Molécula](../GLOSARIO-TECNICO.md) | Unos pocos átomos juntos con un propósito | `shared/components/molecules/` | `FormFieldComponent`, `PasswordFieldComponent`, `OfflineNoticeComponent` |
 | [Organismo](../GLOSARIO-TECNICO.md) | Una sección completa de una pantalla | `features/<module>/pages/<page>/components/organisms/` si es de una página; `features/<module>/shared/components/organisms/` si lo usan varias páginas del módulo; `shared/components/organisms/` si es genérico | `PasswordRulesComponent`, `ResetPasswordFormComponent`, `ForgotPasswordFormComponent`, `SignInFormComponent` |
 | [Plantilla](../GLOSARIO-TECNICO.md) | La estructura de la pantalla, sin datos | `layouts/` (sin cambio de nombre) | `MainLayout`, `AuthLayout` |
