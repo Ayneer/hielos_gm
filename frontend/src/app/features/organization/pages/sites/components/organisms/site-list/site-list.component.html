@@ -1,0 +1,34 @@
+@if (rows(); as list) {
+  @if (list.length === 0) {
+    <p class="text-body-secondary mb-0">Aún no hay sedes. Crea la primera con el formulario.</p>
+  } @else {
+    <ul class="list-group">
+      @for (row of list; track row.site.id) {
+        <li class="list-group-item">
+          @if (row.edit; as edit) {
+            <form novalidate (submit)="submitForm($event)">
+              <app-form-field [args]="edit.nameArgs" (valueChange)="changeName($event)" />
+              @if (edit.errorMessage) {
+                <app-alert class="d-block mb-3" [args]="errorArgs">{{
+                  edit.errorMessage
+                }}</app-alert>
+              }
+              <div class="d-flex flex-wrap gap-2">
+                <app-button [args]="edit.saveArgs" />
+                <app-button [args]="edit.cancelArgs" (pressed)="cancelEdit()" />
+              </div>
+            </form>
+          } @else {
+            <div class="app-site-row">
+              <span class="app-site-name">{{ row.site.name }}</span>
+              <span class="badge text-bg-success">{{ row.statusLabel }}</span>
+              <app-button [args]="row.editArgs" (pressed)="startEdit(row.site)" />
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  }
+} @else if (args().loading) {
+  <p class="text-body-secondary mb-0" role="status">Cargando sedes…</p>
+}

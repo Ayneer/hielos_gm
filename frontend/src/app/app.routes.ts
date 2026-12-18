@@ -6,13 +6,25 @@ import { MainLayout } from './layouts/main/main.layout';
 // Screens without a session (create, reset or recover the password) open inside the auth layout
 // (FR-ACC-002); every other screen opens inside the main layout (NFR-UX-003). Each module adds
 // its lazy routes as children of its layout. FR-ACC-003: the main layout opens only with a session
-// in force; without one, sessionRequiredGuard opens the sign-in.
+// in force; without one, sessionRequiredGuard opens the sign-in. FR-ORG-003: the organization
+// module, with the sites, under /sites.
 export const routes: Routes = [
   {
     path: 'auth',
     component: AuthLayout,
     loadChildren: () => import('./features/access/access.routes').then((m) => m.accessRoutes),
   },
-  { path: '', component: MainLayout, canActivate: [sessionRequiredGuard], children: [] },
+  {
+    path: '',
+    component: MainLayout,
+    canActivate: [sessionRequiredGuard],
+    children: [
+      {
+        path: 'sites',
+        loadChildren: () =>
+          import('./features/organization/organization.routes').then((m) => m.organizationRoutes),
+      },
+    ],
+  },
   { path: '**', redirectTo: '' },
 ];

@@ -62,7 +62,7 @@
     [class.app-menu-open]="menuOpen()"
   >
     <ul class="list-unstyled mb-0 p-3">
-      @for (item of menuItems; track item.path) {
+      @for (item of menuItems(); track item.path) {
         <li>
           <a
             class="app-menu-link"

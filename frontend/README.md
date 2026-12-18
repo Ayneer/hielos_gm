@@ -457,6 +457,21 @@ La sesión se mantiene al recargar y se cierra desde el encabezado (`FR-ACC-003`
 - Una ruta nueva de un módulo que deba abrirse sin sesión usa `canActivate: [noSessionGuard]` en su `<module>.routes.ts`; es lo único de `core` que las rutas de un módulo pueden importar.
 - En las pruebas de Playwright, [`e2e/support/session.ts`](e2e/support/session.ts) simula la sesión: `simulateSession(page)` para las pantallas de `MainLayout` y `simulateNoSession(page)` para las de `/auth`.
 
+## Sedes: módulo `organization`
+
+El Administrador crea y renombra las sedes de la organización (`FR-ORG-003`, [plan](../docs/planes/FR-ORG-003-frontend.md)):
+
+| Pieza | Qué hace |
+|---|---|
+| [`SitesPage`](src/app/features/organization/pages/sites/sites.page.ts) | En `/sites`: formulario "Nueva sede" y lista de sedes por nombre, con su estado y "Editar" en cada fila. Valida el nombre mientras se escribe (sin espacios en los extremos, de 1 a 100 caracteres). |
+| [`SitesPresenter`](src/app/features/organization/pages/sites/presenters/sites/sites.presenter.ts) | Llama a `ListSitesUseCase`, `CreateSiteUseCase` y `RenameSiteUseCase` y decide por el código del error: `SITE_NAME_TAKEN` y `SITE_NAME_INVALID` bajo el campo; `CONCURRENT_MODIFICATION` y `RESOURCE_NOT_FOUND` cierran la edición y vuelven a leer la lista. |
+| [`SitesHttpService`](src/app/features/organization/pages/sites/services/sites-http.service.ts) | `GET /api/v1/sites`, `POST /api/v1/sites` con `Idempotency-Key` (la de `SaveAttempt`) y `PUT /api/v1/sites/{siteId}` con `{ name, version }`, sin clave. |
+| [`administratorRequiredGuard`](src/app/core/guards/administrator-required.guard.ts) | En `/sites`: quien no es Administrador de la organización vuelve a `/` sin llamar a la API. |
+
+- La opción "Sedes" del menú de `MainLayout` solo aparece con `ADMINISTRATOR` de alcance de organización (`UserSession.hasOrganizationRole`). Una opción nueva que pida un rol declara `role` en `MENU_ITEMS`.
+- Guardar y Crear sede esperan la conexión; Guardar también espera un nombre distinto del actual.
+- En Playwright, `simulateSession(page, undefined, roles)` simula una sesión con otros roles; sin `roles` es la del Administrador.
+
 ## Contraseñas: `RawPassword`, consola y almacenamiento del navegador
 
 La aplicación no guarda ni registra contraseñas (`NFR-SEC-001`, [ADR-001, sección 2](../docs/adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture)):

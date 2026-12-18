@@ -1,4 +1,5 @@
 import { RoleAssignment } from './role-assignment.model';
+import { RoleName } from './role-name.model';
 import { RoleScope } from './role-scope.model';
 import { UserSession } from './user-session.model';
 
@@ -36,5 +37,40 @@ describe('FR-ACC-003 UserSession knows until when it lasts', () => {
     const signedInAt = new Date('2026-12-17T13:41:00-05:00');
 
     expect(session.millisecondsLeftAt(signedInAt)).toBe(24 * 60 * 60 * 1000);
+  });
+});
+
+// FR-ORG-003: only the Administrator of the organization manages sites, so the menu hides the
+// option and the route does not open for anyone else. A role of one site does not count.
+describe('FR-ORG-003 UserSession knows the roles of the organization', () => {
+  const expiresAt = new Date('2026-12-18T13:41:00-05:00');
+  const siteId = '3c1d5e7f-9a2b-4c6d-8e0f-1a2b3c4d5e6f';
+
+  function sessionWith(...roles: RoleAssignment[]): UserSession {
+    return new UserSession('id', 'Ana Gómez', 'admin@hielosgm.co', roles, expiresAt);
+  }
+
+  it('FR-ORG-003 has the role of the organization when it has it with that scope', () => {
+    const session = sessionWith(
+      new RoleAssignment('SELLER', RoleScope.SITE, siteId),
+      new RoleAssignment('ADMINISTRATOR', RoleScope.ORGANIZATION, null),
+    );
+
+    expect(session.hasOrganizationRole(RoleName.ADMINISTRATOR)).toBe(true);
+  });
+
+  it('FR-ORG-003 does not have it with that name only for one site', () => {
+    const session = sessionWith(new RoleAssignment('ADMINISTRATOR', RoleScope.SITE, siteId));
+
+    expect(session.hasOrganizationRole(RoleName.ADMINISTRATOR)).toBe(false);
+  });
+
+  it('FR-ORG-003 does not have it with another role of the organization or with no roles', () => {
+    expect(
+      sessionWith(new RoleAssignment('AUDITOR', RoleScope.ORGANIZATION, null)).hasOrganizationRole(
+        RoleName.ADMINISTRATOR,
+      ),
+    ).toBe(false);
+    expect(sessionWith().hasOrganizationRole(RoleName.ADMINISTRATOR)).toBe(false);
   });
 });

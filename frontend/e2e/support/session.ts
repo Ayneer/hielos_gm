@@ -8,8 +8,25 @@ export const sessionUrl = '**/api/v1/auth/session';
 export const sessionEnded = 'Tu sesión terminó. Inicia sesión de nuevo.';
 export const userName = 'Ana Gómez';
 
+/** A role of the session, as RoleAssignment of OpenAPI. */
+export interface SessionRole {
+  name: string;
+  scope: 'ORGANIZATION' | 'SITE';
+  siteId: string | null;
+}
+
+/** The Administrator of the organization, the only role that exists today (FR-ACC-001). */
+export const administrator: SessionRole = {
+  name: 'ADMINISTRATOR',
+  scope: 'ORGANIZATION',
+  siteId: null,
+};
+
 /** The body of a session in force, inside data (ADR-010). */
-export function activeSession(expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000)) {
+export function activeSession(
+  expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000),
+  roles: SessionRole[] = [administrator],
+) {
   return {
     data: {
       user: {
@@ -17,7 +34,7 @@ export function activeSession(expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1
         name: userName,
         email: 'admin@hielosgm.co',
       },
-      roles: [{ name: 'ADMINISTRATOR', scope: 'ORGANIZATION', siteId: null }],
+      roles,
       expiresAt: expiresAt.toISOString(),
     },
   };
@@ -37,13 +54,17 @@ export const sessionInvalid = {
   }),
 };
 
-/** The browser has a session in force. */
-export async function simulateSession(page: Page, expiresAt?: Date): Promise<void> {
+/** The browser has a session in force, of the Administrator unless other roles are given. */
+export async function simulateSession(
+  page: Page,
+  expiresAt?: Date,
+  roles?: SessionRole[],
+): Promise<void> {
   await page.route(sessionUrl, (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(activeSession(expiresAt)),
+      body: JSON.stringify(activeSession(expiresAt, roles)),
     }),
   );
 }

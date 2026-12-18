@@ -8,8 +8,11 @@
 // connection; if the session could not be closed it stays open and the layout says why. While
 // signing out a loading layer covers the screen and the rest of the layout is inert, so no other
 // control can be used or send anything to the backend.
+// FR-ORG-003: an option may require a role of the organization; it shows only while the session in
+// memory has it, so a user never sees an option the backend would refuse (the sites, only for the
+// Administrator).
 
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { APP_ENVIRONMENT } from '../../core/config/app-environment';
 import { ConnectionStatusService } from '../../core/connection/connection-status.service';
@@ -20,6 +23,7 @@ import { AlertComponent } from '../../shared/components/atoms/alert/alert.compon
 import { LoadingOverlayComponent } from '../../shared/components/atoms/loading-overlay/loading-overlay.component';
 import { OfflineNoticeComponent } from '../../shared/components/molecules/offline-notice/offline-notice.component';
 import { ApiError } from '../../shared/model/api-error.model';
+import { RoleName } from '../../shared/model/role-name.model';
 
 @Component({
   imports: [
@@ -44,9 +48,28 @@ export class MainLayout {
   protected readonly errorArgs: AlertArgs = { tone: 'danger' };
   protected readonly signingOutArgs: LoadingOverlayArgs = { message: 'Cerrando sesión…' };
   protected readonly menuOpen = signal(MainLayout.wideScreen());
-  protected readonly menuItems: readonly { label: string; path: string; icon: string }[] = [
+  private static readonly MENU_ITEMS: readonly {
+    label: string;
+    path: string;
+    icon: string;
+    /** The role of the organization that the option needs; none for every user. */
+    role?: RoleName;
+  }[] = [
     { label: 'Inicio', path: '/', icon: 'M3 11l9-8 9 8M5 9.5V20h5v-6h4v6h5V9.5' },
+    {
+      label: 'Sedes',
+      path: '/sites',
+      icon: 'M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M9 10h.01M15 10h.01',
+      role: RoleName.ADMINISTRATOR,
+    },
   ];
+
+  protected readonly menuItems = computed(() => {
+    const session = this.currentSession.session();
+    return MainLayout.MENU_ITEMS.filter(
+      (item) => item.role === undefined || session?.hasOrganizationRole(item.role) === true,
+    );
+  });
 
   /** True on a computer: from the md breakpoint of Bootstrap. */
   private static wideScreen(): boolean {

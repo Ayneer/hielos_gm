@@ -1,4 +1,5 @@
 import { formatNumber } from '@angular/common';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { LOCALE_ID, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -11,11 +12,15 @@ import { CurrentSessionService } from './core/session/current-session.service';
 import { AuthLayout } from './layouts/auth/auth.layout';
 import { MainLayout } from './layouts/main/main.layout';
 import { ApiError } from './shared/model/api-error.model';
+import { RoleAssignment } from './shared/model/role-assignment.model';
+import { RoleScope } from './shared/model/role-scope.model';
+import { UserSession } from './shared/model/user-session.model';
 
 // FR-ACC-003: the session in force is simulated; without one, its check fails as the backend does.
 const currentSession = {
   active: true,
   userName: signal('Ana Gómez'),
+  session: signal<UserSession | null>(null),
   hasActiveSession: () => currentSession.active,
   knowsThereIsNoSession: () => false,
   restore: () => throwError(() => ApiError.fromProblem('SESSION_INVALID', 'Terminó.')),
@@ -25,10 +30,12 @@ const currentSession = {
 describe('NFR-FE-001 application startup', () => {
   beforeEach(async () => {
     currentSession.active = true;
+    currentSession.session.set(null);
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
         ...appConfig.providers,
+        provideHttpClientTesting(),
         { provide: CurrentSessionService, useValue: currentSession },
       ],
     }).compileComponents();
@@ -82,6 +89,36 @@ describe('NFR-FE-001 application startup', () => {
 
     expect(TestBed.inject(Router).url).toBe('/auth/login');
     expect(harness.routeDebugElement?.componentInstance).toBeInstanceOf(AuthLayout);
+  });
+
+  it('FR-ORG-003 loads the organization module lazily under /sites, inside the main layout', async () => {
+    currentSession.session.set(
+      new UserSession('u-2', 'Luis Pérez', 'luis@hielosgm.co', [], new Date()),
+    );
+
+    const harness = await RouterTestingHarness.create('/sites');
+
+    // Without the role of the Administrator the guard of the module sends the user home.
+    expect(TestBed.inject(Router).url).toBe('/');
+    expect(harness.routeDebugElement?.componentInstance).toBeInstanceOf(MainLayout);
+  });
+
+  it('FR-ORG-003 opens the page of the sites for the Administrator of the organization', async () => {
+    currentSession.session.set(
+      new UserSession(
+        'u-1',
+        'Ana Gómez',
+        'admin@hielosgm.co',
+        [new RoleAssignment('ADMINISTRATOR', RoleScope.ORGANIZATION, null)],
+        new Date(),
+      ),
+    );
+
+    const harness = await RouterTestingHarness.create('/sites');
+
+    expect(TestBed.inject(Router).url).toBe('/sites');
+    expect(harness.routeNativeElement?.querySelector('h2')?.textContent?.trim()).toBe('Sedes');
+    TestBed.inject(HttpTestingController).expectOne('/api/v1/sites').flush({ data: [] });
   });
 
   it('FR-ACC-002 shows the password screens inside the auth layout, loading the access module lazily', async () => {
