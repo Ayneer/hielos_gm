@@ -146,6 +146,12 @@ public class ApiErrorHandler implements WebExceptionHandler {
                 "Correo o contraseña incorrectos", "El correo o la contraseña no son correctos."));
         texts.put(ErrorCode.SESSION_INVALID, new ErrorText(HttpStatus.UNAUTHORIZED, "Sesión no válida",
                 "Tu sesión terminó. Inicia sesión de nuevo."));
+        texts.put(ErrorCode.ACCESS_DENIED, new ErrorText(HttpStatus.FORBIDDEN, "Sin permiso",
+                "No tienes permiso para esta acción."));
+        texts.put(ErrorCode.SITE_NAME_INVALID, new ErrorText(HttpStatus.BAD_REQUEST, "Nombre de sede no válido",
+                "Escribe el nombre de la sede, de hasta 100 caracteres."));
+        texts.put(ErrorCode.SITE_NAME_TAKEN, new ErrorText(HttpStatus.CONFLICT, "Nombre de sede repetido",
+                "Ya existe una sede con ese nombre. Escribe otro."));
         texts.put(ErrorCode.INTERNAL_ERROR, new ErrorText(HttpStatus.INTERNAL_SERVER_ERROR, "Error inesperado",
                 "Ocurrió un error inesperado. Intenta de nuevo y, si continúa, avisa al administrador."));
         return texts;

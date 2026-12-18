@@ -1,6 +1,7 @@
 package co.hielosgm.model.access.entity;
 
-import co.hielosgm.model.access.enums.RoleScope;
+import co.hielosgm.model.shared.enums.RoleScope;
+import co.hielosgm.model.shared.value.RoleAssignmentValue;
 import java.util.UUID;
 
 /**
@@ -14,7 +15,7 @@ import java.util.UUID;
 public record Role(UUID id, UUID organizationId, String name, RoleScope scope) {
 
     /** Name of the role that the installation creates, with the whole organization as scope. */
-    public static final String ADMINISTRATOR = "ADMINISTRATOR";
+    public static final String ADMINISTRATOR = RoleAssignmentValue.ADMINISTRATOR;
 
     /**
      * Rejects an incomplete role.

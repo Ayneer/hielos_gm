@@ -48,7 +48,7 @@ Orden: 18 · Depende de: FR-ACC-009, FR-ACC-002
 - Autenticación.
 - Pruebas: Credenciales válidas, inválidas y usuario inhabilitado.
 - Nota: `POST /auth/login` (`SignInUseCase`) comprueba la contraseña con Argon2id y, si el usuario está `ACTIVE`, guarda en `access.session` solo el SHA-256 de un token aleatorio de 256 bits, con vencimiento a las 24 horas. Responde 200 con `{ user, roles, expiresAt }` y el token solo en la cookie `HGM_SESSION` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api`). Un correo sin cuenta, una contraseña incorrecta o un usuario que no puede iniciar sesión responden igual, 401 con `INVALID_CREDENTIALS`, y sin cuenta se calcula igual un Argon2id para no delatarla por el tiempo. Sin auditoría ni `Idempotency-Key` ([ADR-009](../adr/ADR-009-autenticacion-y-sesion.md), [plan](../planes/FR-ACC-001-backend.md)).
-- Nota: el estado inhabilitado aún no existe; "usuario inhabilitado" se prueba hoy con `PENDING_PASSWORD`, y [FR-ACC-004](#fr-acc-004--inhabilitar-usuarios) lo cubrirá con `User.canSignIn()`. Las sedes del usuario llegan con [FR-ORG-003](#fr-org-003--crear-y-editar-sedes); hoy la respuesta trae los roles.
+- Nota: el estado inhabilitado aún no existe; "usuario inhabilitado" se prueba hoy con `PENDING_PASSWORD`, y [FR-ACC-004](#fr-acc-004--inhabilitar-usuarios) lo cubrirá con `User.canSignIn()`. Las sedes que ve el usuario llegan con [FR-ORG-002](#fr-org-002--separación-de-datos-por-sede) (decisión del responsable, 2026-12-18); hoy la respuesta trae los roles.
 
 **Frontend** · [x] hecho
 - Pantalla de ingreso.
@@ -81,11 +81,12 @@ Orden: 19 · Depende de: FR-ACC-001
 
 Orden: 20 · Depende de: FR-ACC-001
 
-**Criterio de aceptación:** Solo el Administrador crea y edita sedes y almacenamientos.
+**Criterio de aceptación:** Solo el Administrador crea y edita sedes. Los almacenamientos son de [FR-ORG-001](#fr-org-001--almacenamientos-y-capacidad) (decisión del responsable, 2026-12-18).
 
-**Backend** · [ ] pendiente
+**Backend** · [x] hecho
 - Gestión de sedes restringida.
 - Pruebas: Rechazo a otros roles.
+- Nota: `GET /sites` lista las sedes de la organización por nombre, `POST /sites` (`CreateSiteUseCase`, con `Idempotency-Key`) crea una sede `ACTIVE` en la versión 0 y `PUT /sites/{siteId}` (`RenameSiteUseCase`) cambia el nombre si la sede sigue en la versión leída; si no, 409 `CONCURRENT_MODIFICATION`. El nombre es obligatorio, sin espacios alrededor y de hasta 100 caracteres (`SITE_NAME_INVALID`), y único en la organización sin distinguir mayúsculas (`SITE_NAME_TAKEN`, índice `site_name_uk`). Una sede ajena o inexistente responde 404. Crear y renombrar se auditan (`organization.create-site`, `organization.rename-site`) en la misma transacción, con el usuario de la sesión. Las tres rutas son solo del Administrador: `SessionWebFilter` deja en la solicitud el solicitante (`RequesterValue`) y el caso de uso responde 403 `ACCESS_DENIED` a cualquier otro rol ([ADR-009, sección 7](../adr/ADR-009-autenticacion-y-sesion.md#7-quién-pide-en-cada-solicitud-fr-org-003), [plan](../planes/FR-ORG-003-backend.md)). Inhabilitar una sede queda para más adelante.
 
 **Frontend** · [ ] pendiente
 - Pantalla de sedes.

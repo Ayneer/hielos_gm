@@ -1,9 +1,9 @@
 package co.hielosgm.drivenadapter.r2dbc.access;
 
 import co.hielosgm.model.access.entity.Role;
-import co.hielosgm.model.access.enums.RoleScope;
+import co.hielosgm.model.shared.enums.RoleScope;
 import co.hielosgm.model.access.gateways.repository.RoleRepository;
-import co.hielosgm.model.access.value.RoleAssignmentValue;
+import co.hielosgm.model.shared.value.RoleAssignmentValue;
 import java.util.UUID;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Component;

@@ -1,6 +1,6 @@
 package co.hielosgm.entrypoint.api.access.response;
 
-import co.hielosgm.model.access.value.RoleAssignmentValue;
+import co.hielosgm.model.shared.value.RoleAssignmentValue;
 import co.hielosgm.model.shared.value.BusinessTimeValue;
 import co.hielosgm.usecase.access.signin.SignInResult;
 import java.util.List;

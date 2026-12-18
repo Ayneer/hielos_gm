@@ -1,5 +1,7 @@
 package co.hielosgm.entrypoint.api.access;
 
+import co.hielosgm.entrypoint.api.shared.Requesters;
+import co.hielosgm.model.shared.value.RequesterValue;
 import co.hielosgm.usecase.access.findcurrentsession.FindCurrentSessionQuery;
 import co.hielosgm.usecase.access.findcurrentsession.FindCurrentSessionResult;
 import co.hielosgm.usecase.access.findcurrentsession.FindCurrentSessionUseCase;
@@ -18,10 +20,11 @@ import reactor.core.publisher.Mono;
  *
  * <p>It runs before the handlers: it reads the cookie, finds the session with
  * {@link FindCurrentSessionUseCase} and leaves it in the request for the handlers
- * ({@link #currentSession(ServerWebExchange)}). A request without a working session fails with
- * {@code SessionInvalidException}, which {@code ApiErrorHandler} answers with 401, and never reaches
- * its handler. Rejecting by default means that a new route needs a session unless it is added to the
- * public ones. The permissions of each route are of FR-ACC-007.
+ * ({@link #currentSession(ServerWebExchange)}). FR-ORG-003: it also leaves who asks, as a
+ * {@link RequesterValue} that the handlers of any module read with {@link Requesters}. A request
+ * without a working session fails with {@code SessionInvalidException}, which {@code ApiErrorHandler}
+ * answers with 401, and never reaches its handler. Rejecting by default means that a new route needs a
+ * session unless it is added to the public ones. The permissions of each route are of FR-ACC-007.
  */
 @Component
 public class SessionWebFilter implements WebFilter {
@@ -51,6 +54,7 @@ public class SessionWebFilter implements WebFilter {
         return findCurrentSessionUseCase.execute(new FindCurrentSessionQuery(sessionToken(exchange)))
                 .flatMap(session -> {
                     exchange.getAttributes().put(CURRENT_SESSION, session);
+                    Requesters.keep(exchange, requesterOf(session));
                     return chain.filter(exchange);
                 });
     }
@@ -61,6 +65,14 @@ public class SessionWebFilter implements WebFilter {
      */
     public static Optional<FindCurrentSessionResult> currentSession(ServerWebExchange exchange) {
         return Optional.ofNullable(exchange.getAttribute(CURRENT_SESSION));
+    }
+
+    /**
+     * FR-ORG-003: who asks, as other modules see it: the user, the organization and the roles of the
+     * session as they are. Each use case decides which role it needs.
+     */
+    private static RequesterValue requesterOf(FindCurrentSessionResult session) {
+        return new RequesterValue(session.user().id(), session.user().organizationId(), session.roles());
     }
 
     /**

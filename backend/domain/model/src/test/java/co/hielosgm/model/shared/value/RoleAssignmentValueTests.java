@@ -1,9 +1,9 @@
-package co.hielosgm.model.access.value;
+package co.hielosgm.model.shared.value;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import co.hielosgm.model.access.enums.RoleScope;
+import co.hielosgm.model.shared.enums.RoleScope;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
