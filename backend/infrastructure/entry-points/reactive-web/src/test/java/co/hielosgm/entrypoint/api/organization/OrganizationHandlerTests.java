@@ -10,10 +10,13 @@ import static org.mockito.Mockito.when;
 import co.hielosgm.entrypoint.api.shared.ActiveSites;
 import co.hielosgm.entrypoint.api.shared.ApiErrorHandler;
 import co.hielosgm.entrypoint.api.shared.Requesters;
+import co.hielosgm.model.catalog.entity.MeasurementUnit;
+import co.hielosgm.model.catalog.enums.MeasurementUnitStatus;
+import co.hielosgm.model.catalog.value.MeasurementUnitNameValue;
+import co.hielosgm.model.catalog.value.MeasurementUnitSymbolValue;
 import co.hielosgm.model.idempotency.value.IdempotencyKeyValue;
 import co.hielosgm.model.organization.entity.Site;
 import co.hielosgm.model.organization.entity.StorageLocation;
-import co.hielosgm.model.organization.enums.InventoryUnit;
 import co.hielosgm.model.organization.enums.SiteStatus;
 import co.hielosgm.model.organization.enums.StorageLocationStatus;
 import co.hielosgm.model.organization.exception.SiteNameInvalidException;
@@ -38,14 +41,17 @@ import co.hielosgm.usecase.organization.createstoragelocation.CreateStorageLocat
 import co.hielosgm.usecase.organization.createstoragelocation.CreateStorageLocationResult;
 import co.hielosgm.usecase.organization.createstoragelocation.CreateStorageLocationUseCase;
 import co.hielosgm.usecase.organization.findstoragelocation.FindStorageLocationQuery;
+import co.hielosgm.usecase.organization.findstoragelocation.FindStorageLocationResult;
 import co.hielosgm.usecase.organization.findstoragelocation.FindStorageLocationUseCase;
 import co.hielosgm.usecase.organization.listsites.ListSitesQuery;
 import co.hielosgm.usecase.organization.listsites.ListSitesUseCase;
 import co.hielosgm.usecase.organization.liststoragelocations.ListStorageLocationsQuery;
+import co.hielosgm.usecase.organization.liststoragelocations.ListStorageLocationsResult;
 import co.hielosgm.usecase.organization.liststoragelocations.ListStorageLocationsUseCase;
 import co.hielosgm.usecase.organization.renamesite.RenameSiteCommand;
 import co.hielosgm.usecase.organization.renamesite.RenameSiteUseCase;
 import co.hielosgm.usecase.organization.updatestoragelocation.UpdateStorageLocationCommand;
+import co.hielosgm.usecase.organization.updatestoragelocation.UpdateStorageLocationResult;
 import co.hielosgm.usecase.organization.updatestoragelocation.UpdateStorageLocationUseCase;
 import java.math.BigDecimal;
 import java.util.List;
@@ -67,7 +73,8 @@ import reactor.core.publisher.Mono;
  * FR-ORG-003: the routes of the sites take the requester of the session, answer the site in
  * {@code data} and turn the broken rules into their stable codes: 403 for a requester who is not the
  * administrator. FR-ORG-002: the routes of the storage locations also pass the active site of the
- * header {@code X-Site-Id}. The use cases are doubles; a filter stands for the session filter.
+ * header {@code X-Site-Id}. FR-CAT-004: a storage location carries the id of its measurement unit and
+ * answers it with its name and symbol. The use cases are doubles; a filter stands for the session filter.
  */
 class OrganizationHandlerTests {
 
@@ -81,9 +88,14 @@ class OrganizationHandlerTests {
             SiteStatus.ACTIVE, 2);
     private static final UUID OTHER_SITE_ID = UUID.fromString("00000000-0000-0000-0000-0000000000d2");
     private static final UUID FREEZER_ID = UUID.fromString("00000000-0000-0000-0000-0000000000e1");
+    private static final UUID UNIT_ID = UUID.fromString("00000000-0000-0000-0000-0000000000f1");
+    private static final MeasurementUnit KILOGRAM = new MeasurementUnit(UNIT_ID, ORGANIZATION,
+            new MeasurementUnitNameValue("Kilogramo"), new MeasurementUnitSymbolValue("kg"),
+            MeasurementUnitStatus.ACTIVE, 0);
     private static final StorageLocation FREEZER = new StorageLocation(FREEZER_ID, ORGANIZATION, SITE_ID,
-            new StorageLocationNameValue("Congelador 1"), InventoryUnit.KG, StorageCapacityValue.parse("204"),
+            new StorageLocationNameValue("Congelador 1"), UNIT_ID, StorageCapacityValue.parse("204"),
             StorageLocationStatus.ACTIVE, 0);
+    private static final String UNIT_JSON = "\"unitId\":\"" + UNIT_ID + "\",";
 
     private final ListSitesUseCase listSitesUseCase = mock(ListSitesUseCase.class);
     private final CreateSiteUseCase createSiteUseCase = mock(CreateSiteUseCase.class);
@@ -251,7 +263,8 @@ class OrganizationHandlerTests {
     @Test
     @DisplayName("FR-ORG-002: the storage locations are listed from the active site of the header")
     void listStorageLocationsPassesActiveSite() {
-        when(listStorageLocationsUseCase.execute(any())).thenReturn(Flux.just(FREEZER));
+        when(listStorageLocationsUseCase.execute(any()))
+                .thenReturn(Flux.just(new ListStorageLocationsResult(FREEZER, KILOGRAM)));
 
         client(ADMINISTRATOR).get().uri(OrganizationRouterRest.STORAGE_LOCATIONS)
                 .header(ActiveSites.HEADER, SITE_ID.toString())
@@ -261,7 +274,9 @@ class OrganizationHandlerTests {
                 .jsonPath("$.data[0].id").isEqualTo(FREEZER_ID.toString())
                 .jsonPath("$.data[0].siteId").isEqualTo(SITE_ID.toString())
                 .jsonPath("$.data[0].name").isEqualTo("Congelador 1")
-                .jsonPath("$.data[0].inventoryUnit").isEqualTo("KG")
+                .jsonPath("$.data[0].unit.id").isEqualTo(UNIT_ID.toString())
+                .jsonPath("$.data[0].unit.name").isEqualTo("Kilogramo")
+                .jsonPath("$.data[0].unit.symbol").isEqualTo("kg")
                 .jsonPath("$.data[0].capacity").isEqualTo("204.000")
                 .jsonPath("$.data[0].status").isEqualTo("ACTIVE")
                 .jsonPath("$.data[0].version").isEqualTo(0);
@@ -299,24 +314,26 @@ class OrganizationHandlerTests {
     @DisplayName("FR-ORG-002: creating a storage location answers 201 with it, created in the active site")
     void createStorageLocationAnswersCreated() {
         when(createStorageLocationUseCase.execute(any())).thenReturn(Mono.just(new CreateStorageLocationResult(
-                FREEZER_ID, SITE_ID, "Congelador 1", InventoryUnit.KG, new BigDecimal("204.500"),
+                FREEZER_ID, SITE_ID, "Congelador 1", UNIT_ID, "Kilogramo", "kg", new BigDecimal("204.500"),
                 StorageLocationStatus.ACTIVE, 0)));
 
         client(ADMINISTRATOR).post().uri(OrganizationRouterRest.STORAGE_LOCATIONS)
                 .header(ActiveSites.HEADER, SITE_ID.toString())
                 .header(IdempotencyKeyValue.HEADER, KEY.toString())
                 .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue("{\"name\":\"Congelador 1\",\"inventoryUnit\":\"KG\",\"capacity\":\"204.5\"}")
+                .bodyValue("{\"name\":\"Congelador 1\"," + UNIT_JSON + "\"capacity\":\"204.5\"}")
                 .exchange()
                 .expectStatus().isCreated()
                 .expectHeader().location(OrganizationRouterRest.STORAGE_LOCATIONS + "/" + FREEZER_ID)
                 .expectBody()
-                .jsonPath("$.data.inventoryUnit").isEqualTo("KG")
+                .jsonPath("$.data.unit.id").isEqualTo(UNIT_ID.toString())
+                .jsonPath("$.data.unit.name").isEqualTo("Kilogramo")
+                .jsonPath("$.data.unit.symbol").isEqualTo("kg")
                 .jsonPath("$.data.capacity").isEqualTo("204.500")
                 .jsonPath("$.data.siteId").isEqualTo(SITE_ID.toString());
 
         verify(createStorageLocationUseCase).execute(new CreateStorageLocationCommand(ADMINISTRATOR, SITE_ID,
-                new IdempotencyKeyValue(KEY), "Congelador 1", "KG", "204.5"));
+                new IdempotencyKeyValue(KEY), "Congelador 1", UNIT_ID, "204.5"));
     }
 
     @Test
@@ -325,7 +342,7 @@ class OrganizationHandlerTests {
         client(ADMINISTRATOR).post().uri(OrganizationRouterRest.STORAGE_LOCATIONS)
                 .header(ActiveSites.HEADER, SITE_ID.toString())
                 .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue("{\"name\":\"Congelador 1\",\"inventoryUnit\":\"KG\",\"capacity\":\"204\"}")
+                .bodyValue("{\"name\":\"Congelador 1\"," + UNIT_JSON + "\"capacity\":\"204\"}")
                 .exchange()
                 .expectStatus().isBadRequest()
                 .expectBody().jsonPath("$.code").isEqualTo("INVALID_REQUEST");
@@ -342,14 +359,17 @@ class OrganizationHandlerTests {
     @Test
     @DisplayName("FR-ORG-002: one storage location is read from the active site; from another site it is 404")
     void findStorageLocationFromActiveSite() {
-        when(findStorageLocationUseCase.execute(any())).thenReturn(Mono.just(FREEZER))
+        when(findStorageLocationUseCase.execute(any()))
+                .thenReturn(Mono.just(new FindStorageLocationResult(FREEZER, KILOGRAM)))
                 .thenReturn(Mono.error(new StorageLocationNotFoundException(FREEZER_ID)));
 
         client(ADMINISTRATOR).get().uri(OrganizationRouterRest.STORAGE_LOCATION, FREEZER_ID)
                 .header(ActiveSites.HEADER, SITE_ID.toString())
                 .exchange()
                 .expectStatus().isOk()
-                .expectBody().jsonPath("$.data.name").isEqualTo("Congelador 1");
+                .expectBody()
+                .jsonPath("$.data.name").isEqualTo("Congelador 1")
+                .jsonPath("$.data.unit.symbol").isEqualTo("kg");
         client(ADMINISTRATOR).get().uri(OrganizationRouterRest.STORAGE_LOCATION, FREEZER_ID)
                 .header(ActiveSites.HEADER, OTHER_SITE_ID.toString())
                 .exchange()
@@ -373,7 +393,7 @@ class OrganizationHandlerTests {
     }
 
     @Test
-    @DisplayName("FR-ORG-002: the rules of the name and the capacity answer their stable codes")
+    @DisplayName("FR-ORG-002, FR-CAT-004: the rules of the name, the capacity and the unit answer their stable codes")
     void storageRulesAnswerTheirCodes() {
         when(createStorageLocationUseCase.execute(any()))
                 .thenReturn(Mono.error(new StorageLocationNameInvalidException()))
@@ -384,27 +404,45 @@ class OrganizationHandlerTests {
                 .containsExactly("STORAGE_LOCATION_NAME_INVALID", "STORAGE_CAPACITY_INVALID", "STORAGE_UNIT_INVALID");
     }
 
+    @ParameterizedTest(name = "FR-CAT-004: the unit {0} is not a UUID")
+    @ValueSource(strings = {"\"KG\"", "\"kilogramo\"", "1"})
+    @DisplayName("FR-CAT-004: a unit that is not a UUID answers INVALID_REQUEST before the use case")
+    void unitMustBeUuid(String unit) {
+        client(ADMINISTRATOR).post().uri(OrganizationRouterRest.STORAGE_LOCATIONS)
+                .header(ActiveSites.HEADER, SITE_ID.toString())
+                .header(IdempotencyKeyValue.HEADER, KEY.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"name\":\"Congelador 1\",\"unitId\":" + unit + ",\"capacity\":\"204\"}")
+                .exchange()
+                .expectStatus().isBadRequest()
+                .expectBody().jsonPath("$.code").isEqualTo("INVALID_REQUEST");
+        verifyNoInteractions(createStorageLocationUseCase);
+    }
+
     @Test
-    @DisplayName("FR-ORG-002: editing a storage location passes the active site, the data and the version read")
+    @DisplayName("FR-ORG-002, FR-CAT-004: editing a storage location passes the active site, the data with the unit"
+            + " and the version read")
     void updateStorageLocationAnswersSaved() {
         StorageLocation saved = new StorageLocation(FREEZER_ID, ORGANIZATION, SITE_ID,
-                new StorageLocationNameValue("Congelador grande"), InventoryUnit.KG,
+                new StorageLocationNameValue("Congelador grande"), UNIT_ID,
                 StorageCapacityValue.parse("250.5"), StorageLocationStatus.ACTIVE, 1);
-        when(updateStorageLocationUseCase.execute(any())).thenReturn(Mono.just(saved));
+        when(updateStorageLocationUseCase.execute(any()))
+                .thenReturn(Mono.just(new UpdateStorageLocationResult(saved, KILOGRAM)));
 
         client(ADMINISTRATOR).put().uri(OrganizationRouterRest.STORAGE_LOCATION, FREEZER_ID)
                 .header(ActiveSites.HEADER, SITE_ID.toString())
                 .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue("{\"name\":\"Congelador grande\",\"capacity\":\"250.5\",\"version\":0}")
+                .bodyValue("{\"name\":\"Congelador grande\"," + UNIT_JSON + "\"capacity\":\"250.5\",\"version\":0}")
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.data.name").isEqualTo("Congelador grande")
                 .jsonPath("$.data.capacity").isEqualTo("250.500")
+                .jsonPath("$.data.unit.id").isEqualTo(UNIT_ID.toString())
                 .jsonPath("$.data.version").isEqualTo(1);
 
         verify(updateStorageLocationUseCase).execute(new UpdateStorageLocationCommand(ADMINISTRATOR, SITE_ID,
-                FREEZER_ID, "Congelador grande", "250.5", 0));
+                FREEZER_ID, "Congelador grande", UNIT_ID, "250.5", 0));
     }
 
     @ParameterizedTest(name = "FR-ORG-002: the body {0} is malformed")
@@ -465,7 +503,7 @@ class OrganizationHandlerTests {
                 .header(ActiveSites.HEADER, SITE_ID.toString())
                 .header(IdempotencyKeyValue.HEADER, KEY.toString())
                 .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue("{\"name\":\"Congelador 1\",\"inventoryUnit\":\"KG\",\"capacity\":\"204\"}")
+                .bodyValue("{\"name\":\"Congelador 1\"," + UNIT_JSON + "\"capacity\":\"204\"}")
                 .exchange()
                 .expectStatus().isBadRequest()
                 .expectBody(String.class).returnResult().getResponseBody()

@@ -4,7 +4,7 @@ Prioridad de todos: `MVP`. Convenciones y orden: [README](README.md).
 
 ## FR-COST-001 · Tarifas por sede
 
-Orden: 36 · Depende de: FR-ORG-003, FR-ACC-008, NFR-DATA-001
+Orden: 37 · Depende de: FR-ORG-003, FR-ACC-008, NFR-DATA-001
 
 **Criterio de aceptación:** El Administrador o su delegado registra componentes en COP por unidad base (uno agregado o varios). Cada componente tiene identidad y versiones con fecha y hora: rige desde su registro (en migración, desde la fecha indicada), la nueva reemplaza a la anterior y $0 lo retira. Sin avisos ni recálculo de entregas ya costeadas.
 
@@ -18,7 +18,7 @@ Orden: 36 · Depende de: FR-ORG-003, FR-ACC-008, NFR-DATA-001
 
 ## FR-COST-006 · Decimales y redondeo
 
-Orden: 37 · Depende de: NFR-DATA-001
+Orden: 38 · Depende de: NFR-DATA-001
 
 **Criterio de aceptación:** Los costos conservan decimales; lo cobrado se redondea al peso ($12.333,33 → $12.333) y las mitades suben al peso siguiente ($12.333,50 → $12.334). El tipo `Money` de [NFR-DATA-001](00-no-funcionales.md#nfr-data-001--importes-en-cop-con-decimales) ofrece este redondeo (`roundToPeso()`); este requisito decide cuándo se aplica.
 
@@ -32,7 +32,7 @@ Orden: 37 · Depende de: NFR-DATA-001
 
 ## FR-PUR-001 · Compras y recepción
 
-Orden: 45 · Depende de: FR-CAT-002, FR-ORG-002
+Orden: 46 · Depende de: FR-CAT-002, FR-ORG-002
 
 **Criterio de aceptación:** Sede, fecha, proveedor opcional, insumo, cantidad y costo unitario. La recepción es completa y única y aumenta inventario; el pago es independiente.
 
@@ -46,7 +46,7 @@ Orden: 45 · Depende de: FR-CAT-002, FR-ORG-002
 
 ## FR-PUR-002 · Pagos de compras
 
-Orden: 46 · Depende de: FR-PUR-001, FR-FIN-012
+Orden: 47 · Depende de: FR-PUR-001, FR-FIN-012
 
 **Criterio de aceptación:** Pagos parciales o totales desde la cuenta elegida; no son gasto de producto.
 
@@ -60,7 +60,7 @@ Orden: 46 · Depende de: FR-PUR-001, FR-FIN-012
 
 ## FR-PUR-003 · FIFO de insumos y costo de reposición
 
-Orden: 47 · Depende de: FR-PUR-001
+Orden: 48 · Depende de: FR-PUR-001
 
 **Criterio de aceptación:** Insumos consumidos por FIFO en cada sede (50 a $60 y luego 50 a $80: las primeras 50 cuestan $60). Reposición: última compra recibida no excepcional ($80); una excepcional a $150 no la cambia y se consume a $150. Sin compra propia: último traslado recibido o costo inicial.
 
@@ -74,7 +74,7 @@ Orden: 47 · Depende de: FR-PUR-001
 
 ## FR-COST-003 · Costo de cada entrega
 
-Orden: 57 · Depende de: FR-COST-001, FR-PUR-003, FR-INV-003
+Orden: 58 · Depende de: FR-COST-001, FR-PUR-003, FR-INV-003
 
 **Criterio de aceptación:** Tarifa vigente al entregar más el costo FIFO de insumos consumidos al empacar, sin duplicar; queda histórico. Bolsas iniciales: su costo total sin tarifa. Descuento especial: costo inicial.
 
@@ -86,7 +86,7 @@ Orden: 57 · Depende de: FR-COST-001, FR-PUR-003, FR-INV-003
 
 ## FR-COST-004 · Costos y márgenes al vender
 
-Orden: 58 · Depende de: FR-COST-003, FR-PUR-003, FR-CAT-001
+Orden: 59 · Depende de: FR-COST-003, FR-PUR-003, FR-CAT-001
 
 **Criterio de aceptación:** Antes de confirmar se ven costo real, de reposición y de fabricación, y margen real y de reposición (bolsa de 12 kg: $3.060, $3.080 y $2.460). Margen negativo advierte sin bloquear. Sin existencias: solo reposición, marcada como estimada. El precio es ajustable.
 
@@ -100,7 +100,7 @@ Orden: 58 · Depende de: FR-COST-003, FR-PUR-003, FR-CAT-001
 
 ## FR-COST-005 · Descuento especial
 
-Orden: 69 · Depende de: FR-COM-009, FR-COST-004
+Orden: 70 · Depende de: FR-COM-009, FR-COST-004
 
 **Criterio de aceptación:** Con permiso, se costea con el costo inicial de cada lote, respetando FIFO (inicial $2.500 y venta a $2.500: utilidad $0; por debajo advierte). Aplica solo a las unidades con menor costo de producción: si son 10 de 15, a esas 10.
 
@@ -114,7 +114,7 @@ Orden: 69 · Depende de: FR-COM-009, FR-COST-004
 
 ## FR-PUR-004 · Saldos por pagar a proveedores
 
-Orden: 103 · Depende de: FR-MIG-002
+Orden: 104 · Depende de: FR-MIG-002
 
 **Criterio de aceptación:** Proveedor, referencia, saldo y vencimiento opcional, sin exigir la compra anterior ni duplicar pagos.
 

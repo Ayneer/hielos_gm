@@ -12,7 +12,7 @@ import reactor.core.publisher.Mono;
 
 /**
  * FR-ORG-002: a double of the storage locations table, where every query filters by organization and
- * site, as the real one does.
+ * site, as the real one does; FR-CAT-004: counting by unit filters only by organization.
  */
 public final class InMemoryStorageLocations implements StorageLocationRepository {
 
@@ -40,11 +40,19 @@ public final class InMemoryStorageLocations implements StorageLocationRepository
         return Mono.fromSupplier(() -> {
             StorageLocation created = new StorageLocation(
                     UUID.fromString("00000000-0000-0000-0000-%012d".formatted(nextId++)), location.organizationId(),
-                    location.siteId(), location.name(), location.inventoryUnit(), location.capacity(),
+                    location.siteId(), location.name(), location.unitId(), location.capacity(),
                     location.status(), location.version());
             saved.add(created);
             return created;
         });
+    }
+
+    @Override
+    public Mono<Long> countByUnit(UUID organizationId, UUID unitId) {
+        return Mono.fromSupplier(() -> saved.stream()
+                .filter(location -> location.organizationId().equals(organizationId)
+                        && location.unitId().equals(unitId))
+                .count());
     }
 
     @Override
@@ -55,7 +63,8 @@ public final class InMemoryStorageLocations implements StorageLocationRepository
             if (current.version() != location.version()) {
                 return Mono.error(new IllegalStateException("version changed"));
             }
-            StorageLocation updated = location.change(location.name(), location.capacity(), location.version() + 1);
+            StorageLocation updated = location.change(location.name(), location.unitId(), location.capacity(),
+                    location.version() + 1);
             saved.set(saved.indexOf(current), updated);
             return Mono.just(updated);
         });

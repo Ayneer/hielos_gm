@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.flywaydb.core.Flyway;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.context.TypeExcludeFilter;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -63,6 +64,19 @@ final class FreshInstallation {
                         "--DB_USER=" + container.getUsername(), "--DB_PASSWORD=" + container.getPassword(),
                         "--INITIAL_ADMIN_NAME=" + name, "--INITIAL_ADMIN_EMAIL=" + email,
                         "--APP_PUBLIC_URL=" + PUBLIC_URL + "/", "--MAIL_MODE=log");
+    }
+
+    /**
+     * FR-CAT-004: applies the migrations only up to the given version, to prepare data as an older
+     * installation had it before the application applies the rest when it starts.
+     */
+    void migrateTo(String version) {
+        PostgreSQLContainer container = PostgresTestConfiguration.startedContainer();
+        Flyway.configure()
+                .dataSource(url(database), container.getUsername(), container.getPassword())
+                .target(version)
+                .load()
+                .migrate();
     }
 
     /**
@@ -132,8 +146,12 @@ final class FreshInstallation {
 
     private static Connection connect(String name) throws SQLException {
         PostgreSQLContainer container = PostgresTestConfiguration.startedContainer();
-        String url = "jdbc:postgresql://" + container.getHost() + ":" + container.getFirstMappedPort() + "/" + name;
-        return DriverManager.getConnection(url, container.getUsername(), container.getPassword());
+        return DriverManager.getConnection(url(name), container.getUsername(), container.getPassword());
+    }
+
+    private static String url(String name) {
+        PostgreSQLContainer container = PostgresTestConfiguration.startedContainer();
+        return "jdbc:postgresql://" + container.getHost() + ":" + container.getFirstMappedPort() + "/" + name;
     }
 
     /**

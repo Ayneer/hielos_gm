@@ -35,4 +35,13 @@ public record RecordAuditCommand(String entityType, String entityId, String acti
             Map<String, Object> previousValue, Map<String, Object> newValue, UUID createdBy) {
         return new RecordAuditCommand(entityType, entityId, action, previousValue, newValue, createdBy, null);
     }
+
+    /**
+     * FR-CAT-004: returns the audit of a removed record: only its previous values, without new values or
+     * reason.
+     */
+    public static RecordAuditCommand forDeletedRecord(String entityType, String entityId, String action,
+            Map<String, Object> previousValue, UUID createdBy) {
+        return new RecordAuditCommand(entityType, entityId, action, previousValue, Map.of(), createdBy, null);
+    }
 }

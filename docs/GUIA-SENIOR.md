@@ -26,6 +26,7 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
    - [Sobre de las respuestas: `data` y `meta`](#28-sobre-de-las-respuestas-data-y-meta)
    - [Quién pide y permisos sin ciclos entre módulos](#29-quién-pide-y-permisos-sin-ciclos-entre-módulos)
    - [Sede activa y datos que no se mezclan entre sedes](#210-sede-activa-y-datos-que-no-se-mezclan-entre-sedes)
+   - [Unidades de medida: preguntar a otro módulo sin ciclos](#211-unidades-de-medida-preguntar-a-otro-módulo-sin-ciclos)
 3. [Datos](#3-datos)
    - [PostgreSQL](#31-postgresql)
    - [R2DBC](#32-r2dbc)
@@ -426,6 +427,28 @@ Fuera del modelo, los casos de uso, adaptadores, handlers y la configuración so
 > **Dilo así:** "La sede activa viaja en un encabezado en cada solicitud, no en la sesión, para que dos pestañas puedan trabajar en sedes distintas. Cada caso de uso la valida con un caso de uso compartido del módulo de organización y luego todas las consultas filtran por organización y sede; un registro de otra sede responde 404, igual que uno inexistente. Lo demostramos con una prueba contra PostgreSQL real: lo creado en una sede no aparece en la otra."
 
 **Conceptos clave:** sede activa, aislamiento de datos (multi-tenancy por fila), encabezado de contexto, 404 para no revelar, filtrar siempre por la llave del dueño, prueba de aislamiento entre dos sedes, `sessionStorage` por pestaña, interceptor por marca de solicitud, descartar respuestas viejas al cambiar de contexto.
+
+### 2.11 Unidades de medida: preguntar a otro módulo sin ciclos
+
+**Estado:** implementado en el backend (`FR-CAT-004`, [ADR-004, sección 3](adr/ADR-004-estructura-scaffold-backend.md#3-capas), [plan](planes/FR-CAT-004-backend.md)): el catálogo de unidades ([`MeasurementUnit`](../backend/domain/model/src/main/java/co/hielosgm/model/catalog/entity/MeasurementUnit.java), los casos de uso de `usecase.catalog` y [`MeasurementUnitR2dbcAdapter`](../backend/infrastructure/driven-adapters/r2dbc-postgresql/src/main/java/co/hielosgm/drivenadapter/r2dbc/catalog/MeasurementUnitR2dbcAdapter.java)), el puerto [`MeasurementUnitUsageService`](../backend/domain/model/src/main/java/co/hielosgm/model/catalog/gateways/service/MeasurementUnitUsageService.java) y su implementación en [`ModuleBridgesConfig`](../backend/applications/app-service/src/main/java/co/hielosgm/config/ModuleBridgesConfig.java). Lo prueban `MeasurementUnitManagementTests` (PostgreSQL real), `CatalogHandlerTests`, los `*MeasurementUnit*Tests` y los `*StorageLocation*Tests`. La pantalla del frontend está pendiente.
+
+**Qué es.** La organización configura sus unidades de medida (nombre y símbolo, por ejemplo "Kilogramo" y "kg") y los almacenamientos usan una de ellas. El código no trae ninguna unidad, para no atar la aplicación a un negocio.
+
+**Cómo funciona aquí.**
+- `organization` usa a `catalog`: al crear o editar un almacenamiento llama a `ReserveMeasurementUnitUseCase`, que lee la unidad con `SELECT ... FOR SHARE` y exige que esté activa (salvo que el almacenamiento ya la tuviera). Al listar y leer almacenamientos usa `ListMeasurementUnitsUseCase` y `FindMeasurementUnitUseCase` para responder la unidad con su nombre y símbolo.
+- `catalog` necesita saber si una unidad está en uso antes de eliminarla, pero no puede llamar a `organization`: habría un [ciclo entre módulos](GLOSARIO-TECNICO.md). Por eso declara su propio puerto, `MeasurementUnitUsageService`, y `ModuleBridgesConfig`, en `config`, lo implementa con `CountStorageLocationsByUnitUseCase` de `organization`.
+- Eliminar toma la unidad con `SELECT ... FOR UPDATE`; si otra solicitud la está asignando con `FOR SHARE`, la eliminación espera y luego ve el almacenamiento nuevo, así que responde 409 `MEASUREMENT_UNIT_IN_USE` en lugar de dejar un almacenamiento con una unidad borrada.
+- La migración `V8` crea una unidad "Kilogramo (kg)" para cada organización que ya tenía almacenamientos con el código fijo `KG` y los apunta a ella.
+
+**Por qué un puerto y no un evento.** Un evento sirve para avisar que algo pasó; aquí `catalog` necesita una respuesta dentro de la misma transacción antes de decidir. El puerto es una pregunta síncrona y la responde quien conoce los dos módulos, la aplicación.
+
+**Por qué no mover la unidad a `shared`.** `shared` es para tipos sin dueño, como el solicitante. La unidad tiene dueño, reglas y tabla propias: es catálogo.
+
+**Por qué `FOR SHARE` y no `FOR UPDATE` al asignar.** Varios almacenamientos pueden tomar la misma unidad a la vez sin esperarse entre ellos; solo quien la elimina o la edita espera.
+
+> **Dilo así:** "Cuando un módulo necesita preguntarle algo a otro que ya depende de él, no lo llamamos directo porque haríamos un ciclo. El que pregunta define una interfaz con lo que necesita saber y la aplicación la implementa con un caso de uso del otro módulo. Para que eliminar y asignar una unidad a la vez no dejen datos rotos, uno toma un bloqueo compartido y el otro uno exclusivo sobre la misma fila."
+
+**Conceptos clave:** catálogo configurable, ciclo entre módulos, inversión de dependencias, puerto de salida implementado por la aplicación, bloqueo compartido (`FOR SHARE`) frente a exclusivo (`FOR UPDATE`), migración de datos con Flyway.
 
 ---
 

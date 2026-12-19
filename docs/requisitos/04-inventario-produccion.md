@@ -4,7 +4,7 @@ Prioridad de todos: `MVP`. Convenciones y orden: [README](README.md).
 
 ## FR-INV-009 · Inventario en bolsas selladas
 
-Orden: 48 · Depende de: FR-CAT-001, FR-ORG-001
+Orden: 49 · Depende de: FR-CAT-001, FR-ORG-001
 
 **Criterio de aceptación:** Se cuenta por número de bolsas de cada peso; los kg se calculan (3 de 12 y 2 de 6 = 48 kg).
 
@@ -18,7 +18,7 @@ Orden: 48 · Depende de: FR-CAT-001, FR-ORG-001
 
 ## FR-INV-001 · Producción y consumo de empaque
 
-Orden: 49 · Depende de: FR-CAT-003, FR-PUR-003, FR-INV-009, FR-COST-001
+Orden: 50 · Depende de: FR-CAT-003, FR-PUR-003, FR-INV-009, FR-COST-001
 
 **Criterio de aceptación:** Por sede, almacenamiento, producto, cantidad y fecha. Consume la receta y una bolsa por paquete (la elegida), una sola vez, y guarda su costo FIFO y el costo inicial del lote. Registra quién capturó, no quién fabricó.
 
@@ -32,7 +32,7 @@ Orden: 49 · Depende de: FR-CAT-003, FR-PUR-003, FR-INV-009, FR-COST-001
 
 ## FR-INV-007 · Advertencia por capacidad
 
-Orden: 50 · Depende de: FR-INV-001, FR-ORG-001
+Orden: 51 · Depende de: FR-INV-001, FR-ORG-001
 
 **Criterio de aceptación:** Una entrada que exceda la capacidad se advierte antes de confirmar con lo que quedaría (204 kg de capacidad más 21 kg: quedaría en 225 kg de 204 kg) y se guarda solo si el usuario confirma. Desde la advertencia, quien puede editar almacenamientos actualiza la capacidad. Ya no se bloquea, tampoco fuera de la migración (decisión del responsable, 2026-12-19).
 
@@ -46,7 +46,7 @@ Orden: 50 · Depende de: FR-INV-001, FR-ORG-001
 
 ## FR-INV-004 · Consulta de existencias
 
-Orden: 51 · Depende de: FR-INV-001
+Orden: 52 · Depende de: FR-INV-001
 
 **Criterio de aceptación:** Por sede o consolidadas de las sedes autorizadas, con desglose.
 
@@ -60,7 +60,7 @@ Orden: 51 · Depende de: FR-INV-001
 
 ## FR-INV-006 · Traslado de insumos
 
-Orden: 52 · Depende de: FR-PUR-003
+Orden: 53 · Depende de: FR-PUR-003
 
 **Criterio de aceptación:** Entre sedes, incluidas bolsas vacías, con cantidad, costo, fecha y responsable. No se traslada producto terminado ni entre almacenamientos.
 
@@ -74,7 +74,7 @@ Orden: 52 · Depende de: FR-PUR-003
 
 ## FR-INV-003 · Salida FIFO de producto terminado
 
-Orden: 53 · Depende de: FR-INV-001
+Orden: 54 · Depende de: FR-INV-001
 
 **Criterio de aceptación:** Sale primero el lote más antiguo y la entrega conserva su costo.
 
@@ -86,7 +86,7 @@ Orden: 53 · Depende de: FR-INV-001
 
 ## FR-INV-005 · Pérdidas y daños
 
-Orden: 54 · Depende de: FR-INV-003, FR-PUR-003
+Orden: 55 · Depende de: FR-INV-003, FR-PUR-003
 
 **Criterio de aceptación:** Sede, artículo, cantidad, etapa, fecha, motivo y responsable; el usuario elige los componentes que la valoran. Producto terminado sale del lote más antiguo. Sin venta ni movimiento de dinero. Requiere permiso de inventario.
 
@@ -100,7 +100,7 @@ Orden: 54 · Depende de: FR-INV-003, FR-PUR-003
 
 ## FR-INV-011 · Ajustes por conteo
 
-Orden: 55 · Depende de: FR-INV-003, FR-PUR-003, FR-ACC-007
+Orden: 56 · Depende de: FR-INV-003, FR-PUR-003, FR-ACC-007
 
 **Criterio de aceptación:** Se registra con motivo; el inventario cambia cuando el Administrador decide pérdida o solo cantidades. Sobrante de insumo: a reposición. Bolsas llenas: faltante del lote más antiguo; sobrante crea un lote con costos de la última producción o carga inicial de ese peso.
 
@@ -114,7 +114,7 @@ Orden: 55 · Depende de: FR-INV-003, FR-PUR-003, FR-ACC-007
 
 ## FR-INV-008 · Reempacar
 
-Orden: 56 · Depende de: FR-INV-003, FR-INV-005, FR-INV-007
+Orden: 57 · Depende de: FR-INV-003, FR-INV-005, FR-INV-007
 
 **Criterio de aceptación:** Salen las bolsas originales, entran las nuevas y se consumen bolsas vacías; las anteriores son pérdida y el hielo conserva fecha y costo. En bolsas iniciales la pérdida es el costo FIFO de la vacía más antigua y las resultantes no llevan tarifa.
 
@@ -128,7 +128,7 @@ Orden: 56 · Depende de: FR-INV-003, FR-INV-005, FR-INV-007
 
 ## FR-INV-010 · Peso personalizado bajo pedido
 
-Orden: 67 · Depende de: FR-INV-001, FR-COM-006, FR-COM-008
+Orden: 68 · Depende de: FR-INV-001, FR-COM-006, FR-COM-008
 
 **Criterio de aceptación:** Las bolsas quedan apartadas para el pedido; en venta presencial producción y venta son un solo paso.
 

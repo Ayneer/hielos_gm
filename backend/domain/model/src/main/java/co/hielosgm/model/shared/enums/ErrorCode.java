@@ -50,8 +50,18 @@ public enum ErrorCode {
     STORAGE_LOCATION_NAME_INVALID,
     /** The capacity of the storage location is missing, not positive, too precise or too large (FR-ORG-002). */
     STORAGE_CAPACITY_INVALID,
-    /** The unit of the storage location is missing or not allowed (FR-ORG-002). */
+    /** The unit of the storage location is missing, of another organization or disabled (FR-CAT-004). */
     STORAGE_UNIT_INVALID,
+    /** The name of the measurement unit is empty or longer than allowed (FR-CAT-004). */
+    MEASUREMENT_UNIT_NAME_INVALID,
+    /** The symbol of the measurement unit is empty or longer than allowed (FR-CAT-004). */
+    MEASUREMENT_UNIT_SYMBOL_INVALID,
+    /** Another measurement unit of the organization already has this name (FR-CAT-004). */
+    MEASUREMENT_UNIT_NAME_TAKEN,
+    /** Another measurement unit of the organization already has this symbol (FR-CAT-004). */
+    MEASUREMENT_UNIT_SYMBOL_TAKEN,
+    /** A record uses the measurement unit, so it is not deleted (FR-CAT-004). */
+    MEASUREMENT_UNIT_IN_USE,
 
     /** An unexpected error; the details are only in the log. */
     INTERNAL_ERROR

@@ -104,6 +104,12 @@ class ApiErrorHandlerTests {
         "ACCESS_DENIED           | 403 | Sin permiso",
         "SITE_NAME_INVALID       | 400 | Nombre de sede no válido",
         "SITE_NAME_TAKEN         | 409 | Nombre de sede repetido",
+        "STORAGE_UNIT_INVALID    | 400 | Unidad no válida",
+        "MEASUREMENT_UNIT_NAME_INVALID   | 400 | Nombre de unidad no válido",
+        "MEASUREMENT_UNIT_SYMBOL_INVALID | 400 | Símbolo no válido",
+        "MEASUREMENT_UNIT_NAME_TAKEN     | 409 | Nombre de unidad repetido",
+        "MEASUREMENT_UNIT_SYMBOL_TAKEN   | 409 | Símbolo repetido",
+        "MEASUREMENT_UNIT_IN_USE         | 409 | Unidad en uso",
         "INTERNAL_ERROR          | 500 | Error inesperado"
     })
     void translatesEveryCodeToSpanish(ErrorCode code, int status, String title) {
