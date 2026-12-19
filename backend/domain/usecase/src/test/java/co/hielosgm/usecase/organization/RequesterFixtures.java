@@ -31,4 +31,12 @@ public final class RequesterFixtures {
         return new RequesterValue(userId, organizationId, List.of(
                 new RoleAssignmentValue("SELLER", RoleScope.SITE, SITE)));
     }
+
+    /**
+     * FR-ORG-002: a requester with only the role {@code SELLER} of the given site.
+     */
+    public static RequesterValue sellerOf(UUID userId, UUID organizationId, UUID siteId) {
+        return new RequesterValue(userId, organizationId, List.of(
+                new RoleAssignmentValue("SELLER", RoleScope.SITE, siteId)));
+    }
 }

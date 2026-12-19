@@ -11,6 +11,8 @@ import co.hielosgm.model.access.exception.SessionInvalidException;
 import co.hielosgm.model.access.value.EmailAddressValue;
 import co.hielosgm.model.access.value.RawPasswordValue;
 import co.hielosgm.model.access.value.SessionTokenValue;
+import co.hielosgm.model.organization.entity.Site;
+import co.hielosgm.model.shared.value.RequesterValue;
 import co.hielosgm.usecase.access.requestpasswordrecovery.RequestPasswordRecoveryCommand;
 import co.hielosgm.usecase.access.requestpasswordrecovery.RequestPasswordRecoveryUseCase;
 import co.hielosgm.usecase.access.resetpassword.ResetPasswordCommand;
@@ -19,7 +21,10 @@ import co.hielosgm.usecase.access.signin.SignInCommand;
 import co.hielosgm.usecase.access.signin.SignInUseCase;
 import co.hielosgm.usecase.access.signout.SignOutCommand;
 import co.hielosgm.usecase.access.signout.SignOutUseCase;
+import co.hielosgm.usecase.organization.listvisiblesites.ListVisibleSitesQuery;
+import co.hielosgm.usecase.organization.listvisiblesites.ListVisibleSitesUseCase;
 import java.time.Duration;
+import java.util.List;
 import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.server.ServerRequest;
@@ -46,13 +51,16 @@ public class AccessHandler {
     private final ResetPasswordUseCase resetPasswordUseCase;
     private final SignInUseCase signInUseCase;
     private final SignOutUseCase signOutUseCase;
+    private final ListVisibleSitesUseCase listVisibleSitesUseCase;
 
     public AccessHandler(RequestPasswordRecoveryUseCase requestPasswordRecoveryUseCase,
-            ResetPasswordUseCase resetPasswordUseCase, SignInUseCase signInUseCase, SignOutUseCase signOutUseCase) {
+            ResetPasswordUseCase resetPasswordUseCase, SignInUseCase signInUseCase, SignOutUseCase signOutUseCase,
+            ListVisibleSitesUseCase listVisibleSitesUseCase) {
         this.requestPasswordRecoveryUseCase = requestPasswordRecoveryUseCase;
         this.resetPasswordUseCase = resetPasswordUseCase;
         this.signInUseCase = signInUseCase;
         this.signOutUseCase = signOutUseCase;
+        this.listVisibleSitesUseCase = listVisibleSitesUseCase;
     }
 
     /**
@@ -82,7 +90,8 @@ public class AccessHandler {
     /**
      * FR-ACC-001: signs in and answers 200 with the user, the roles and the expiry in {@code data}
      * (ADR-010), and the token of the session in the cookie {@value #SESSION_COOKIE}. A body without a
-     * valid email or without a password is a malformed request.
+     * valid email or without a password is a malformed request. FR-ORG-002: the body also carries the
+     * sites that the user sees, to choose the active site (ADR-011).
      */
     public Mono<ServerResponse> signIn(ServerRequest request) {
         return request.bodyToMono(SignInRequest.class)
@@ -91,9 +100,11 @@ public class AccessHandler {
                         RawPasswordValue.of(body.password())))
                 .onErrorMap(IllegalArgumentException.class, error -> new ServerWebInputException(error.getMessage()))
                 .flatMap(signInUseCase::execute)
-                .flatMap(result -> ServerResponse.ok()
-                        .cookie(sessionCookie(result.token()))
-                        .bodyValue(ApiResponse.of(SignInResponse.from(result))));
+                .flatMap(result -> visibleSites(new RequesterValue(result.user().id(),
+                        result.user().organizationId(), result.roles()))
+                        .flatMap(sites -> ServerResponse.ok()
+                                .cookie(sessionCookie(result.token()))
+                                .bodyValue(ApiResponse.of(SignInResponse.from(result, sites)))));
     }
 
     /**
@@ -108,13 +119,22 @@ public class AccessHandler {
     /**
      * FR-ACC-003: answers 200 with the user, the roles and the expiry of the session of the request in
      * {@code data} (ADR-010), as {@link SessionWebFilter} found it. Without it, the request has no
-     * session.
+     * session. FR-ORG-002: it also answers the sites that the user sees now, so a new site appears
+     * after reloading the page.
      */
     public Mono<ServerResponse> findCurrentSession(ServerRequest request) {
         return Mono.justOrEmpty(SessionWebFilter.currentSession(request.exchange()))
                 .switchIfEmpty(Mono.error(SessionInvalidException::new))
-                .flatMap(session -> ServerResponse.ok()
-                        .bodyValue(ApiResponse.of(CurrentSessionResponse.from(session))));
+                .flatMap(session -> visibleSites(SessionWebFilter.requesterOf(session))
+                        .flatMap(sites -> ServerResponse.ok()
+                                .bodyValue(ApiResponse.of(CurrentSessionResponse.from(session, sites)))));
+    }
+
+    /**
+     * FR-ORG-002: the sites that the user may choose as active site, ordered by name.
+     */
+    private Mono<List<Site>> visibleSites(RequesterValue requester) {
+        return listVisibleSitesUseCase.execute(new ListVisibleSitesQuery(requester)).collectList();
     }
 
     /**
