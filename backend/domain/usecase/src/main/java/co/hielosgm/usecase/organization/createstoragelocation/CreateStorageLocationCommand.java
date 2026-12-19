@@ -11,11 +11,11 @@ import java.util.UUID;
  * @param siteId the active site of the request; the use case checks it
  * @param key the idempotency key of the attempt (NFR-DATA-003)
  * @param name the name as the user wrote it; the use case checks it
- * @param inventoryUnit the code of the unit that the user chose; the use case checks it
- * @param capacity the capacity in kg, as a decimal string; the use case checks it
+ * @param unitId the measurement unit that the user chose (FR-CAT-004); the use case checks it
+ * @param capacity the capacity in that unit, as a decimal string; the use case checks it
  */
 public record CreateStorageLocationCommand(RequesterValue requester, UUID siteId, IdempotencyKeyValue key,
-        String name, String inventoryUnit, String capacity) {
+        String name, UUID unitId, String capacity) {
 
     /**
      * Requires the requester and the key.

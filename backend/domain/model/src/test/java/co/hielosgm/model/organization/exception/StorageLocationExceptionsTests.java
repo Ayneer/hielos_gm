@@ -33,12 +33,13 @@ class StorageLocationExceptionsTests {
     }
 
     @Test
-    @DisplayName("FR-ORG-002: a unit that is not allowed carries the code STORAGE_UNIT_INVALID")
+    @DisplayName("FR-CAT-004: a missing, foreign or disabled unit carries the code STORAGE_UNIT_INVALID")
     void invalidUnit() {
         BusinessRuleException error = new StorageUnitInvalidException();
 
         assertThat(error.code()).isEqualTo(ErrorCode.STORAGE_UNIT_INVALID);
-        assertThat(error).hasMessage("The unit of the storage location is missing or not allowed");
+        assertThat(error).hasMessage(
+                "The unit of the storage location is missing, not of the organization or disabled");
     }
 
     @Test

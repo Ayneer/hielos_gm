@@ -113,7 +113,7 @@ Orden: 21 · Depende de: FR-ORG-003
 
 ## FR-ACC-005 · Roles y catálogo de permisos
 
-Orden: 22 · Depende de: FR-ACC-009
+Orden: 23 · Depende de: FR-ACC-009
 
 **Criterio de aceptación:** Existe `ADMINISTRATOR`; se crean roles con permisos del catálogo fijo, nunca códigos nuevos.
 
@@ -127,7 +127,7 @@ Orden: 22 · Depende de: FR-ACC-009
 
 ## FR-ACC-006 · Roles por sede
 
-Orden: 23 · Depende de: FR-ACC-005, FR-ORG-003
+Orden: 24 · Depende de: FR-ACC-005, FR-ORG-003
 
 **Criterio de aceptación:** El Administrador abarca toda la organización, incluidas sedes futuras; los demás roles se asignan por sede, uno activo por usuario y sede.
 
@@ -141,7 +141,7 @@ Orden: 23 · Depende de: FR-ACC-005, FR-ORG-003
 
 ## FR-ACC-007 · Autorización en cada acción
 
-Orden: 24 · Depende de: FR-ACC-006, FR-ORG-002
+Orden: 25 · Depende de: FR-ACC-006, FR-ORG-002
 
 **Criterio de aceptación:** Se valida organización, sede, rol y permiso; el rechazo no revela datos de otra sede.
 
@@ -155,7 +155,7 @@ Orden: 24 · Depende de: FR-ACC-006, FR-ORG-002
 
 ## FR-ACC-004 · Inhabilitar usuarios
 
-Orden: 26 · Depende de: FR-ACC-003, FR-ACC-007
+Orden: 27 · Depende de: FR-ACC-003, FR-ACC-007
 
 **Criterio de aceptación:** El usuario inhabilitado no ingresa ni usa sesiones abiertas; su historial se conserva.
 
@@ -170,7 +170,7 @@ Orden: 26 · Depende de: FR-ACC-003, FR-ACC-007
 
 ## FR-ACC-010 · Al menos un administrador activo
 
-Orden: 27 · Depende de: FR-ACC-004, FR-ACC-006
+Orden: 28 · Depende de: FR-ACC-004, FR-ACC-006
 
 **Criterio de aceptación:** No se puede inhabilitar ni quitar el rol al único administrador activo.
 
@@ -184,7 +184,7 @@ Orden: 27 · Depende de: FR-ACC-004, FR-ACC-006
 
 ## FR-ACC-008 · Auditoría de cambios sensibles
 
-Orden: 28 · Depende de: FR-ACC-007, NFR-SEC-004
+Orden: 29 · Depende de: FR-ACC-007, NFR-SEC-004
 
 **Criterio de aceptación:** Cambios de precio o costo, ajustes, cancelaciones, permisos y caja guardan actor, fecha, valores anterior y nuevo y motivo cuando aplique.
 
@@ -198,7 +198,7 @@ Orden: 28 · Depende de: FR-ACC-007, NFR-SEC-004
 
 ## FR-ACC-011 · Sesiones abiertas
 
-Orden: 29 · Depende de: FR-ACC-003
+Orden: 30 · Depende de: FR-ACC-003
 
 **Criterio de aceptación:** Cada usuario ve sus sesiones vigentes, con el navegador y el sistema, el inicio, el vencimiento y cuál es la actual, y puede cerrar cualquiera o todas las demás; la sesión cerrada deja de servir al instante. Nunca ve ni cierra sesiones de otro usuario.
 
@@ -213,7 +213,7 @@ Orden: 29 · Depende de: FR-ACC-003
 
 ## FR-ACC-012 · Aviso de nuevo inicio de sesión
 
-Orden: 30 · Depende de: FR-ACC-001, FR-ACC-011
+Orden: 31 · Depende de: FR-ACC-001, FR-ACC-011
 
 **Criterio de aceptación:** Cada inicio de sesión exitoso envía un correo al usuario con la fecha y la hora (en `America/Bogota`), el navegador y el sistema, y le indica cambiar su contraseña si no reconoce el ingreso. Un ingreso rechazado no envía correo, y una falla del correo no impide entrar.
 
@@ -226,7 +226,7 @@ Orden: 30 · Depende de: FR-ACC-001, FR-ACC-011
 
 ## FR-ORG-004 · Perfil del negocio
 
-Orden: 31 · Depende de: FR-ACC-007
+Orden: 32 · Depende de: FR-ACC-007
 
 **Criterio de aceptación:** El Administrador configura nombre, logo, teléfono/WhatsApp, ubicación y datos adicionales de los comprobantes.
 
@@ -240,14 +240,14 @@ Orden: 31 · Depende de: FR-ACC-007
 
 ## FR-ORG-001 · Almacenamientos y capacidad
 
-Orden: 32 · Depende de: FR-ORG-003, FR-ACC-007
+Orden: 33 · Depende de: FR-ORG-003, FR-ACC-007, FR-CAT-004
 
-**Criterio de aceptación:** Uno o varios por sede con nombre, unidad (kg en Hielos G&M) y capacidad. Solo productos de unidad compatible; no se reduce la capacidad por debajo de lo almacenado. Excederla se advierte, no se bloquea, y desde la advertencia se puede actualizar la capacidad (decisión del responsable, 2026-12-19).
+**Criterio de aceptación:** Uno o varios por sede con nombre, unidad de medida del catálogo ([FR-CAT-004](02-catalogo-clientes.md#fr-cat-004--unidades-de-medida)) y capacidad. Solo productos de su misma unidad; no se reduce la capacidad por debajo de lo almacenado. Excederla se advierte, no se bloquea, y desde la advertencia se puede actualizar la capacidad (decisión del responsable, 2026-12-19).
 
 **Backend** · [ ] pendiente
 - Gestión y validaciones de capacidad.
 - Pruebas: Unidad incompatible y reducción inválida.
-- Nota: [FR-ORG-002](#fr-org-002--separación-de-datos-por-sede) adelantó lo básico (decisión del responsable, 2026-12-19): la tabla `organization.storage_location` y `GET/POST /storage-locations` y `GET/PUT /storage-locations/{storageLocationId}` de la sede activa, solo del Administrador. Editar cambia nombre y capacidad con la versión leída y audita solo lo que cambió. El nombre es obligatorio, sin espacios alrededor y de hasta 100 caracteres (`STORAGE_LOCATION_NAME_INVALID`); la unidad se elige al crear y no se edita; hoy solo existe `KG` (`STORAGE_UNIT_INVALID` si falta o es otra); la capacidad es mayor que 0, con hasta 3 decimales y hasta 999999999.999 (`STORAGE_CAPACITY_INVALID`). Listar y ver almacenamientos es hoy solo del Administrador porque no hay otros roles; con [FR-ACC-007](#fr-acc-007--autorización-en-cada-acción) se abre a otros permisos de la sede. Faltan aquí inhabilitar, la unidad compatible, la reducción por debajo de lo almacenado y decidir si el nombre es único en la sede.
+- Nota: [FR-ORG-002](#fr-org-002--separación-de-datos-por-sede) adelantó lo básico (decisión del responsable, 2026-12-19): la tabla `organization.storage_location` y `GET/POST /storage-locations` y `GET/PUT /storage-locations/{storageLocationId}` de la sede activa, solo del Administrador. Editar cambia nombre y capacidad con la versión leída y audita solo lo que cambió. El nombre es obligatorio, sin espacios alrededor y de hasta 100 caracteres (`STORAGE_LOCATION_NAME_INVALID`); la unidad era el código fijo `KG` (`STORAGE_UNIT_INVALID` si falta o es otra) hasta [FR-CAT-004](02-catalogo-clientes.md#fr-cat-004--unidades-de-medida), que la reemplaza por una unidad activa del catálogo y permite cambiarla al editar (decisión del responsable, 2026-12-19); la capacidad es mayor que 0, con hasta 3 decimales y hasta 999999999.999 (`STORAGE_CAPACITY_INVALID`). Listar y ver almacenamientos es hoy solo del Administrador porque no hay otros roles; con [FR-ACC-007](#fr-acc-007--autorización-en-cada-acción) se abre a otros permisos de la sede. Faltan aquí inhabilitar, la regla de misma unidad con el producto, no cambiar la unidad si el almacenamiento tiene producto asignado (con su propio código de error), la reducción por debajo de lo almacenado y decidir si el nombre es único en la sede.
 
 **Frontend** · [ ] pendiente
 - Pantalla de almacenamientos.

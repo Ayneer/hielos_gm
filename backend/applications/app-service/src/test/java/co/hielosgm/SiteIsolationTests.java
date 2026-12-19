@@ -48,6 +48,7 @@ class SiteIsolationTests {
     private FreshInstallation installation;
     private ConfigurableApplicationContext application;
     private WebTestClient client;
+    private String kilogram;
 
     @BeforeEach
     void createEmptyDatabase() throws SQLException {
@@ -73,7 +74,8 @@ class SiteIsolationTests {
                 .expectBody()
                 .jsonPath("$.data.siteId").isEqualTo(north)
                 .jsonPath("$.data.name").isEqualTo("Congelador 1")
-                .jsonPath("$.data.inventoryUnit").isEqualTo("KG")
+                .jsonPath("$.data.unit.id").isEqualTo(kilogram)
+                .jsonPath("$.data.unit.symbol").isEqualTo("kg")
                 .jsonPath("$.data.capacity").isEqualTo("204.000")
                 .jsonPath("$.data.status").isEqualTo("ACTIVE")
                 .jsonPath("$.data.version").isEqualTo(0);
@@ -110,7 +112,7 @@ class SiteIsolationTests {
                 + " AND a.entity_id = '" + northFreezer + "'"))
                 .containsEntry("action", "organization.create-storage-location")
                 .containsEntry("new", "{\"name\": \"Congelador 1\", \"siteId\": \"" + north
-                        + "\", \"capacity\": \"204.000\", \"inventoryUnit\": \"KG\"}")
+                        + "\", \"unitId\": \"" + kilogram + "\", \"capacity\": \"204.000\"}")
                 .containsEntry("by_administrator", true);
     }
 
@@ -144,11 +146,12 @@ class SiteIsolationTests {
         createStorageLocation(token, north, UUID.randomUUID().toString(), "Congelador 2", "0")
                 .expectStatus().isBadRequest()
                 .expectBody().jsonPath("$.code").isEqualTo("STORAGE_CAPACITY_INVALID");
-        createStorageLocation(token, north, UUID.randomUUID().toString(), "Congelador 2", "LB", "10")
+        createStorageLocation(token, north, UUID.randomUUID().toString(), "Congelador 2",
+                UUID.randomUUID().toString(), "10")
                 .expectStatus().isBadRequest()
                 .expectBody()
                 .jsonPath("$.code").isEqualTo("STORAGE_UNIT_INVALID")
-                .jsonPath("$.detail").isEqualTo("Elige la unidad del almacenamiento: kg.");
+                .jsonPath("$.detail").isEqualTo("Elige una unidad de medida activa para el almacenamiento.");
 
         assertThat(installation.rows("SELECT name FROM organization.storage_location"))
                 .containsExactly(Map.of("name", "Congelador 1"));
@@ -265,6 +268,14 @@ class SiteIsolationTests {
                 .expectBody().jsonPath("$.data.sites.length()").isEqualTo(0)
                 .returnResult().getResponseCookies().getFirst(COOKIE);
         assertThat(cookie).as("the session cookie").isNotNull();
+        kilogram = client.post().uri("/api/v1/measurement-units").cookie(COOKIE, cookie.getValue())
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"name\":\"Kilogramo\",\"symbol\":\"kg\"}")
+                .exchange()
+                .expectStatus().isCreated()
+                .expectBody(String.class).returnResult().getResponseBody()
+                .replaceAll(".*\"id\":\"([0-9a-f-]{36})\".*", "$1");
         return cookie.getValue();
     }
 
@@ -300,7 +311,7 @@ class SiteIsolationTests {
 
     private WebTestClient.ResponseSpec createStorageLocation(String token, String siteId, String key, String name,
             String capacity) {
-        return createStorageLocation(token, siteId, key, name, "KG", capacity);
+        return createStorageLocation(token, siteId, key, name, kilogram, capacity);
     }
 
     private WebTestClient.ResponseSpec createStorageLocation(String token, String siteId, String key, String name,
@@ -308,7 +319,7 @@ class SiteIsolationTests {
         return client.post().uri(STORAGE_LOCATIONS).cookie(COOKIE, token).header(SITE_HEADER, siteId)
                 .header("Idempotency-Key", key)
                 .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue("{\"name\":\"" + name + "\",\"inventoryUnit\":\"" + unit + "\",\"capacity\":\""
+                .bodyValue("{\"name\":\"" + name + "\",\"unitId\":\"" + unit + "\",\"capacity\":\""
                         + capacity + "\"}")
                 .exchange();
     }
@@ -321,8 +332,8 @@ class SiteIsolationTests {
             String capacity, long version) {
         return client.put().uri(STORAGE_LOCATIONS + "/" + id).cookie(COOKIE, token).header(SITE_HEADER, siteId)
                 .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue("{\"name\":\"" + name + "\",\"capacity\":\"" + capacity + "\",\"version\":"
-                        + version + "}")
+                .bodyValue("{\"name\":\"" + name + "\",\"unitId\":\"" + kilogram + "\",\"capacity\":\""
+                        + capacity + "\",\"version\":" + version + "}")
                 .exchange();
     }
 

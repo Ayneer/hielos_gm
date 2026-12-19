@@ -110,7 +110,8 @@ public class OrganizationHandler {
     public Mono<ServerResponse> listStorageLocations(ServerRequest request) {
         return Mono.fromSupplier(() -> new ListStorageLocationsQuery(Requesters.require(request.exchange()),
                         ActiveSites.siteId(request)))
-                .flatMap(query -> listStorageLocationsUseCase.execute(query).map(StorageLocationResponse::from)
+                .flatMap(query -> listStorageLocationsUseCase.execute(query)
+                        .map(result -> StorageLocationResponse.from(result.location(), result.unit()))
                         .collectList())
                 .flatMap(locations -> ServerResponse.ok().bodyValue(ApiResponse.of(locations)));
     }
@@ -124,8 +125,7 @@ public class OrganizationHandler {
                         RequestHeaders.requiredUuid(request, IdempotencyKeyValue.HEADER)))
                 .flatMap(key -> body(request, StorageLocationRequest.class)
                         .map(body -> new CreateStorageLocationCommand(Requesters.require(request.exchange()),
-                                ActiveSites.siteId(request), key, body.name(), body.inventoryUnit(),
-                                body.capacity())))
+                                ActiveSites.siteId(request), key, body.name(), body.unitId(), body.capacity())))
                 .flatMap(createStorageLocationUseCase::execute)
                 .map(StorageLocationResponse::from)
                 .flatMap(location -> ServerResponse.created(
@@ -140,23 +140,24 @@ public class OrganizationHandler {
         return Mono.fromSupplier(() -> new FindStorageLocationQuery(Requesters.require(request.exchange()),
                         ActiveSites.siteId(request), uuid(request, STORAGE_LOCATION_ID)))
                 .flatMap(findStorageLocationUseCase::execute)
-                .flatMap(location -> ServerResponse.ok()
-                        .bodyValue(ApiResponse.of(StorageLocationResponse.from(location))));
+                .flatMap(result -> ServerResponse.ok()
+                        .bodyValue(ApiResponse.of(StorageLocationResponse.from(result.location(), result.unit()))));
     }
 
     /**
-     * FR-ORG-002: saves the new name and capacity of the storage location of the path, only if it is of
-     * the active site and in the version that the body says, and answers 200 with the saved one.
+     * FR-ORG-002: saves the new name and capacity of the storage location of the path, and FR-CAT-004 its
+     * unit, only if it is of the active site and in the version that the body says, and answers 200 with
+     * the saved one.
      */
     public Mono<ServerResponse> updateStorageLocation(ServerRequest request) {
         return Mono.fromSupplier(() -> uuid(request, STORAGE_LOCATION_ID))
                 .flatMap(id -> body(request, StorageLocationUpdateRequest.class)
                         .map(body -> new UpdateStorageLocationCommand(Requesters.require(request.exchange()),
-                                ActiveSites.siteId(request), id, body.name(), body.capacity(),
+                                ActiveSites.siteId(request), id, body.name(), body.unitId(), body.capacity(),
                                 requiredVersion(body.version()))))
                 .flatMap(updateStorageLocationUseCase::execute)
-                .flatMap(location -> ServerResponse.ok()
-                        .bodyValue(ApiResponse.of(StorageLocationResponse.from(location))));
+                .flatMap(result -> ServerResponse.ok()
+                        .bodyValue(ApiResponse.of(StorageLocationResponse.from(result.location(), result.unit()))));
     }
 
     private static <T> Mono<T> body(ServerRequest request, Class<T> type) {

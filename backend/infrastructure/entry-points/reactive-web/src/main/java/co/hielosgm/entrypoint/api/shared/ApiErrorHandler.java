@@ -160,7 +160,17 @@ public class ApiErrorHandler implements WebExceptionHandler {
         texts.put(ErrorCode.STORAGE_CAPACITY_INVALID, new ErrorText(HttpStatus.BAD_REQUEST, "Capacidad no válida",
                 "Escribe una capacidad mayor que 0, con hasta 3 decimales."));
         texts.put(ErrorCode.STORAGE_UNIT_INVALID, new ErrorText(HttpStatus.BAD_REQUEST, "Unidad no válida",
-                "Elige la unidad del almacenamiento: kg."));
+                "Elige una unidad de medida activa para el almacenamiento."));
+        texts.put(ErrorCode.MEASUREMENT_UNIT_NAME_INVALID, new ErrorText(HttpStatus.BAD_REQUEST,
+                "Nombre de unidad no válido", "Escribe el nombre de la unidad, de hasta 50 caracteres."));
+        texts.put(ErrorCode.MEASUREMENT_UNIT_SYMBOL_INVALID, new ErrorText(HttpStatus.BAD_REQUEST,
+                "Símbolo no válido", "Escribe el símbolo de la unidad, de hasta 10 caracteres."));
+        texts.put(ErrorCode.MEASUREMENT_UNIT_NAME_TAKEN, new ErrorText(HttpStatus.CONFLICT,
+                "Nombre de unidad repetido", "Ya existe una unidad con ese nombre. Escribe otro."));
+        texts.put(ErrorCode.MEASUREMENT_UNIT_SYMBOL_TAKEN, new ErrorText(HttpStatus.CONFLICT, "Símbolo repetido",
+                "Ya existe una unidad con ese símbolo. Escribe otro."));
+        texts.put(ErrorCode.MEASUREMENT_UNIT_IN_USE, new ErrorText(HttpStatus.CONFLICT, "Unidad en uso",
+                "Esta unidad la usa al menos un registro y no se puede eliminar. Puedes inhabilitarla."));
         texts.put(ErrorCode.INTERNAL_ERROR, new ErrorText(HttpStatus.INTERNAL_SERVER_ERROR, "Error inesperado",
                 "Ocurrió un error inesperado. Intenta de nuevo y, si continúa, avisa al administrador."));
         return texts;

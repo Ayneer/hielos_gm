@@ -351,7 +351,7 @@ paths:
       summary: Crear un almacenamiento en la sede activa
       description: >-
         FR-ORG-002. Solo el Administrador crea almacenamientos (SPEC). El almacenamiento queda en la sede
-        activa (X-Site-Id), en KG, ACTIVE y en la versión 0, y la creación queda en la auditoría
+        activa (X-Site-Id), con la unidad de medida elegida (FR-CAT-004), ACTIVE y en la versión 0, y la creación queda en la auditoría
         (organization.create-storage-location) con el usuario de la sesión. Un reintento con la misma
         Idempotency-Key devuelve el mismo almacenamiento sin crear otro (NFR-DATA-003). Editarlo y las
         validaciones contra el inventario guardado llegan con FR-ORG-001.
@@ -428,9 +428,11 @@ paths:
       tags: [organization]
       summary: Editar un almacenamiento de la sede activa
       description: >-
-        FR-ORG-002. Solo el Administrador edita el nombre y la capacidad, y solo desde la sede del
-        almacenamiento (X-Site-Id): desde otra sede responde 404, igual que uno que no existe, y no cambia
-        nada. Se envía la versión leída: si otra persona cambió el almacenamiento desde entonces, la
+        FR-ORG-002. Solo el Administrador edita el nombre, la capacidad y, desde FR-CAT-004, la unidad de
+        medida, y solo desde la sede del almacenamiento (X-Site-Id): desde otra sede responde 404, igual que
+        uno que no existe, y no cambia nada. La unidad nueva debe ser una unidad activa de la organización
+        (STORAGE_UNIT_INVALID); conservar la actual se permite aunque esté inhabilitada. No cambiar la
+        unidad de un almacenamiento con producto asignado llega con FR-ORG-001, cuando haya inventario. Se envía la versión leída: si otra persona cambió el almacenamiento desde entonces, la
         respuesta es 409 CONCURRENT_MODIFICATION y no se guarda nada. Un cambio sube la versión en 1 y
         queda en la auditoría (organization.update-storage-location) con el valor anterior y el nuevo de
         cada campo que cambió; los mismos datos no cambian nada. La regla de no bajar la capacidad por
@@ -469,6 +471,183 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /measurement-units:
+    get:
+      operationId: listMeasurementUnits
+      tags: [catalog]
+      summary: Listar las unidades de medida
+      description: >-
+        FR-CAT-004. Devuelve las unidades de medida de la organización de la sesión, activas e
+        inhabilitadas, ordenadas por nombre. Son de la organización, no de una sede, así que no llevan
+        X-Site-Id. Hoy solo el Administrador; cualquier otro rol recibe 403 ACCESS_DENIED hasta
+        FR-ACC-007.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Unidades de la organización, en data (ADR-010); un arreglo vacío si no hay ninguna.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MeasurementUnitResponse'
+        '401':
+          $ref: '#/components/responses/SessionInvalid'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createMeasurementUnit
+      tags: [catalog]
+      summary: Crear una unidad de medida
+      description: >-
+        FR-CAT-004. Solo el Administrador crea unidades. La unidad nace ACTIVE, en la versión 0, y la
+        creación queda en la auditoría (catalog.create-measurement-unit) con el usuario de la sesión. El
+        código no trae unidades creadas: cada organización configura las suyas. Un reintento con la misma
+        Idempotency-Key devuelve la misma unidad sin crear otra (NFR-DATA-003).
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MeasurementUnitRequest'
+      responses:
+        '201':
+          description: Unidad creada, en data (ADR-010).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/MeasurementUnitResponse'
+        '400':
+          $ref: '#/components/responses/MeasurementUnitRequestInvalid'
+        '401':
+          $ref: '#/components/responses/SessionInvalid'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '409':
+          $ref: '#/components/responses/MeasurementUnitConflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /measurement-units/{measurementUnitId}:
+    get:
+      operationId: findMeasurementUnit
+      tags: [catalog]
+      summary: Ver una unidad de medida
+      description: >-
+        FR-CAT-004. Devuelve la unidad si es de la organización de la sesión; una de otra organización
+        responde 404, igual que una que no existe. Hoy solo el Administrador.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/MeasurementUnitId'
+      responses:
+        '200':
+          description: Unidad de medida, en data (ADR-010).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/MeasurementUnitResponse'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/SessionInvalid'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      operationId: updateMeasurementUnit
+      tags: [catalog]
+      summary: Editar o inhabilitar una unidad de medida
+      description: >-
+        FR-CAT-004. Solo el Administrador cambia el nombre, el símbolo y el estado. Se envía la versión
+        leída: si otra persona cambió la unidad desde entonces, la respuesta es 409
+        CONCURRENT_MODIFICATION y no se guarda nada. Un cambio sube la versión en 1 y queda en la
+        auditoría (catalog.update-measurement-unit) con el valor anterior y el nuevo de cada campo que
+        cambió; los mismos datos no cambian nada. Una unidad INACTIVE no se ofrece para registros nuevos y
+        los que ya la usan la conservan; se puede volver a ACTIVE. Las unidades no se borran.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/MeasurementUnitId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MeasurementUnitUpdateRequest'
+      responses:
+        '200':
+          description: Unidad con los datos guardados y su versión actual, en data (ADR-010).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/MeasurementUnitResponse'
+        '400':
+          $ref: '#/components/responses/MeasurementUnitRequestInvalid'
+        '401':
+          $ref: '#/components/responses/SessionInvalid'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/MeasurementUnitConflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: deleteMeasurementUnit
+      tags: [catalog]
+      summary: Eliminar una unidad de medida sin uso
+      description: >-
+        FR-CAT-004. Solo el Administrador elimina unidades, y solo si ningún registro la usa: hoy los
+        almacenamientos de cualquier sede, y después los productos e insumos (FR-CAT-001, FR-CAT-002). Una
+        en uso responde 409 MEASUREMENT_UNIT_IN_USE y no se elimina; se puede inhabilitar. La eliminación
+        queda en la auditoría (catalog.delete-measurement-unit) con los datos que tenía. Una de otra
+        organización responde 404, igual que una que no existe o que ya se eliminó.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/MeasurementUnitId'
+      responses:
+        '204':
+          description: Unidad eliminada.
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/SessionInvalid'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/MeasurementUnitConflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
 components:
   securitySchemes:
     sessionCookie:
@@ -501,6 +680,14 @@ components:
         type: string
         format: uuid
       description: Identificador del almacenamiento. Si no es un UUID, la respuesta es 400 INVALID_REQUEST.
+    MeasurementUnitId:
+      name: measurementUnitId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Identificador de la unidad de medida. Si no es un UUID, la respuesta es 400 INVALID_REQUEST.
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -641,8 +828,8 @@ components:
       description: >-
         Falta la sede activa (ACTIVE_SITE_REQUIRED); el nombre del almacenamiento está vacío o tiene más
         de 100 caracteres (STORAGE_LOCATION_NAME_INVALID); la capacidad falta, no es mayor que 0, tiene
-        más de 3 decimales o pasa de 999999999.999 (STORAGE_CAPACITY_INVALID); la unidad falta o no es
-        una de las permitidas (STORAGE_UNIT_INVALID); o la solicitud está mal
+        más de 3 decimales o pasa de 999999999.999 (STORAGE_CAPACITY_INVALID); la unidad falta, no es una
+        unidad de medida de la organización o está inhabilitada (STORAGE_UNIT_INVALID, FR-CAT-004); o la solicitud está mal
         formada (INVALID_REQUEST): falta el cuerpo, la Idempotency-Key al crear o la versión al editar, o
         un identificador no es un UUID. No se guardó nada.
       content:
@@ -671,9 +858,48 @@ components:
                 type: about:blank
                 title: Unidad no válida
                 status: 400
-                detail: 'Elige la unidad del almacenamiento: kg.'
+                detail: Elige una unidad de medida activa para el almacenamiento.
                 instance: /api/v1/storage-locations
                 code: STORAGE_UNIT_INVALID
+    MeasurementUnitRequestInvalid:
+      description: >-
+        El nombre de la unidad está vacío o tiene más de 50 caracteres (MEASUREMENT_UNIT_NAME_INVALID);
+        el símbolo está vacío o tiene más de 10 (MEASUREMENT_UNIT_SYMBOL_INVALID); o la solicitud está mal
+        formada (INVALID_REQUEST): falta el cuerpo, la Idempotency-Key al crear, la versión o el estado al
+        editar, o el identificador no es un UUID. No se guardó nada.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            invalidSymbol:
+              value:
+                type: about:blank
+                title: Símbolo no válido
+                status: 400
+                detail: Escribe el símbolo de la unidad, de hasta 10 caracteres.
+                instance: /api/v1/measurement-units
+                code: MEASUREMENT_UNIT_SYMBOL_INVALID
+    MeasurementUnitConflict:
+      description: >-
+        Otra unidad de la organización ya tiene ese nombre (MEASUREMENT_UNIT_NAME_TAKEN) o ese símbolo
+        (MEASUREMENT_UNIT_SYMBOL_TAKEN), sin distinguir mayúsculas; otra persona cambió la unidad desde que
+        se leyó (CONCURRENT_MODIFICATION); la Idempotency-Key ya se usó con otros datos
+        (IDEMPOTENCY_KEY_REUSED); o, al eliminarla, algún registro la usa (MEASUREMENT_UNIT_IN_USE). No se
+        guardó nada.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            symbolTaken:
+              value:
+                type: about:blank
+                title: Símbolo repetido
+                status: 409
+                detail: Ya existe una unidad con ese símbolo. Escribe otro.
+                instance: /api/v1/measurement-units
+                code: MEASUREMENT_UNIT_SYMBOL_TAKEN
     InternalError:
       description: >-
         Error inesperado (código INTERNAL_ERROR). El detalle técnico solo queda en el log del backend.
@@ -684,7 +910,7 @@ components:
   schemas:
     StorageLocationRequest:
       type: object
-      required: [name, inventoryUnit, capacity]
+      required: [name, unitId, capacity]
       properties:
         name:
           type: string
@@ -695,22 +921,20 @@ components:
           description: >-
             Nombre del almacenamiento. Se guarda sin espacios al inicio ni al final; vacío o de más de 100
             caracteres es STORAGE_LOCATION_NAME_INVALID.
-        inventoryUnit:
-          $ref: '#/components/schemas/InventoryUnit'
+        unitId:
+          type: string
+          format: uuid
+          description: >-
+            Unidad de medida del almacenamiento y de su capacidad (FR-CAT-004). Falta, no es de la
+            organización o está inhabilitada es STORAGE_UNIT_INVALID.
         capacity:
           $ref: '#/components/schemas/StorageCapacity'
       description: >-
         Datos de un almacenamiento nuevo de la sede activa (FR-ORG-002). La unidad se elige al crearlo y
-        no se edita después.
-    InventoryUnit:
-      type: string
-      enum: [KG]
-      description: >-
-        Unidad del inventario y de la capacidad del almacenamiento, por su código exacto. En Hielos G&M
-        solo existe KG; falta, en minúsculas o con otro valor es STORAGE_UNIT_INVALID.
+        se puede cambiar al editarlo (FR-CAT-004).
     StorageLocationUpdateRequest:
       type: object
-      required: [name, capacity, version]
+      required: [name, unitId, capacity, version]
       properties:
         name:
           type: string
@@ -721,6 +945,13 @@ components:
           description: >-
             Nuevo nombre del almacenamiento, con las mismas reglas que al crearlo
             (STORAGE_LOCATION_NAME_INVALID).
+        unitId:
+          type: string
+          format: uuid
+          description: >-
+            Unidad de medida del almacenamiento (FR-CAT-004). Puede ser la actual, aunque esté inhabilitada,
+            u otra unidad activa de la organización; si falta, no es de la organización o es otra inhabilitada,
+            STORAGE_UNIT_INVALID.
         capacity:
           $ref: '#/components/schemas/StorageCapacity'
         version:
@@ -738,12 +969,12 @@ components:
         - '204'
         - '204.500'
       description: >-
-        Capacidad en la unidad del almacenamiento (kg), como cadena decimal y nunca como número de punto
+        Capacidad en la unidad de medida del almacenamiento, como cadena decimal y nunca como número de punto
         flotante: mayor que 0, con hasta 3 decimales y hasta 999999999.999; si no, STORAGE_CAPACITY_INVALID.
         La respuesta la devuelve con 3 decimales. Superarla con inventario solo se advierte (FR-INV-007).
     StorageLocationResponse:
       type: object
-      required: [id, siteId, name, inventoryUnit, capacity, status, version]
+      required: [id, siteId, name, unit, capacity, status, version]
       properties:
         id:
           type: string
@@ -756,8 +987,8 @@ components:
           type: string
           examples:
             - Congelador 1
-        inventoryUnit:
-          $ref: '#/components/schemas/InventoryUnit'
+        unit:
+          $ref: '#/components/schemas/MeasurementUnitSummary'
         capacity:
           $ref: '#/components/schemas/StorageCapacity'
         status:
@@ -770,6 +1001,97 @@ components:
           minimum: 0
           description: Versión para el bloqueo optimista (ADR-001, sección 4); empieza en 0.
       description: Un almacenamiento de una sede (FR-ORG-002; su gestión completa es de FR-ORG-001).
+    MeasurementUnitName:
+      type: string
+      minLength: 1
+      maxLength: 50
+      examples:
+        - Kilogramo
+      description: >-
+        Nombre de la unidad. Se guarda sin espacios al inicio ni al final; vacío o de más de 50 caracteres
+        es MEASUREMENT_UNIT_NAME_INVALID. Es único en la organización sin distinguir mayúsculas
+        (MEASUREMENT_UNIT_NAME_TAKEN).
+    MeasurementUnitSymbol:
+      type: string
+      minLength: 1
+      maxLength: 10
+      examples:
+        - kg
+      description: >-
+        Símbolo de la unidad, tal como se muestra junto a las cantidades. Se guarda sin espacios al inicio
+        ni al final; vacío o de más de 10 caracteres es MEASUREMENT_UNIT_SYMBOL_INVALID. Es único en la
+        organización sin distinguir mayúsculas (MEASUREMENT_UNIT_SYMBOL_TAKEN).
+    MeasurementUnitRequest:
+      type: object
+      required: [name, symbol]
+      properties:
+        name:
+          $ref: '#/components/schemas/MeasurementUnitName'
+        symbol:
+          $ref: '#/components/schemas/MeasurementUnitSymbol'
+      description: Datos de una unidad de medida nueva (FR-CAT-004).
+    MeasurementUnitUpdateRequest:
+      type: object
+      required: [name, symbol, status, version]
+      properties:
+        name:
+          $ref: '#/components/schemas/MeasurementUnitName'
+        symbol:
+          $ref: '#/components/schemas/MeasurementUnitSymbol'
+        status:
+          $ref: '#/components/schemas/MeasurementUnitStatus'
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+          description: >-
+            Versión de la unidad que se leyó (MeasurementUnitResponse.version). Si ya no es la última, la
+            respuesta es 409 CONCURRENT_MODIFICATION.
+      description: Cambios de una unidad de medida (FR-CAT-004).
+    MeasurementUnitStatus:
+      type: string
+      enum: [ACTIVE, INACTIVE]
+      description: >-
+        ACTIVE se ofrece para registros nuevos; INACTIVE no, y los registros que ya la usan la conservan.
+    MeasurementUnitResponse:
+      type: object
+      required: [id, name, symbol, status, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          examples:
+            - Kilogramo
+        symbol:
+          type: string
+          examples:
+            - kg
+        status:
+          $ref: '#/components/schemas/MeasurementUnitStatus'
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Versión para el bloqueo optimista (ADR-001, sección 4); empieza en 0.
+      description: Una unidad de medida de la organización (FR-CAT-004).
+    MeasurementUnitSummary:
+      type: object
+      required: [id, name, symbol]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          examples:
+            - Kilogramo
+        symbol:
+          type: string
+          examples:
+            - kg
+      description: Unidad de medida de un registro, para mostrarla junto a sus cantidades (FR-CAT-004).
     SiteRequest:
       type: object
       required: [name]
@@ -993,6 +1315,11 @@ components:
         - STORAGE_LOCATION_NAME_INVALID
         - STORAGE_CAPACITY_INVALID
         - STORAGE_UNIT_INVALID
+        - MEASUREMENT_UNIT_NAME_INVALID
+        - MEASUREMENT_UNIT_SYMBOL_INVALID
+        - MEASUREMENT_UNIT_NAME_TAKEN
+        - MEASUREMENT_UNIT_SYMBOL_TAKEN
+        - MEASUREMENT_UNIT_IN_USE
         - INTERNAL_ERROR
       description: >-
         Código estable de un error (NFR-UX-001, ADR-005). Es un identificador en inglés que no cambia

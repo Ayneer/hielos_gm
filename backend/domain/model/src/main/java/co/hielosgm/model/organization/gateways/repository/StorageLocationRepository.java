@@ -28,7 +28,12 @@ public interface StorageLocationRepository {
     Mono<StorageLocation> create(StorageLocation location);
 
     /**
-     * Saves the name and the capacity of the storage location only if it is still in its site and in
+     * FR-CAT-004: counts the storage locations of every site of the organization that use the unit.
+     */
+    Mono<Long> countByUnit(UUID organizationId, UUID unitId);
+
+    /**
+     * Saves the name, the unit and the capacity of the storage location only if it is still in its site and in
      * the version that was read, and raises its version by one.
      *
      * @return the saved storage location with its new version, or

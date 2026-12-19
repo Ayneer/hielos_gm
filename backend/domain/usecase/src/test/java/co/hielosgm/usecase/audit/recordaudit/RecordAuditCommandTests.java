@@ -36,4 +36,16 @@ class RecordAuditCommandTests {
         assertThat(command).isEqualTo(new RecordAuditCommand("user", "42", "access.reset-password",
                 Map.of("status", "PENDING_PASSWORD"), Map.of("status", "ACTIVE"), actor, null));
     }
+
+    @Test
+    @DisplayName("FR-CAT-004: the audit of a removed record keeps only its previous values, without reason")
+    void removal() {
+        UUID actor = UUID.fromString("00000000-0000-0000-0000-0000000000a1");
+
+        RecordAuditCommand command = RecordAuditCommand.forDeletedRecord("measurement-unit", "7",
+                "catalog.delete-measurement-unit", Map.of("name", "Libra"), actor);
+
+        assertThat(command).isEqualTo(new RecordAuditCommand("measurement-unit", "7",
+                "catalog.delete-measurement-unit", Map.of("name", "Libra"), Map.of(), actor, null));
+    }
 }
