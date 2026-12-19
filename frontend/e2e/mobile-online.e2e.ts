@@ -10,6 +10,8 @@ import { simulateSession } from './support/session';
 const minimumTouchTarget = 48;
 // Width of the collapsed sidebar on a computer: the icons and their padding.
 const railWidth = 80;
+// Width of the open sidebar on a computer (16rem).
+const sidebarWidth = 256;
 const offlineText = 'Sin conexión a internet. Nada se guardará hasta que vuelva la conexión.';
 
 function menuButton(page: Page) {
@@ -28,8 +30,9 @@ async function widthOf(locator: ReturnType<Page['locator']>): Promise<number> {
   return (await locator.boundingBox())?.width ?? 0;
 }
 
+// Rounded to hundredths of a pixel: the browser may report 47.99999 for a box of 48 px.
 async function heightOf(locator: ReturnType<Page['locator']>): Promise<number> {
-  return (await locator.boundingBox())?.height ?? 0;
+  return Math.round(((await locator.boundingBox())?.height ?? 0) * 100) / 100;
 }
 
 test.describe('NFR-UX-003 layout for phone and computer', () => {
@@ -67,6 +70,9 @@ test.describe('NFR-UX-003 layout for phone and computer', () => {
       // stays as a narrow rail with the icon of each option; choosing an option keeps it as it is.
       await expect(mainMenu(page)).toBeVisible();
       await expect(menuButton(page)).toHaveAccessibleName('Cerrar menú');
+      // On a slow machine the sidebar may still be widening when the page opens: measure it once
+      // it is fully open.
+      await expect.poll(() => widthOf(mainMenu(page))).toBeCloseTo(sidebarWidth, 0);
       const menuBox = (await mainMenu(page).boundingBox())!;
       const contentBox = (await page.getByRole('main').boundingBox())!;
       expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(contentBox.x);
@@ -90,7 +96,7 @@ test.describe('NFR-UX-003 layout for phone and computer', () => {
 
       await menuButton(page).click();
 
-      await expect.poll(() => widthOf(mainMenu(page))).toBeCloseTo(menuBox.width, 0);
+      await expect.poll(() => widthOf(mainMenu(page))).toBeCloseTo(sidebarWidth, 0);
       await expect(startLink(page).locator('.app-menu-label')).toHaveCSS('opacity', '1');
     }
   });
