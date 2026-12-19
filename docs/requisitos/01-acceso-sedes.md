@@ -238,7 +238,7 @@ Orden: 31 · Depende de: FR-ACC-007
 
 Orden: 32 · Depende de: FR-ORG-003, FR-ACC-007
 
-**Criterio de aceptación:** Uno o varios por sede con nombre, unidad (kg en Hielos G&M) y capacidad. Solo productos de unidad compatible; no se reduce la capacidad por debajo de lo almacenado ni se excede, salvo con advertencia en migración abierta.
+**Criterio de aceptación:** Uno o varios por sede con nombre, unidad (kg en Hielos G&M) y capacidad. Solo productos de unidad compatible; no se reduce la capacidad por debajo de lo almacenado. Excederla se advierte, no se bloquea, y desde la advertencia se puede actualizar la capacidad (decisión del responsable, 2026-12-19).
 
 **Backend** · [ ] pendiente
 - Gestión y validaciones de capacidad.

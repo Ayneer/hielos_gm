@@ -35,7 +35,7 @@
 - Las compras reciben insumos en inventario y registran proveedor, fecha, sede, cantidades, costo y pagos. Una compra puede quedar pendiente de recibir y su pago puede ser pendiente, parcial o total.
 - Las bolsas son insumos del catálogo. Una `Purchase` aumenta existencias al recibirse; el pago, si se hace, se registra por separado y reduce la cuenta elegida. La `Recipe` del producto empacado sugiere la bolsa; al producir/empacar se consume la que elija el usuario y su costo FIFO se incluye en el lote. Las compras anteriores a la fecha inicial de migración quedan reflejadas en las existencias y saldos de apertura, y las posteriores se cargan como movimientos.
 - La producción crea lotes de producto terminado y consume insumos según la receta. El registro identifica al usuario que capturó la producción; no es obligatorio guardar quién fabricó físicamente el producto. El despacho usa FIFO para hielo. El costo FIFO de los insumos físicos consumidos queda asociado al producto al empacarlo; la tarifa por unidad base se aplica según lo vigente en la fecha de entrega, y cada entrega guarda el costo aplicado. Cada lote conserva además su costo inicial; una venta marcada como descuento especial se costea con él, y se puede vender por debajo con advertencia.
-- Cada almacenamiento tiene capacidad propia en una unidad; las entradas se bloquean si exceden su capacidad (en migración abierta solo se advierte). No se puede disminuir la capacidad por debajo de las existencias asignadas a ese almacenamiento.
+- Cada almacenamiento tiene capacidad propia en una unidad; una entrada que la exceda se advierte antes de confirmar, no se bloquea, y desde esa advertencia quien puede editar almacenamientos actualiza la capacidad (decisión del responsable, 2026-12-19). No se puede disminuir la capacidad por debajo de las existencias asignadas a ese almacenamiento.
 - Al registrar un lote de paquetes terminados se consumen las bolsas de empaque y demás insumos asociados; la venta posterior descuenta el producto terminado.
 - El hielo terminado existe solo en bolsas selladas y se cuenta por número de bolsas de cada peso; los kg se calculan. Las presentaciones estándar son 2, 6 y 12 kg (15 kg no se usa por ahora); los pesos personalizados se producen bajo pedido y quedan apartados para él. En venta presencial, producción y venta se registran en un solo paso.
 - La presentación solicitada puede sustituirse si el cliente lo acepta; la `Delivery` guarda lo realmente entregado. Tras una entrega parcial, la presentación del saldo puede cambiarse con los mismos kg y precio por kg, con auditoría.
@@ -96,7 +96,7 @@
 - Disponibilidad las 24 horas con máximo 4 horas de interrupción al mes; guardar una venta en hasta 3 segundos y ver el tablero anual en hasta 5.
 - La impresión térmica queda prevista para la versión 2.0.
 - Pérdida máxima de 1 hora ante una falla grave y recuperación el mismo día, con copias y registro de cambios guardados aparte y aviso por correo.
-- El historial se conserva indefinidamente. Durante la migración abierta se puede superar la capacidad con advertencia; para cerrarla debe cuadrar.
+- El historial se conserva indefinidamente. Durante la migración abierta se admiten, con advertencia, saldos negativos; para cerrarla deben cuadrar. Superar la capacidad se advierte siempre y no impide cerrarla.
 
 ## Límites y conceptos que no son entidades
 

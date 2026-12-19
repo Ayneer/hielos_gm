@@ -106,7 +106,7 @@ Cada requisito depende solo de otros con número menor; sus dependencias directa
 | 47 | `FR-PUR-003` | FIFO de insumos y costo de reposición | [03](03-compras-costos.md) |
 | 48 | `FR-INV-009` | Inventario en bolsas selladas | [04](04-inventario-produccion.md) |
 | 49 | `FR-INV-001` | Producción y consumo de empaque | [04](04-inventario-produccion.md) |
-| 50 | `FR-INV-007` | Bloqueo por capacidad | [04](04-inventario-produccion.md) |
+| 50 | `FR-INV-007` | Advertencia por capacidad | [04](04-inventario-produccion.md) |
 | 51 | `FR-INV-004` | Consulta de existencias | [04](04-inventario-produccion.md) |
 | 52 | `FR-INV-006` | Traslado de insumos | [04](04-inventario-produccion.md) |
 | 53 | `FR-INV-003` | Salida FIFO de producto terminado | [04](04-inventario-produccion.md) |

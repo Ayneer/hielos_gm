@@ -230,7 +230,7 @@ Orden: 25 · Depende de: FR-ACC-007
 
 Orden: 72 · Depende de: FR-COST-004, FR-COM-006, FR-CAT-002, FR-INV-007
 
-**Criterio de aceptación:** Margen, inventario, empaque y vencimiento se advierten antes de confirmar; la capacidad bloquea, salvo en migración.
+**Criterio de aceptación:** Margen, inventario, empaque, vencimiento y capacidad se advierten antes de confirmar (decisión del responsable, 2026-12-19).
 
 **Backend** · [ ] pendiente
 - Devuelve advertencias y bloqueos diferenciados.

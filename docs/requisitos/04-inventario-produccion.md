@@ -30,19 +30,19 @@ Orden: 49 · Depende de: FR-CAT-003, FR-PUR-003, FR-INV-009, FR-COST-001
 - Formulario de producción.
 - Pruebas: Bolsa sugerida y elegida; flujo de principio a fin con Playwright ([NFR-TST-002](00-no-funcionales.md#nfr-tst-002--pruebas-del-frontend)).
 
-## FR-INV-007 · Bloqueo por capacidad
+## FR-INV-007 · Advertencia por capacidad
 
 Orden: 50 · Depende de: FR-INV-001, FR-ORG-001
 
-**Criterio de aceptación:** Una entrada que exceda se rechaza completa e informa lo disponible (230 de 240 kg más 15 kg: quedan 10 kg). En migración abierta solo advierte.
+**Criterio de aceptación:** Una entrada que exceda la capacidad se advierte antes de confirmar con lo que quedaría (204 kg de capacidad más 21 kg: quedaría en 225 kg de 204 kg) y se guarda solo si el usuario confirma. Desde la advertencia, quien puede editar almacenamientos actualiza la capacidad. Ya no se bloquea, tampoco fuera de la migración (decisión del responsable, 2026-12-19).
 
 **Backend** · [ ] pendiente
-- Validación de capacidad.
-- Pruebas: Límite exacto, exceso y entradas simultáneas.
+- Advertencia de capacidad y confirmación.
+- Pruebas: Límite exacto, exceso sin confirmar, exceso confirmado y entradas simultáneas.
 
 **Frontend** · [ ] pendiente
-- Mensaje con capacidad disponible.
-- Pruebas: Bloqueo y advertencia.
+- Advertencia con lo que quedaría y opción de actualizar la capacidad.
+- Pruebas: Advertencia, confirmación y actualización de la capacidad; opción oculta sin permiso.
 
 ## FR-INV-004 · Consulta de existencias
 
