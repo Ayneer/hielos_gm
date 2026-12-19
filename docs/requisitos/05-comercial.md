@@ -76,11 +76,11 @@ Orden: 66 · Depende de: FR-COM-008, FR-COM-009
 
 Orden: 68 · Depende de: FR-INV-001, FR-INV-007, FR-COM-006
 
-**Criterio de aceptación:** En una venta inmediata de una presentación estándar sin existencias suficientes, el sistema muestra el faltante y ofrece producirlo en ese momento. Producción del faltante (receta, bolsa elegida, lote y costos como en FR-INV-001), venta y entrega se registran en un solo paso: la entrega sale del lote recién producido y conserva su costo. Si faltan insumos o capacidad, no se guarda nada e informa lo que falta. No se vende sin existencias ni queda inventario en negativo fuera de migración.
+**Criterio de aceptación:** En una venta inmediata de una presentación estándar sin existencias suficientes, el sistema muestra el faltante y ofrece producirlo en ese momento. Producción del faltante (receta, bolsa elegida, lote y costos como en FR-INV-001), venta y entrega se registran en un solo paso: la entrega sale del lote recién producido y conserva su costo. Si faltan insumos, no se guarda nada e informa lo que falta; si se supera la capacidad, se advierte como en [FR-INV-007](04-inventario-produccion.md#fr-inv-007--advertencia-por-capacidad) (decisión del responsable, 2026-12-19). No se vende sin existencias ni queda inventario en negativo fuera de migración.
 
 **Backend** · [ ] pendiente
 - Producción, venta y entrega en una transacción.
-- Pruebas: Sin existencias, existencias parciales, insumos insuficientes, capacidad excedida y paso único atómico.
+- Pruebas: Sin existencias, existencias parciales, insumos insuficientes, advertencia de capacidad y paso único atómico.
 
 **Frontend** · [ ] pendiente
 - Opción de producir el faltante dentro del formulario de venta.

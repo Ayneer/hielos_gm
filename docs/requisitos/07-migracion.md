@@ -34,7 +34,7 @@ Orden: 102 · Depende de: FR-MIG-001
 
 Orden: 104 · Depende de: FR-MIG-001, FR-INV-007, FR-FIN-012
 
-**Criterio de aceptación:** Con la migración abierta, caja e inventario negativos y exceso de capacidad se permiten con advertencia.
+**Criterio de aceptación:** Con la migración abierta, caja e inventario negativos se permiten con advertencia. El exceso de capacidad se advierte siempre ([FR-INV-007](04-inventario-produccion.md#fr-inv-007--advertencia-por-capacidad)).
 
 **Backend** · [ ] pendiente
 - Excepciones solo en estado `OPEN`.
@@ -62,7 +62,7 @@ Orden: 105 · Depende de: FR-MIG-002, FR-MIG-005, FR-COST-003
 
 Orden: 106 · Depende de: FR-MIG-003, FR-PUR-004, NFR-OPS-003, NFR-OPS-005, NFR-PERF-001
 
-**Criterio de aceptación:** Se rechaza con negativos, capacidad excedida o ventas sin costo, mostrándolos. Al cerrar, los costos quedan fijos y empieza la operación diaria.
+**Criterio de aceptación:** Se rechaza con negativos o ventas sin costo, mostrándolos; un almacenamiento sobre su capacidad no lo impide. Al cerrar, los costos quedan fijos y empieza la operación diaria.
 
 **Backend** · [ ] pendiente
 - Validación y cierre.
