@@ -1,2 +1,13 @@
-// Bootstrap provides the responsive grid for phone, tablet and desktop.
+// Bootstrap provides the responsive grid for phone, tablet and desktop. Its icons come from
+// Bootstrap Icons, loaded in angular.json (ADR-008).
 @use 'bootstrap/scss/bootstrap';
+
+// NFR-UX-003: fields, selectors and buttons keep the height of Bootstrap with a mouse and grow to
+// the touch target of 48 px on a touch screen (decision of the owner, 2026-12-19).
+@media (pointer: coarse) {
+  .form-control,
+  .form-select,
+  .btn {
+    min-height: 48px;
+  }
+}

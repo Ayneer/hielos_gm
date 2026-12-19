@@ -1,0 +1,19 @@
+<form novalidate (submit)="submitForm($event)">
+  <app-form-field [args]="nameArgs()" (valueChange)="changeName($event)" />
+  <div class="mb-3">
+    <label class="form-label" for="new-storage-location-unit">Unidad</label>
+    <select id="new-storage-location-unit" class="form-select">
+      @for (unit of units; track unit.value) {
+        <option [value]="unit.value">{{ unit.label }}</option>
+      }
+    </select>
+  </div>
+  <app-form-field [args]="capacityArgs()" (valueChange)="changeCapacity($event)" />
+  @if (args().errorMessage) {
+    <app-alert class="d-block mb-3" [args]="errorArgs">{{ args().errorMessage }}</app-alert>
+  }
+  <div class="app-storage-location-form-actions d-flex justify-content-end gap-2 mt-4">
+    <app-button [args]="cancelArgs" (pressed)="cancelForm()" />
+    <app-button [args]="createArgs()" />
+  </div>
+</form>

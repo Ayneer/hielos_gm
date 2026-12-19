@@ -2,7 +2,8 @@
 // data (ADR-010); a rejection, such as 403 ACCESS_DENIED or 409 SITE_NAME_TAKEN, reaches the
 // caller as ApiError through apiErrorInterceptor. Creating carries the idempotency key of the
 // attempt (NFR-DATA-003); renaming carries the version that was read and no key, as the contract
-// of PUT /sites/{siteId} says.
+// of PUT /sites/{siteId} says. FR-ORG-002: the sites that the user sees come in the session, which
+// it reads again through the session service of core.
 
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
@@ -10,6 +11,7 @@ import { map, Observable } from 'rxjs';
 import { API_BASE_URL } from '../../../../../core/http/api-base-url';
 import { ApiResponse, unwrapData } from '../../../../../core/http/api-response';
 import { withIdempotencyKey } from '../../../../../core/interceptors/idempotency.interceptor';
+import { CurrentSessionService } from '../../../../../core/session/current-session.service';
 import { IdempotencyKey } from '../../../../../shared/model/idempotency-key.model';
 import { SitesService } from '../interfaces/sites.service.interface';
 import { SiteRequestDto } from '../interfaces/requests/site-request.dto';
@@ -22,6 +24,7 @@ import { Site } from '../model/site.model';
 export class SitesHttpService extends SitesService {
   private readonly httpClient = inject(HttpClient);
   private readonly apiBaseUrl = inject(API_BASE_URL);
+  private readonly currentSession = inject(CurrentSessionService);
 
   list(): Observable<readonly Site[]> {
     return this.httpClient.get<ApiResponse<SiteResponseDto[]>>(`${this.apiBaseUrl}/sites`).pipe(
@@ -53,5 +56,9 @@ export class SitesHttpService extends SitesService {
         unwrapData(),
         map((site) => SiteMapper.toSite(site)),
       );
+  }
+
+  refreshVisibleSites(): Observable<void> {
+    return this.currentSession.restore().pipe(map(() => undefined));
   }
 }

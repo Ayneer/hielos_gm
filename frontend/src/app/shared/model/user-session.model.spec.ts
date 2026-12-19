@@ -2,6 +2,7 @@ import { RoleAssignment } from './role-assignment.model';
 import { RoleName } from './role-name.model';
 import { RoleScope } from './role-scope.model';
 import { UserSession } from './user-session.model';
+import { VisibleSite } from './visible-site.model';
 
 // FR-ACC-003: the session lasts until its expiresAt, fixed at 24 hours by the backend (ADR-009).
 describe('FR-ACC-003 UserSession knows until when it lasts', () => {
@@ -72,5 +73,25 @@ describe('FR-ORG-003 UserSession knows the roles of the organization', () => {
       ),
     ).toBe(false);
     expect(sessionWith().hasOrganizationRole(RoleName.ADMINISTRATOR)).toBe(false);
+  });
+});
+
+// FR-ORG-002: the session brings the sites that the user sees, ordered by name by the backend
+// (ADR-011, section 3); the selector of the active site chooses among them.
+describe('FR-ORG-002 UserSession knows the sites that the user sees', () => {
+  const expiresAt = new Date('2026-12-18T13:41:00-05:00');
+
+  it('FR-ORG-002 keeps the sites in the order of the backend', () => {
+    const sites = [new VisibleSite('s-2', 'Sede norte'), new VisibleSite('s-1', 'Sede sur')];
+
+    const session = new UserSession('id', 'Ana Gómez', 'admin@hielosgm.co', [], expiresAt, sites);
+
+    expect(session.sites).toEqual(sites);
+  });
+
+  it('FR-ORG-002 sees no site when none is given', () => {
+    const session = new UserSession('id', 'Ana Gómez', 'admin@hielosgm.co', [], expiresAt);
+
+    expect(session.sites).toEqual([]);
   });
 });

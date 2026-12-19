@@ -2,7 +2,8 @@ import type { Page } from '@playwright/test';
 
 // FR-ACC-003: the session of the browser tests, simulated with page.route and the answers of the
 // OpenAPI contract. GET /auth/session answers the session in force or 401 SESSION_INVALID; the
-// token itself would travel only in the HttpOnly cookie (ADR-009).
+// token itself would travel only in the HttpOnly cookie (ADR-009). FR-ORG-002: the session also
+// brings the sites that the user sees.
 
 export const sessionUrl = '**/api/v1/auth/session';
 export const sessionEnded = 'Tu sesión terminó. Inicia sesión de nuevo.';
@@ -22,10 +23,17 @@ export const administrator: SessionRole = {
   siteId: null,
 };
 
+/** A site that the user sees, as VisibleSite of OpenAPI (FR-ORG-002). */
+export interface SessionSite {
+  id: string;
+  name: string;
+}
+
 /** The body of a session in force, inside data (ADR-010). */
 export function activeSession(
   expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000),
   roles: SessionRole[] = [administrator],
+  sites: SessionSite[] = [],
 ) {
   return {
     data: {
@@ -35,6 +43,7 @@ export function activeSession(
         email: 'admin@hielosgm.co',
       },
       roles,
+      sites,
       expiresAt: expiresAt.toISOString(),
     },
   };
@@ -54,17 +63,21 @@ export const sessionInvalid = {
   }),
 };
 
-/** The browser has a session in force, of the Administrator unless other roles are given. */
+/**
+ * The browser has a session in force, of the Administrator unless other roles are given, who sees
+ * the sites given (none unless told, FR-ORG-002).
+ */
 export async function simulateSession(
   page: Page,
   expiresAt?: Date,
   roles?: SessionRole[],
+  sites?: SessionSite[],
 ): Promise<void> {
   await page.route(sessionUrl, (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(activeSession(expiresAt, roles)),
+      body: JSON.stringify(activeSession(expiresAt, roles, sites)),
     }),
   );
 }

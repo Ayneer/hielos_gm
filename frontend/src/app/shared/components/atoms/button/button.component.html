@@ -11,6 +11,8 @@
 >
   @if (args().busy) {
     <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+  } @else if (args().icon) {
+    <i [class]="'bi bi-' + args().icon + ' me-2'" aria-hidden="true"></i>
   }
   {{ label() }}
 </button>

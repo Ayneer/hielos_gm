@@ -6,6 +6,8 @@
 export interface CurrentSessionResponseDto {
   user: { id: string; name: string; email: string };
   roles: { name: string; scope: 'ORGANIZATION' | 'SITE'; siteId: string | null }[];
+  /** The sites that the user sees, ordered by name (VisibleSite of OpenAPI, FR-ORG-002). */
+  sites: { id: string; name: string }[];
   /** Instant in ISO 8601 with offset (NFR-DATA-005). */
   expiresAt: string;
 }

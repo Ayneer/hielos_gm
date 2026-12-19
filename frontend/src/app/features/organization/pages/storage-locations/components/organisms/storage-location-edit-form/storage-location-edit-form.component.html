@@ -1,0 +1,11 @@
+<form novalidate (submit)="submitForm($event)">
+  <app-form-field [args]="nameArgs()" (valueChange)="changeName($event)" />
+  <app-form-field [args]="capacityArgs()" (valueChange)="changeCapacity($event)" />
+  @if (args().errorMessage) {
+    <app-alert class="d-block mb-3" [args]="errorArgs">{{ args().errorMessage }}</app-alert>
+  }
+  <div class="app-storage-location-edit-form-actions d-flex justify-content-end gap-2 mt-4">
+    <app-button [args]="cancelArgs()" (pressed)="cancel()" />
+    <app-button [args]="saveArgs()" />
+  </div>
+</form>

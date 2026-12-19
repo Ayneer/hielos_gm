@@ -118,7 +118,7 @@ Estructura de `frontend/src/app/`:
 
 ```text
 src/app/
-├── core/             lo transversal y único: interceptores (errores, sesión, idempotencia), guards (guards/), sesión en memoria (session/), acceso al almacenamiento del navegador (storage/), estado de conexión (connection/), URL base de la API (http/), ambiente y título de la pestaña (config/) y configuración global (locale es-CO)
+├── core/             lo transversal y único: interceptores (errores, sesión, idempotencia, sede activa), guards (guards/), sesión en memoria y sede activa (session/), acceso al almacenamiento del navegador (storage/), estado de conexión (connection/), URL base de la API (http/), ambiente y título de la pestaña (config/) y configuración global (locale es-CO)
 ├── layouts/          marcos de pantalla (plantillas de atomic design), cada uno en su carpeta: main/main.layout.ts (menú y sede activa), auth/auth.layout.ts (pantallas sin sesión: contraseña e inicio de sesión)
 ├── shared/           lo reutilizable sin reglas de negocio de un módulo
 │   ├── components/   piezas visuales genéricas por nivel de atomic design: atoms/, molecules/ y organisms/ (ADR-008)
@@ -221,6 +221,12 @@ Reglas adicionales:
   - `core/guards/administrator-required.guard.ts` (`administratorRequiredGuard`) abre la ruta solo al Administrador de la organización; a cualquier otro lo devuelve a `/` sin llamar a la API. Corre después de `sessionRequiredGuard`, así que la sesión ya está en memoria. Es un guard sin argumentos porque `<module>.routes.ts` solo puede usar `core/guards`, no `shared/model`.
   - Ocultar no protege: el backend sigue respondiendo 403 `ACCESS_DENIED` a cualquier otro rol ([ADR-009, sección 7](ADR-009-autenticacion-y-sesion.md#7-quién-pide-en-cada-solicitud-fr-org-003)). Los permisos del catálogo llegan con `FR-ACC-007`.
   - El módulo `organization` se carga de forma diferida bajo `/sites`, como hijo de `MainLayout`.
+- Precisión del 2026-12-19 (`FR-ORG-002`, [plan](../planes/FR-ORG-002-frontend.md)): la sede activa en el frontend ([ADR-011](ADR-011-sede-activa.md)).
+  - `core/storage/browser-storage.service.ts` (`BrowserStorageService`) es el servicio único del almacenamiento del navegador que preveía la precisión de `NFR-SEC-001`. Usa solo `sessionStorage` y una lista cerrada de claves (enum `BrowserStorageKey`); hoy solo `ACTIVE_SITE_ID`. Si el navegador rechaza el almacenamiento, funciona como si estuviera vacío. `CurrentSessionService` borra todas las claves al olvidar la sesión.
+  - `core/session/active-site.service.ts` (`ActiveSiteService`) tiene la sede activa de la pestaña como signal, elegida entre las `sites` de la sesión (`VisibleSite`, `shared/model`), y la publica como observable (`changes`) para que la sigan las páginas de una sede.
+  - `core/interceptors/active-site.interceptor.ts` (`activeSiteInterceptor`) agrega `X-Site-Id` a las solicitudes que el servicio HTTP marca con `withActiveSite()`, igual que `withIdempotencyKey()`. Va después de `idempotencyInterceptor` en `app.config.ts`.
+  - Una página no puede usar `core/session`. La página de una sede sigue la sede activa por su contrato de servicio (`activeSiteChanges()`), que el servicio HTTP implementa con `ActiveSiteService`; el presentador se suscribe y deja de hacerlo al cerrarse la página (`takeUntilDestroyed`).
+  - El módulo `organization` declara sus rutas (`/sites` y `/storage-locations`) y se carga en la ruta vacía de `MainLayout`. Una ruta vacía con `pathMatch: 'full'` y sin hijos va antes, para que la pantalla principal no cargue el módulo.
 - Precisión del 2026-12-14 (`NFR-UX-001`, revisión del responsable): cada archivo `*.model.ts` (de un módulo y de `shared`) exporta una sola clase o un solo enum y no tiene nada más fuera de esa declaración, salvo los `import`. Tipos, constantes y funciones que la clase necesita van dentro de ella como miembros `private static`; otro concepto público va en su propio archivo. La regla de ESLint `model/single-export` ([`eslint-rules/single-model-export.js`](../../frontend/eslint-rules/single-model-export.js)) lo verifica. Por eso `sameData` pasó a `SameData.compare` y el tipo `RandomBytes` quedó dentro de la firma de `IdempotencyKey.generate`.
 
 #### Nombres

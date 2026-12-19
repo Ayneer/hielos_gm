@@ -1,13 +1,13 @@
 :host {
   display: contents;
 }
-/* Touch size (NFR-UX-003); the parent places it, as at the end of a password field. */
+/* Touch width (NFR-UX-003); its height follows the field or grows to 48 px on a touch screen
+   (styles.scss). The parent places it, as at the end of a password field. */
 .app-icon-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: 48px;
-  min-height: 48px;
   padding: 0;
   border: 0;
   color: var(--bs-secondary-color);

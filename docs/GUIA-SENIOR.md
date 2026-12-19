@@ -414,11 +414,18 @@ Fuera del modelo, los casos de uso, adaptadores, handlers y la configuración so
 
 **Por qué en el caso de uso y no en un filtro.** Un filtro tendría que consultar la sede en todas las solicitudes, incluso en las que no son de una sede, y correr después del filtro de sesión. En el caso de uso la regla se prueba sin HTTP y otros módulos la reutilizan llamando a `FindSiteUseCase`, que es la API pública de `organization`.
 
+**Cómo lo hace el frontend.**
+- El encabezado muestra siempre el selector "Sede activa" con las `sites` de la sesión. `ActiveSiteService` (`core/session`) tiene la sede elegida como signal y la guarda en el `sessionStorage` de la pestaña: una recarga la conserva y otra pestaña tiene la suya, igual que en el backend.
+- El servicio HTTP marca cada solicitud de una sede con `withActiveSite()` y `activeSiteInterceptor` le pone `X-Site-Id`. Las demás solicitudes, como la sesión, salen sin él.
+- La página de una sede sigue los cambios: al cambiar de sede vuelve a leer la lista, descarta la respuesta de la sede anterior que aún no llegaba y cierra los formularios. Mientras viaja un cambio sobre una sede, el selector espera, para que la respuesta sea de la sede que se ve.
+
+**Por qué `sessionStorage` y no `localStorage`.** `localStorage` es común a todas las pestañas: elegir la sede sur en una cambiaría la que abre la siguiente. `sessionStorage` es de una pestaña, así que repite en el navegador la misma idea del encabezado. Guarda solo el id de la sede, que no es sensible.
+
 **Por qué 404 y no 403 para una sede ajena.** Un 403 confirmaría que la sede existe. Con 404, quien prueba ids de otras sedes u organizaciones no aprende nada.
 
 > **Dilo así:** "La sede activa viaja en un encabezado en cada solicitud, no en la sesión, para que dos pestañas puedan trabajar en sedes distintas. Cada caso de uso la valida con un caso de uso compartido del módulo de organización y luego todas las consultas filtran por organización y sede; un registro de otra sede responde 404, igual que uno inexistente. Lo demostramos con una prueba contra PostgreSQL real: lo creado en una sede no aparece en la otra."
 
-**Conceptos clave:** sede activa, aislamiento de datos (multi-tenancy por fila), encabezado de contexto, 404 para no revelar, filtrar siempre por la llave del dueño, prueba de aislamiento entre dos sedes.
+**Conceptos clave:** sede activa, aislamiento de datos (multi-tenancy por fila), encabezado de contexto, 404 para no revelar, filtrar siempre por la llave del dueño, prueba de aislamiento entre dos sedes, `sessionStorage` por pestaña, interceptor por marca de solicitud, descartar respuestas viejas al cambiar de contexto.
 
 ---
 

@@ -77,6 +77,27 @@ $shadow-high:
   }
 }
 
+// FR-ORG-002: on a phone the selector of the active site takes its own line under the title; from
+// md it sits next to the title. Its label stays visible, so the user always knows the site.
+.app-site {
+  display: flex;
+  flex: 1 0 100%;
+  order: 1;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.app-site-label {
+  flex: 0 0 auto;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.app-site-select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .app-user {
   min-width: 0;
   font-weight: 600;
@@ -163,6 +184,16 @@ $shadow-high:
 }
 
 @media (min-width: $md) {
+  .app-site {
+    flex: 0 1 18rem;
+    order: 0;
+    margin-left: 1rem;
+  }
+
+  .app-site-select {
+    min-height: auto;
+  }
+
   .app-sign-out {
     width: auto;
     padding: 0 0.75rem;

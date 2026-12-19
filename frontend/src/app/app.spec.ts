@@ -15,6 +15,7 @@ import { ApiError } from './shared/model/api-error.model';
 import { RoleAssignment } from './shared/model/role-assignment.model';
 import { RoleScope } from './shared/model/role-scope.model';
 import { UserSession } from './shared/model/user-session.model';
+import { VisibleSite } from './shared/model/visible-site.model';
 
 // FR-ACC-003: the session in force is simulated; without one, its check fails as the backend does.
 const currentSession = {
@@ -119,6 +120,40 @@ describe('NFR-FE-001 application startup', () => {
     expect(TestBed.inject(Router).url).toBe('/sites');
     expect(harness.routeNativeElement?.querySelector('h2')?.textContent?.trim()).toBe('Sedes');
     TestBed.inject(HttpTestingController).expectOne('/api/v1/sites').flush({ data: [] });
+  });
+
+  it('FR-ORG-002 opens the storage locations of the active site for the Administrator', async () => {
+    sessionStorage.clear();
+    currentSession.session.set(
+      new UserSession(
+        'u-1',
+        'Ana Gómez',
+        'admin@hielosgm.co',
+        [new RoleAssignment('ADMINISTRATOR', RoleScope.ORGANIZATION, null)],
+        new Date(),
+        [new VisibleSite('s-1', 'Sede norte')],
+      ),
+    );
+
+    const harness = await RouterTestingHarness.create('/storage-locations');
+    TestBed.tick();
+
+    expect(TestBed.inject(Router).url).toBe('/storage-locations');
+    expect(harness.routeNativeElement?.querySelector('h2')?.textContent?.trim()).toBe(
+      'Almacenamientos',
+    );
+    const request = TestBed.inject(HttpTestingController).expectOne('/api/v1/storage-locations');
+    expect(request.request.headers.get('X-Site-Id')).toBe('s-1');
+    request.flush({ data: [] });
+  });
+
+  it('FR-ORG-002 opens the main screen without loading the organization module', () => {
+    const main = routes.find((route) => route.component === MainLayout);
+
+    expect(main?.children?.[0]).toEqual({ path: '', pathMatch: 'full', children: [] });
+    expect(main?.children?.[1]).toEqual(
+      expect.objectContaining({ path: '', loadChildren: expect.any(Function) }),
+    );
   });
 
   it('FR-ACC-002 shows the password screens inside the auth layout, loading the access module lazily', async () => {

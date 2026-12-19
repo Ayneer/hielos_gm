@@ -5,6 +5,9 @@
 // sign-in with the detail of the backend, so the screen does not stay open with its data. It lives
 // in core because the guards, the session interceptor and the main layout use it, and none of them
 // may import a module.
+// FR-ORG-002: the session brings the sites that the user sees. Forgetting the session also clears
+// what the tab kept in the browser storage, such as the active site, so the next user of the tab
+// starts in the first site (ADR-011).
 
 import { HttpClient } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
@@ -17,7 +20,9 @@ import { RoleAssignment } from '../../shared/model/role-assignment.model';
 import { RoleScope } from '../../shared/model/role-scope.model';
 import { SessionEndedNotice } from '../../shared/model/session-ended-notice.model';
 import { UserSession } from '../../shared/model/user-session.model';
+import { VisibleSite } from '../../shared/model/visible-site.model';
 import { API_BASE_URL } from '../http/api-base-url';
+import { BrowserStorageService } from '../storage/browser-storage.service';
 import { ApiResponse, unwrapData } from '../http/api-response';
 import { sessionCheck } from './session-check.context';
 
@@ -32,6 +37,7 @@ export class CurrentSessionService {
   private readonly httpClient = inject(HttpClient);
   private readonly apiBaseUrl = inject(API_BASE_URL);
   private readonly router = inject(Router);
+  private readonly browserStorage = inject(BrowserStorageService);
   private readonly current = signal<UserSession | null>(null);
   private expiryTimer: ReturnType<typeof setTimeout> | null = null;
   private noSessionConfirmed = false;
@@ -140,6 +146,7 @@ export class CurrentSessionService {
     this.stopTimer();
     this.current.set(null);
     this.noSessionConfirmed = true;
+    this.browserStorage.clear();
   }
 
   private stopTimer(): void {
@@ -167,6 +174,7 @@ export class CurrentSessionService {
       answer.user.email,
       answer.roles.map((role) => new RoleAssignment(role.name, RoleScope[role.scope], role.siteId)),
       new Date(answer.expiresAt),
+      answer.sites.map((site) => new VisibleSite(site.id, site.name)),
     );
   }
 }

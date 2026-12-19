@@ -1,0 +1,48 @@
+// ADR-008: the list opens under the button, aligned to its end, over what follows.
+.app-action-menu {
+  position: relative;
+}
+
+.app-action-menu-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  color: var(--bs-secondary-color);
+
+  &:hover,
+  &:focus-visible,
+  &[aria-expanded='true'] {
+    color: var(--bs-body-color);
+    background-color: var(--bs-tertiary-bg);
+  }
+}
+
+.app-action-menu-list {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  right: 0;
+  min-width: 11rem;
+  box-shadow: var(--bs-box-shadow);
+}
+
+.app-action-menu-item {
+  display: flex;
+  align-items: center;
+  padding-block: 0.5rem;
+}
+
+// NFR-UX-003: on a touch screen the button and each action take the touch target.
+@media (pointer: coarse) {
+  .app-action-menu-button {
+    width: 48px;
+    height: 48px;
+  }
+
+  .app-action-menu-item {
+    min-height: 48px;
+  }
+}

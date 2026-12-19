@@ -3,7 +3,8 @@
 // goes under the field; a site that someone else changed, or that no longer exists, closes the
 // edit and reads the list again; anything else, such as 403 ACCESS_DENIED or no connection, is a
 // message for the whole form. After each change it reads the list again, in the order of the
-// backend.
+// backend. FR-ORG-002: after creating or renaming a site it also reads the session again, so the
+// selector of the active site shows the change; if that fails, the next reload shows it.
 
 import { inject } from '@angular/core';
 import { ApiError } from '../../../../../../shared/model/api-error.model';
@@ -11,6 +12,7 @@ import { ApiErrorCode } from '../../../../../../shared/model/api-error-code.mode
 import { Site } from '../../model/site.model';
 import { CreateSiteUseCase } from '../../use-cases/create-site/create-site.use-case';
 import { ListSitesUseCase } from '../../use-cases/list-sites/list-sites.use-case';
+import { RefreshVisibleSitesUseCase } from '../../use-cases/refresh-visible-sites/refresh-visible-sites.use-case';
 import { RenameSiteUseCase } from '../../use-cases/rename-site/rename-site.use-case';
 import { SitesView } from '../../interfaces/sites.view';
 
@@ -30,6 +32,7 @@ export class SitesPresenter {
   private readonly listSitesUseCase = inject(ListSitesUseCase);
   private readonly createSiteUseCase = inject(CreateSiteUseCase);
   private readonly renameSiteUseCase = inject(RenameSiteUseCase);
+  private readonly refreshVisibleSitesUseCase = inject(RefreshVisibleSitesUseCase);
 
   /** Created by its page, which passes itself as the view: `new Presenter(this)`. */
   constructor(private readonly view: SitesView) {}
@@ -55,6 +58,7 @@ export class SitesPresenter {
         this.view.showCreating(false);
         this.view.showCreated(site);
         this.load();
+        this.refreshVisibleSites();
       },
       error: (error: unknown) => {
         this.view.showCreating(false);
@@ -75,6 +79,7 @@ export class SitesPresenter {
         this.view.showRenaming(false);
         this.view.showRenamed(renamed);
         this.load();
+        this.refreshVisibleSites();
       },
       error: (error: unknown) => {
         this.view.showRenaming(false);
@@ -91,6 +96,11 @@ export class SitesPresenter {
         this.view.showRenameError(apiError.message);
       },
     });
+  }
+
+  /** The selector of the active site follows the change; a failure leaves it for the next reload. */
+  private refreshVisibleSites(): void {
+    this.refreshVisibleSitesUseCase.execute().subscribe({ error: () => undefined });
   }
 
   private static apiError(error: unknown): ApiError {

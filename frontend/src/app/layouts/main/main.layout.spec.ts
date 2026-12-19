@@ -3,11 +3,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, Subject } from 'rxjs';
 import { APP_ENVIRONMENT } from '../../core/config/app-environment';
+import { ActiveSiteService } from '../../core/session/active-site.service';
 import { CurrentSessionService } from '../../core/session/current-session.service';
 import { ApiError } from '../../shared/model/api-error.model';
 import { RoleAssignment } from '../../shared/model/role-assignment.model';
 import { RoleScope } from '../../shared/model/role-scope.model';
 import { UserSession } from '../../shared/model/user-session.model';
+import { VisibleSite } from '../../shared/model/visible-site.model';
 import { MainLayout } from './main.layout';
 
 // FR-ACC-003: the session in force; signing out answers through a subject the test controls.
@@ -200,7 +202,8 @@ describe('NFR-UX-003 main layout', () => {
   });
 
   // FR-ORG-003: only the Administrator of the organization manages sites, so the option is hidden
-  // from anyone else. The session in memory decides; it changes without opening the layout again.
+  // from anyone else, and so are the storage locations of the active site (FR-ORG-002). The session
+  // in memory decides; it changes without opening the layout again.
   describe('FR-ORG-003 options by role', () => {
     function sessionWith(...roles: RoleAssignment[]): UserSession {
       return new UserSession('u-1', 'Ana Gómez', 'admin@hielosgm.co', roles, new Date());
@@ -216,8 +219,9 @@ describe('NFR-UX-003 main layout', () => {
       );
       await fixture.whenStable();
 
-      expect(labels()).toEqual(['Inicio', 'Sedes']);
+      expect(labels()).toEqual(['Inicio', 'Sedes', 'Almacenamientos']);
       expect(menu().querySelectorAll('a')[1].getAttribute('href')).toBe('/sites');
+      expect(menu().querySelectorAll('a')[2].getAttribute('href')).toBe('/storage-locations');
     });
 
     it.each([
@@ -239,6 +243,88 @@ describe('NFR-UX-003 main layout', () => {
       await fixture.whenStable();
 
       expect(labels()).toEqual(['Inicio']);
+    });
+  });
+
+  // FR-ORG-002: the selector of the active site, always visible in the header (ADR-011). It lists
+  // the sites of the session; choosing one makes it the active site of the tab. It waits while a
+  // change on a site or the sign-out is on its way.
+  describe('FR-ORG-002 selector of the active site', () => {
+    const north = new VisibleSite('s-1', 'Sede norte');
+    const south = new VisibleSite('s-2', 'Sede sur');
+
+    function selector(): HTMLSelectElement {
+      return element.querySelector('header select#active-site') as HTMLSelectElement;
+    }
+
+    function options(): (string | undefined)[] {
+      return Array.from(selector().options).map((option) => option.textContent?.trim());
+    }
+
+    async function signIn(...sites: VisibleSite[]): Promise<void> {
+      currentSession.session.set(
+        new UserSession('u-1', 'Ana Gómez', 'admin@hielosgm.co', [], new Date(), sites),
+      );
+      await fixture.whenStable();
+    }
+
+    beforeEach(() => sessionStorage.clear());
+
+    afterEach(() => sessionStorage.clear());
+
+    it('FR-ORG-002 shows the sites of the session with a Spanish name', async () => {
+      await signIn(north, south);
+
+      expect(element.querySelector('label[for="active-site"]')?.textContent?.trim()).toBe(
+        'Sede activa',
+      );
+      expect(options()).toEqual(['Sede norte', 'Sede sur']);
+      expect(selector().value).toBe('s-1');
+      expect(selector().disabled).toBe(false);
+    });
+
+    it('FR-ORG-002 stays visible with a single site', async () => {
+      await signIn(south);
+
+      expect(options()).toEqual(['Sede sur']);
+      expect(selector().value).toBe('s-2');
+    });
+
+    it('FR-ORG-002 says that there are no sites when the user sees none', async () => {
+      await signIn();
+
+      expect(options()).toEqual(['Sin sedes']);
+      expect(selector().disabled).toBe(true);
+    });
+
+    it('FR-ORG-002 changes the active site of the tab', async () => {
+      await signIn(north, south);
+
+      selector().value = 's-2';
+      selector().dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+
+      expect(TestBed.inject(ActiveSiteService).activeSite()).toBe(south);
+      expect(selector().value).toBe('s-2');
+    });
+
+    it('FR-ORG-002 waits while a change on a site is on its way', async () => {
+      await signIn(north, south);
+      const end = TestBed.inject(ActiveSiteService).startSiteWrite();
+      await fixture.whenStable();
+
+      expect(selector().disabled).toBe(true);
+      end();
+      await fixture.whenStable();
+      expect(selector().disabled).toBe(false);
+    });
+
+    it('FR-ORG-002 waits while the session is being closed', async () => {
+      await signIn(north, south);
+
+      await click(element.querySelector('button[aria-label="Cerrar sesión"]') as HTMLElement);
+
+      expect(selector().disabled).toBe(true);
     });
   });
 

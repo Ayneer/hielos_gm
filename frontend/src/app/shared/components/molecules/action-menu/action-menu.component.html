@@ -1,0 +1,30 @@
+<div class="app-action-menu">
+  <button
+    #toggleButton
+    type="button"
+    class="btn app-action-menu-button"
+    [id]="args().id + '-button'"
+    [attr.aria-label]="args().accessibleName"
+    [attr.aria-expanded]="open()"
+    [attr.aria-controls]="open() ? args().id : null"
+    (click)="toggle()"
+  >
+    <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
+  </button>
+  @if (open()) {
+    <ul class="dropdown-menu show app-action-menu-list" [id]="args().id">
+      @for (item of args().items; track item.id) {
+        <li>
+          <button
+            type="button"
+            class="dropdown-item app-action-menu-item"
+            [disabled]="item.disabled ?? false"
+            (click)="chooseItem(item)"
+          >
+            <i [class]="'bi bi-' + item.icon + ' me-2'" aria-hidden="true"></i>{{ item.label }}
+          </button>
+        </li>
+      }
+    </ul>
+  }
+</div>

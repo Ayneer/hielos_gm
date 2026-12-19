@@ -5,6 +5,8 @@ export interface ButtonArgs {
   readonly type: 'submit' | 'button';
   /** Bootstrap look; primary by default. */
   readonly look?: 'primary' | 'outline-secondary';
+  /** Name of a Bootstrap Icons icon shown before the label, without the `bi-` prefix. */
+  readonly icon?: 'plus-lg';
   readonly disabled?: boolean;
   /** The action is in progress: the button cannot be pressed and shows busyLabel. */
   readonly busy?: boolean;

@@ -1,0 +1,64 @@
+@if (cards(); as list) {
+  @if (list.length === 0) {
+    <p class="text-body-secondary mb-0">
+      Aún no hay almacenamientos en esta sede. Crea el primero con Nuevo almacenamiento.
+    </p>
+  } @else {
+    <ul class="app-storage-location-cards list-unstyled row g-3 mb-0">
+      @for (card of list; track card.location.id) {
+        <li class="col-12 col-md-6 col-xl-4">
+          <article class="app-storage-location-card">
+            <div class="d-flex align-items-start gap-2">
+              <span class="app-storage-location-icon" aria-hidden="true">
+                <i class="bi bi-snow"></i>
+              </span>
+              <div class="flex-grow-1 min-w-0">
+                <h4 class="app-storage-location-name h6 mb-0">{{ card.location.name }}</h4>
+                <p class="app-storage-location-capacity small text-body-secondary mb-0">
+                  {{ card.capacityLabel }}
+                </p>
+              </div>
+              <app-action-menu [args]="card.menuArgs" (choose)="chooseAction(card.location)" />
+            </div>
+            <div class="d-flex justify-content-between gap-2 mt-3 mb-1 small">
+              <span class="app-storage-location-used">{{ card.usedLabel }}</span>
+              <span
+                class="app-storage-location-percent"
+                [class.text-danger]="card.over"
+                [class.fw-semibold]="card.over"
+                >{{ card.percentLabel }}</span
+              >
+            </div>
+            <div
+              class="progress app-storage-location-bar"
+              role="progressbar"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              [attr.aria-label]="'Uso de ' + card.location.name"
+              [attr.aria-valuenow]="card.barPercent"
+              [attr.aria-valuetext]="card.barText"
+            >
+              <div
+                class="progress-bar"
+                [class]="card.barTone"
+                [style.width.%]="card.barPercent"
+              ></div>
+            </div>
+            <p
+              class="app-storage-location-room small mt-2 mb-0"
+              [class.text-danger]="card.over"
+              [class.text-body-secondary]="!card.over"
+            >
+              @if (card.over) {
+                <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+              }
+              {{ card.roomLabel }}
+            </p>
+          </article>
+        </li>
+      }
+    </ul>
+  }
+} @else if (args().loading) {
+  <p class="text-body-secondary mb-0" role="status">Cargando almacenamientos…</p>
+}

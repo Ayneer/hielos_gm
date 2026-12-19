@@ -33,7 +33,9 @@ const sessionBackend: HttpInterceptorFn = (request, next) => {
   }
   const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
   const user = { id: 'u-1', name: 'Ana Gómez', email: 'admin@hielosgm.co' };
-  return of(new HttpResponse({ status: 200, body: { data: { user, roles: [], expiresAt } } }));
+  return of(
+    new HttpResponse({ status: 200, body: { data: { user, roles: [], sites: [], expiresAt } } }),
+  );
 };
 
 describe('FR-ACC-002 access routes', () => {

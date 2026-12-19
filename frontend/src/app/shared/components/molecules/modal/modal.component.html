@@ -1,0 +1,22 @@
+<dialog
+  #dialog
+  class="app-modal"
+  [id]="args().id"
+  [attr.aria-labelledby]="args().id + '-title'"
+  (cancel)="cancel($event)"
+>
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2 class="modal-title h5" [id]="args().id + '-title'">{{ args().title }}</h2>
+      <button
+        type="button"
+        class="btn-close app-modal-close"
+        aria-label="Cerrar"
+        (click)="close()"
+      ></button>
+    </div>
+    <div class="modal-body">
+      <ng-content />
+    </div>
+  </div>
+</dialog>

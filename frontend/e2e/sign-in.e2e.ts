@@ -16,6 +16,7 @@ const signedIn = {
   data: {
     user: { id: '0b6f2d1e-4a3c-4f5e-9d8b-7c6a5b4e3d2f', name: 'Ana Gómez', email },
     roles: [{ name: 'ADMINISTRATOR', scope: 'ORGANIZATION', siteId: null }],
+    sites: [{ id: '1f0c2a4e-0000-4000-8000-000000000001', name: 'Sede principal' }],
     expiresAt: '2026-12-18T13:41:00-05:00',
   },
 };

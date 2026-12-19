@@ -109,4 +109,22 @@ describe('FR-ACC-002 ButtonComponent', () => {
     expect(button.getAttribute('aria-pressed')).toBe('true');
     expect(button.getAttribute('aria-controls')).toBe('password');
   });
+
+  it('FR-ORG-002 shows its Bootstrap icon before the label, hidden from screen readers', () => {
+    const { button } = render({ label: 'Nuevo almacenamiento', type: 'button', icon: 'plus-lg' });
+    const icon = button.querySelector('i');
+
+    expect(icon?.classList).toContain('bi');
+    expect(icon?.classList).toContain('bi-plus-lg');
+    expect(icon?.getAttribute('aria-hidden')).toBe('true');
+    expect(button.textContent?.trim()).toBe('Nuevo almacenamiento');
+    expect(render({ label: 'Guardar', type: 'submit' }).button.querySelector('i')).toBeNull();
+  });
+
+  it('FR-ORG-002 shows the spinner instead of its icon while busy', () => {
+    const { button } = render({ label: 'Crear', type: 'submit', icon: 'plus-lg', busy: true });
+
+    expect(button.querySelector('i')).toBeNull();
+    expect(button.querySelector('.spinner-border')).not.toBeNull();
+  });
 });

@@ -8,7 +8,9 @@ import { CurrentSessionResponseDto } from '../../shared/interfaces/current-sessi
 import { ApiError } from '../../shared/model/api-error.model';
 import { RoleScope } from '../../shared/model/role-scope.model';
 import { SessionEndedNotice } from '../../shared/model/session-ended-notice.model';
+import { VisibleSite } from '../../shared/model/visible-site.model';
 import { apiErrorInterceptor } from '../interceptors/api-error.interceptor';
+import { BrowserStorageKey, BrowserStorageService } from '../storage/browser-storage.service';
 import { CurrentSessionService } from './current-session.service';
 import { SESSION_CHECK } from './session-check.context';
 
@@ -28,6 +30,10 @@ function answer(expiresAt = IN_24_HOURS): { data: CurrentSessionResponseDto } {
     data: {
       user: { id: 'u-1', name: 'Ana Gómez', email: 'admin@hielosgm.co' },
       roles: [{ name: 'ADMINISTRATOR', scope: 'ORGANIZATION', siteId: null }],
+      sites: [
+        { id: 's-1', name: 'Sede norte' },
+        { id: 's-2', name: 'Sede sur' },
+      ],
       expiresAt,
     },
   };
@@ -135,6 +141,10 @@ describe('FR-ACC-003 current session', () => {
     expect(session.roles[0].scope).toBe(RoleScope.ORGANIZATION);
     expect(session.roles[0].siteId).toBeNull();
     expect(session.expiresAt).toEqual(new Date(IN_24_HOURS));
+    expect(session.sites).toEqual([
+      new VisibleSite('s-1', 'Sede norte'),
+      new VisibleSite('s-2', 'Sede sur'),
+    ]);
     expect(service.session()).toBe(session);
     expect(service.hasActiveSession()).toBe(true);
   });
@@ -219,6 +229,28 @@ describe('FR-ACC-003 current session', () => {
       });
       jest.advanceTimersByTime(24 * 60 * 60 * 1000);
       backend.expectNone(SESSION_URL);
+    });
+
+    it('FR-ORG-002 forgets the active site of the tab, so the next user starts in the first site', async () => {
+      await restore();
+      const storage = TestBed.inject(BrowserStorageService);
+      storage.write(BrowserStorageKey.ACTIVE_SITE_ID, 's-2');
+
+      const result = firstValueFrom(service.signOut(), { defaultValue: undefined });
+      backend.expectOne(LOGOUT_URL).flush(null, { status: 204, statusText: 'No Content' });
+      await result;
+
+      expect(storage.read(BrowserStorageKey.ACTIVE_SITE_ID)).toBeNull();
+    });
+
+    it('FR-ORG-002 forgets the active site of the tab when the session ends by itself', async () => {
+      await restore();
+      const storage = TestBed.inject(BrowserStorageService);
+      storage.write(BrowserStorageKey.ACTIVE_SITE_ID, 's-2');
+
+      service.end(ENDED);
+
+      expect(storage.read(BrowserStorageKey.ACTIVE_SITE_ID)).toBeNull();
     });
 
     it('FR-ACC-003 does nothing more when the session was already forgotten', async () => {
