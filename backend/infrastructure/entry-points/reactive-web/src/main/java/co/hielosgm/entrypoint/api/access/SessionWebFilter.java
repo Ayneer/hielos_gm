@@ -71,7 +71,7 @@ public class SessionWebFilter implements WebFilter {
      * FR-ORG-003: who asks, as other modules see it: the user, the organization and the roles of the
      * session as they are. Each use case decides which role it needs.
      */
-    private static RequesterValue requesterOf(FindCurrentSessionResult session) {
+    static RequesterValue requesterOf(FindCurrentSessionResult session) {
         return new RequesterValue(session.user().id(), session.user().organizationId(), session.roles());
     }
 

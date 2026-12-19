@@ -20,6 +20,7 @@ class RequesterValueTests {
     private static final UUID USER = UUID.fromString("00000000-0000-0000-0000-0000000000b1");
     private static final UUID ORGANIZATION = UUID.fromString("00000000-0000-0000-0000-0000000000c1");
     private static final UUID SITE = UUID.fromString("00000000-0000-0000-0000-0000000000d1");
+    private static final UUID OTHER_SITE = UUID.fromString("00000000-0000-0000-0000-0000000000d2");
     private static final RoleAssignmentValue ADMINISTRATOR =
             new RoleAssignmentValue(RoleAssignmentValue.ADMINISTRATOR, RoleScope.ORGANIZATION, null);
     private static final RoleAssignmentValue SELLER = new RoleAssignmentValue("SELLER", RoleScope.SITE, SITE);
@@ -83,5 +84,26 @@ class RequesterValueTests {
 
         assertThatThrownBy(() -> seller.requireOrganizationRole(RoleAssignmentValue.ADMINISTRATOR))
                 .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    @DisplayName("FR-ORG-002: a role of the whole organization sees every site, also the ones created later")
+    void organizationRoleSeesEverySite() {
+        RequesterValue administrator = new RequesterValue(USER, ORGANIZATION, List.of(ADMINISTRATOR));
+
+        assertThat(administrator.canSee(SITE)).isTrue();
+        assertThat(administrator.canSee(OTHER_SITE)).isTrue();
+    }
+
+    @Test
+    @DisplayName("FR-ORG-002: a role of a site sees only that site, and no role sees nothing")
+    void siteRoleSeesOnlyItsSite() {
+        RequesterValue seller = new RequesterValue(USER, ORGANIZATION, List.of(SELLER));
+        RequesterValue withoutRoles = new RequesterValue(USER, ORGANIZATION, List.of());
+
+        assertThat(seller.canSee(SITE)).isTrue();
+        assertThat(seller.canSee(OTHER_SITE)).isFalse();
+        assertThat(seller.canSee(null)).isFalse();
+        assertThat(withoutRoles.canSee(SITE)).isFalse();
     }
 }

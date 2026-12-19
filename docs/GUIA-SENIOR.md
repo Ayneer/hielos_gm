@@ -25,6 +25,7 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
    - [Inicio de sesión: token opaco en cookie `HttpOnly`](#27-inicio-de-sesión-token-opaco-en-cookie-httponly)
    - [Sobre de las respuestas: `data` y `meta`](#28-sobre-de-las-respuestas-data-y-meta)
    - [Quién pide y permisos sin ciclos entre módulos](#29-quién-pide-y-permisos-sin-ciclos-entre-módulos)
+   - [Sede activa y datos que no se mezclan entre sedes](#210-sede-activa-y-datos-que-no-se-mezclan-entre-sedes)
 3. [Datos](#3-datos)
    - [PostgreSQL](#31-postgresql)
    - [R2DBC](#32-r2dbc)
@@ -396,6 +397,28 @@ Fuera del modelo, los casos de uso, adaptadores, handlers y la configuración so
 > **Dilo así:** "El filtro de sesión deja en cada solicitud un objeto inmutable con quién pide: usuario, organización y sus roles, sin interpretarlos. Vive en `shared`, así que cualquier módulo lo usa sin depender del módulo de acceso, y evitamos un ciclo que ArchUnit no deja pasar. Cada caso de uso dice qué rol necesita y responde 403 si falta; la organización y el autor de la auditoría salen de ahí, nunca del cliente."
 
 **Conceptos clave:** solicitante, atributos de la solicitud, ciclo entre módulos, inversión de dependencias, tipo neutro en `shared`, 401 frente a 403, comprobar el permiso antes que los datos.
+
+### 2.10 Sede activa y datos que no se mezclan entre sedes
+
+**Estado:** implementado en el backend (`FR-ORG-002`, [ADR-011](adr/ADR-011-sede-activa.md), [plan](planes/FR-ORG-002-backend.md)): [`ActiveSites`](../backend/infrastructure/entry-points/reactive-web/src/main/java/co/hielosgm/entrypoint/api/shared/ActiveSites.java), [`FindSiteUseCase`](../backend/domain/usecase/src/main/java/co/hielosgm/usecase/organization/findsite/FindSiteUseCase.java), [`ListVisibleSitesUseCase`](../backend/domain/usecase/src/main/java/co/hielosgm/usecase/organization/listvisiblesites/ListVisibleSitesUseCase.java) y los almacenamientos por sede, que se crean, leen y editan solo desde su sede ([`StorageLocationR2dbcAdapter`](../backend/infrastructure/driven-adapters/r2dbc-postgresql/src/main/java/co/hielosgm/drivenadapter/r2dbc/organization/StorageLocationR2dbcAdapter.java)). Lo prueban `SiteIsolationTests` (PostgreSQL real), `FindSiteUseCaseTests`, los `*StorageLocation*Tests` y `OrganizationHandlerTests`. El selector del frontend está pendiente.
+
+**Qué es.** Cada sede del negocio tiene sus propios datos: inventario, caja, ventas. El usuario trabaja en una a la vez, la [sede activa](GLOSARIO-TECNICO.md). Separar por sede significa que una consulta hecha desde la sede norte nunca devuelve algo de la sede sur, aunque las dos estén en las mismas tablas.
+
+**Cómo funciona aquí.**
+- Al iniciar sesión, la respuesta trae `sites`: las sedes que el usuario puede elegir. El Administrador ve todas; un rol de sede, solo la suya (`RequesterValue.canSee`).
+- El frontend envía la sede elegida en el encabezado `X-Site-Id`. El handler la lee con `ActiveSites.siteId(...)` y la pasa en el comando.
+- El caso de uso revisa primero el permiso, luego llama a `FindSiteUseCase`: la sede debe existir, ser de la organización y ser visible para el usuario. Si falta, 400 `ACTIVE_SITE_REQUIRED`; si no cumple, 404.
+- Cada tabla por sede tiene `organization_id` y `site_id`, y el gateway siempre recibe las dos (`findBySite`, `findInSite`). Nunca se busca un registro solo por su id: así, pedir desde la sede sur el congelador de la sede norte responde 404, como si no existiera.
+
+**Por qué un encabezado y no la sesión.** Si la sesión guardara la sede activa, dos pestañas abiertas la compartirían: cambiar a la sede sur en una pestaña haría que la otra registrara ventas en la sede sur sin que el usuario lo note. Con el encabezado, cada pestaña dice en qué sede trabaja en cada solicitud.
+
+**Por qué en el caso de uso y no en un filtro.** Un filtro tendría que consultar la sede en todas las solicitudes, incluso en las que no son de una sede, y correr después del filtro de sesión. En el caso de uso la regla se prueba sin HTTP y otros módulos la reutilizan llamando a `FindSiteUseCase`, que es la API pública de `organization`.
+
+**Por qué 404 y no 403 para una sede ajena.** Un 403 confirmaría que la sede existe. Con 404, quien prueba ids de otras sedes u organizaciones no aprende nada.
+
+> **Dilo así:** "La sede activa viaja en un encabezado en cada solicitud, no en la sesión, para que dos pestañas puedan trabajar en sedes distintas. Cada caso de uso la valida con un caso de uso compartido del módulo de organización y luego todas las consultas filtran por organización y sede; un registro de otra sede responde 404, igual que uno inexistente. Lo demostramos con una prueba contra PostgreSQL real: lo creado en una sede no aparece en la otra."
+
+**Conceptos clave:** sede activa, aislamiento de datos (multi-tenancy por fila), encabezado de contexto, 404 para no revelar, filtrar siempre por la llave del dueño, prueba de aislamiento entre dos sedes.
 
 ---
 

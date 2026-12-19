@@ -48,7 +48,7 @@ Orden: 18 · Depende de: FR-ACC-009, FR-ACC-002
 - Autenticación.
 - Pruebas: Credenciales válidas, inválidas y usuario inhabilitado.
 - Nota: `POST /auth/login` (`SignInUseCase`) comprueba la contraseña con Argon2id y, si el usuario está `ACTIVE`, guarda en `access.session` solo el SHA-256 de un token aleatorio de 256 bits, con vencimiento a las 24 horas. Responde 200 con `{ user, roles, expiresAt }` y el token solo en la cookie `HGM_SESSION` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api`). Un correo sin cuenta, una contraseña incorrecta o un usuario que no puede iniciar sesión responden igual, 401 con `INVALID_CREDENTIALS`, y sin cuenta se calcula igual un Argon2id para no delatarla por el tiempo. Sin auditoría ni `Idempotency-Key` ([ADR-009](../adr/ADR-009-autenticacion-y-sesion.md), [plan](../planes/FR-ACC-001-backend.md)).
-- Nota: el estado inhabilitado aún no existe; "usuario inhabilitado" se prueba hoy con `PENDING_PASSWORD`, y [FR-ACC-004](#fr-acc-004--inhabilitar-usuarios) lo cubrirá con `User.canSignIn()`. Las sedes que ve el usuario llegan con [FR-ORG-002](#fr-org-002--separación-de-datos-por-sede) (decisión del responsable, 2026-12-18); hoy la respuesta trae los roles.
+- Nota: el estado inhabilitado aún no existe; "usuario inhabilitado" se prueba hoy con `PENDING_PASSWORD`, y [FR-ACC-004](#fr-acc-004--inhabilitar-usuarios) lo cubrirá con `User.canSignIn()`. Desde [FR-ORG-002](#fr-org-002--separación-de-datos-por-sede), la respuesta también trae en `sites` las sedes que ve el usuario (decisión del responsable, 2026-12-18).
 
 **Frontend** · [x] hecho
 - Pantalla de ingreso.
@@ -99,9 +99,11 @@ Orden: 21 · Depende de: FR-ORG-003
 
 **Criterio de aceptación:** Operaciones, inventarios y cuentas quedan en su sede y no se mezclan.
 
-**Backend** · [ ] pendiente
+**Backend** · [x] hecho
 - Todo registro lleva sede y se filtra por ella.
 - Pruebas: Aislamiento entre dos sedes.
+- Nota: cada solicitud sobre datos de una sede envía la sede activa en el encabezado `X-Site-Id`, y el caso de uso la comprueba con `FindSiteUseCase` antes de leer o escribir: sin ella responde 400 `ACTIVE_SITE_REQUIRED` ("Elige la sede en la que estás trabajando e intenta de nuevo."); una sede que no existe, es de otra organización o el usuario no ve responde 404. El Administrador ve todas las sedes de la organización, incluidas las futuras, y un rol de sede solo la suya (`RequesterValue.canSee`); el ingreso y `GET /auth/session` traen esas sedes en `sites` para el selector ([ADR-011](../adr/ADR-011-sede-activa.md), [plan](../planes/FR-ORG-002-backend.md)).
+- Nota: como aún no hay ventas, inventario ni cuentas, el aislamiento se demuestra con los almacenamientos de [FR-ORG-001](#fr-org-001--almacenamientos-y-capacidad), que se adelantan en lo básico: crear, listar y ver uno, siempre en la sede activa (decisión del responsable, 2026-12-19). Lo creado en una sede no aparece en otra, y pedirlo desde otra sede responde 404. Cada tabla por sede lleva `organization_id` y `site_id`, y toda consulta filtra por las dos.
 
 **Frontend** · [ ] pendiente
 - Selector de sede activa visible.
@@ -243,6 +245,7 @@ Orden: 32 · Depende de: FR-ORG-003, FR-ACC-007
 **Backend** · [ ] pendiente
 - Gestión y validaciones de capacidad.
 - Pruebas: Unidad incompatible y reducción inválida.
+- Nota: [FR-ORG-002](#fr-org-002--separación-de-datos-por-sede) adelantó lo básico (decisión del responsable, 2026-12-19): la tabla `organization.storage_location` y `GET/POST /storage-locations` y `GET/PUT /storage-locations/{storageLocationId}` de la sede activa, solo del Administrador. Editar cambia nombre y capacidad con la versión leída y audita solo lo que cambió. El nombre es obligatorio, sin espacios alrededor y de hasta 100 caracteres (`STORAGE_LOCATION_NAME_INVALID`); la unidad se elige al crear y no se edita; hoy solo existe `KG` (`STORAGE_UNIT_INVALID` si falta o es otra); la capacidad es mayor que 0, con hasta 3 decimales y hasta 999999999.999 (`STORAGE_CAPACITY_INVALID`). Listar y ver almacenamientos es hoy solo del Administrador porque no hay otros roles; con [FR-ACC-007](#fr-acc-007--autorización-en-cada-acción) se abre a otros permisos de la sede. Faltan aquí inhabilitar, la unidad compatible, la reducción por debajo de lo almacenado y decidir si el nombre es único en la sede.
 
 **Frontend** · [ ] pendiente
 - Pantalla de almacenamientos.

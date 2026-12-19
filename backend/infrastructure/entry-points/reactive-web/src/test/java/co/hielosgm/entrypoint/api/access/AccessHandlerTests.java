@@ -11,7 +11,6 @@ import co.hielosgm.entrypoint.api.access.request.PasswordResetRequest;
 import co.hielosgm.entrypoint.api.access.request.SignInRequest;
 import co.hielosgm.entrypoint.api.shared.ApiErrorHandler;
 import co.hielosgm.model.access.entity.User;
-import co.hielosgm.model.shared.enums.RoleScope;
 import co.hielosgm.model.access.enums.UserStatus;
 import co.hielosgm.model.access.exception.InvalidCredentialsException;
 import co.hielosgm.model.access.exception.PasswordLinkExpiredException;
@@ -20,8 +19,13 @@ import co.hielosgm.model.access.exception.PasswordTooWeakException;
 import co.hielosgm.model.access.exception.SessionInvalidException;
 import co.hielosgm.model.access.value.EmailAddressValue;
 import co.hielosgm.model.access.value.PersonNameValue;
-import co.hielosgm.model.shared.value.RoleAssignmentValue;
 import co.hielosgm.model.access.value.SessionTokenValue;
+import co.hielosgm.model.organization.entity.Site;
+import co.hielosgm.model.organization.enums.SiteStatus;
+import co.hielosgm.model.organization.value.SiteNameValue;
+import co.hielosgm.model.shared.enums.RoleScope;
+import co.hielosgm.model.shared.value.RequesterValue;
+import co.hielosgm.model.shared.value.RoleAssignmentValue;
 import co.hielosgm.usecase.access.findcurrentsession.FindCurrentSessionQuery;
 import co.hielosgm.usecase.access.findcurrentsession.FindCurrentSessionResult;
 import co.hielosgm.usecase.access.findcurrentsession.FindCurrentSessionUseCase;
@@ -34,6 +38,8 @@ import co.hielosgm.usecase.access.signin.SignInResult;
 import co.hielosgm.usecase.access.signin.SignInUseCase;
 import co.hielosgm.usecase.access.signout.SignOutCommand;
 import co.hielosgm.usecase.access.signout.SignOutUseCase;
+import co.hielosgm.usecase.organization.listvisiblesites.ListVisibleSitesQuery;
+import co.hielosgm.usecase.organization.listvisiblesites.ListVisibleSitesUseCase;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -45,6 +51,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerCodecConfigurer;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import org.springframework.web.reactive.function.server.HandlerStrategies;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /**
@@ -59,7 +66,12 @@ class AccessHandlerTests {
     private static final String TOKEN = "q9Vx3mLr8TzK2pWb7NcY5hJd4FgS6aEu1oIyR0tUkXw";
     private static final UUID USER = UUID.fromString("00000000-0000-0000-0000-0000000000b1");
     private static final Instant EXPIRES_AT = Instant.parse("2026-12-18T15:00:00Z");
-    private static final User SIGNED_IN = new User(USER, UUID.fromString("00000000-0000-0000-0000-0000000000c1"),
+    private static final UUID ORGANIZATION = UUID.fromString("00000000-0000-0000-0000-0000000000c1");
+    private static final Site NORTH = new Site(UUID.fromString("00000000-0000-0000-0000-0000000000d1"),
+            ORGANIZATION, new SiteNameValue("Sede norte"), SiteStatus.ACTIVE, 3);
+    private static final Site SOUTH = new Site(UUID.fromString("00000000-0000-0000-0000-0000000000d2"),
+            ORGANIZATION, new SiteNameValue("Sede sur"), SiteStatus.ACTIVE, 0);
+    private static final User SIGNED_IN = new User(USER, ORGANIZATION,
             new PersonNameValue("Ana Gómez"), new EmailAddressValue("ana@hielosgm.co"),
             "$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA", UserStatus.ACTIVE, Instant.parse("2026-12-15T15:00:00Z"));
 
@@ -69,9 +81,10 @@ class AccessHandlerTests {
     private final SignInUseCase signInUseCase = mock(SignInUseCase.class);
     private final SignOutUseCase signOutUseCase = mock(SignOutUseCase.class);
     private final FindCurrentSessionUseCase findCurrentSessionUseCase = mock(FindCurrentSessionUseCase.class);
+    private final ListVisibleSitesUseCase listVisibleSitesUseCase = mock(ListVisibleSitesUseCase.class);
 
     private final AccessHandler handler = new AccessHandler(requestPasswordRecoveryUseCase, resetPasswordUseCase,
-            signInUseCase, signOutUseCase);
+            signInUseCase, signOutUseCase, listVisibleSitesUseCase);
 
     private final WebTestClient client = WebTestClient
             .bindToRouterFunction(new AccessRouterRest().accessRoutes(handler))
@@ -164,6 +177,7 @@ class AccessHandlerTests {
         when(signInUseCase.execute(any())).thenReturn(Mono.just(new SignInResult(SIGNED_IN, List.of(
                 new RoleAssignmentValue("ADMINISTRATOR", RoleScope.ORGANIZATION, null)),
                 SessionTokenValue.of(TOKEN, "d".repeat(64)), EXPIRES_AT)));
+        when(listVisibleSitesUseCase.execute(any())).thenReturn(Flux.just(NORTH, SOUTH));
 
         client.post().uri(AccessRouterRest.SIGN_IN).contentType(MediaType.APPLICATION_JSON)
                 .bodyValue("{\"email\":\" Ana@HielosGM.co \",\"password\":\" Hielo#2026 \"}")
@@ -186,9 +200,15 @@ class AccessHandlerTests {
                 .jsonPath("$.data.roles[0].name").isEqualTo("ADMINISTRATOR")
                 .jsonPath("$.data.roles[0].scope").isEqualTo("ORGANIZATION")
                 .jsonPath("$.data.roles[0].siteId").isEmpty()
+                .jsonPath("$.data.sites[0].id").isEqualTo(NORTH.id().toString())
+                .jsonPath("$.data.sites[0].name").isEqualTo("Sede norte")
+                .jsonPath("$.data.sites[1].name").isEqualTo("Sede sur")
+                .jsonPath("$.data.sites[0].version").doesNotExist()
                 .jsonPath("$.data.expiresAt").isEqualTo("2026-12-18T10:00:00-05:00")
                 .jsonPath("$.data.token").doesNotExist();
 
+        verify(listVisibleSitesUseCase).execute(new ListVisibleSitesQuery(new RequesterValue(USER, ORGANIZATION,
+                List.of(new RoleAssignmentValue("ADMINISTRATOR", RoleScope.ORGANIZATION, null)))));
         ArgumentCaptor<SignInCommand> command = ArgumentCaptor.forClass(SignInCommand.class);
         verify(signInUseCase).execute(command.capture());
         assertThat(command.getValue().email().value()).isEqualTo("ana@hielosgm.co");
@@ -244,6 +264,7 @@ class AccessHandlerTests {
     void currentSessionAnswersData() {
         when(findCurrentSessionUseCase.execute(any())).thenReturn(Mono.just(new FindCurrentSessionResult(SIGNED_IN,
                 List.of(new RoleAssignmentValue("ADMINISTRATOR", RoleScope.ORGANIZATION, null)), EXPIRES_AT)));
+        when(listVisibleSitesUseCase.execute(any())).thenReturn(Flux.just(NORTH));
 
         client.get().uri(AccessRouterRest.CURRENT_SESSION)
                 .cookie(AccessHandler.SESSION_COOKIE, TOKEN)
@@ -260,10 +281,14 @@ class AccessHandlerTests {
                 .jsonPath("$.data.roles[0].name").isEqualTo("ADMINISTRATOR")
                 .jsonPath("$.data.roles[0].scope").isEqualTo("ORGANIZATION")
                 .jsonPath("$.data.roles[0].siteId").isEmpty()
+                .jsonPath("$.data.sites.length()").isEqualTo(1)
+                .jsonPath("$.data.sites[0].name").isEqualTo("Sede norte")
                 .jsonPath("$.data.expiresAt").isEqualTo("2026-12-18T10:00:00-05:00")
                 .jsonPath("$.data.token").doesNotExist();
 
         verify(findCurrentSessionUseCase).execute(new FindCurrentSessionQuery(TOKEN));
+        verify(listVisibleSitesUseCase).execute(new ListVisibleSitesQuery(new RequesterValue(USER, ORGANIZATION,
+                List.of(new RoleAssignmentValue("ADMINISTRATOR", RoleScope.ORGANIZATION, null)))));
     }
 
     @Test

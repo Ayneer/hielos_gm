@@ -198,7 +198,7 @@ paths:
       description: >-
         FR-ORG-003. Devuelve las sedes de la organización de la sesión, ordenadas por nombre. Solo el
         Administrador las gestiona; cualquier otro rol recibe 403 ACCESS_DENIED. Las sedes que ve cada
-        usuario según sus roles llegan con FR-ORG-002 y FR-ACC-007.
+        usuario, para elegir la sede activa, llegan en sites de la sesión (FR-ORG-002, ADR-011).
       security:
         - sessionCookie: []
       responses:
@@ -309,6 +309,166 @@ paths:
           $ref: '#/components/responses/SiteConflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /storage-locations:
+    get:
+      operationId: listStorageLocations
+      tags: [organization]
+      summary: Listar los almacenamientos de la sede activa
+      description: >-
+        FR-ORG-002. Devuelve solo los almacenamientos de la sede activa (X-Site-Id), ordenados por
+        nombre; los de otras sedes nunca aparecen. Hoy solo el Administrador; cualquier otro rol recibe
+        403 ACCESS_DENIED hasta FR-ACC-007.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/ActiveSite'
+      responses:
+        '200':
+          description: Almacenamientos de la sede activa, en data (ADR-010); un arreglo vacío si no hay.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StorageLocationResponse'
+        '400':
+          $ref: '#/components/responses/StorageLocationRequestInvalid'
+        '401':
+          $ref: '#/components/responses/SessionInvalid'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createStorageLocation
+      tags: [organization]
+      summary: Crear un almacenamiento en la sede activa
+      description: >-
+        FR-ORG-002. Solo el Administrador crea almacenamientos (SPEC). El almacenamiento queda en la sede
+        activa (X-Site-Id), en KG, ACTIVE y en la versión 0, y la creación queda en la auditoría
+        (organization.create-storage-location) con el usuario de la sesión. Un reintento con la misma
+        Idempotency-Key devuelve el mismo almacenamiento sin crear otro (NFR-DATA-003). Editarlo y las
+        validaciones contra el inventario guardado llegan con FR-ORG-001.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/ActiveSite'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StorageLocationRequest'
+      responses:
+        '201':
+          description: Almacenamiento creado, en data (ADR-010).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/StorageLocationResponse'
+        '400':
+          $ref: '#/components/responses/StorageLocationRequestInvalid'
+        '401':
+          $ref: '#/components/responses/SessionInvalid'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /storage-locations/{storageLocationId}:
+    get:
+      operationId: findStorageLocation
+      tags: [organization]
+      summary: Ver un almacenamiento de la sede activa
+      description: >-
+        FR-ORG-002. Devuelve el almacenamiento solo si es de la sede activa (X-Site-Id). Uno de otra
+        sede responde 404, igual que uno que no existe. Hoy solo el Administrador.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/ActiveSite'
+        - $ref: '#/components/parameters/StorageLocationId'
+      responses:
+        '200':
+          description: Almacenamiento, en data (ADR-010).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/StorageLocationResponse'
+        '400':
+          $ref: '#/components/responses/StorageLocationRequestInvalid'
+        '401':
+          $ref: '#/components/responses/SessionInvalid'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      operationId: updateStorageLocation
+      tags: [organization]
+      summary: Editar un almacenamiento de la sede activa
+      description: >-
+        FR-ORG-002. Solo el Administrador edita el nombre y la capacidad, y solo desde la sede del
+        almacenamiento (X-Site-Id): desde otra sede responde 404, igual que uno que no existe, y no cambia
+        nada. Se envía la versión leída: si otra persona cambió el almacenamiento desde entonces, la
+        respuesta es 409 CONCURRENT_MODIFICATION y no se guarda nada. Un cambio sube la versión en 1 y
+        queda en la auditoría (organization.update-storage-location) con el valor anterior y el nuevo de
+        cada campo que cambió; los mismos datos no cambian nada. La regla de no bajar la capacidad por
+        debajo del inventario guardado llega con FR-ORG-001.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/ActiveSite'
+        - $ref: '#/components/parameters/StorageLocationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StorageLocationUpdateRequest'
+      responses:
+        '200':
+          description: Almacenamiento con los datos guardados y su versión actual, en data (ADR-010).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/StorageLocationResponse'
+        '400':
+          $ref: '#/components/responses/StorageLocationRequestInvalid'
+        '401':
+          $ref: '#/components/responses/SessionInvalid'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
 components:
   securitySchemes:
     sessionCookie:
@@ -321,6 +481,26 @@ components:
         /auth/password-recovery y /auth/password-reset; sin ella responde 401 con SESSION_INVALID antes
         de atender la solicitud.
   parameters:
+    ActiveSite:
+      name: X-Site-Id
+      in: header
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: >-
+        Sede activa de la solicitud (FR-ORG-002, ADR-011): una de las sedes de sites en la sesión. Toda
+        ruta sobre datos de una sede la exige y solo lee y escribe en esa sede. Si falta, la respuesta es
+        400 ACTIVE_SITE_REQUIRED; si no es un UUID, 400 INVALID_REQUEST; si la sede no existe, es de otra
+        organización o el usuario no la ve, 404 RESOURCE_NOT_FOUND.
+    StorageLocationId:
+      name: storageLocationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Identificador del almacenamiento. Si no es un UUID, la respuesta es 400 INVALID_REQUEST.
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -457,6 +637,43 @@ components:
                 detail: Ya existe una sede con ese nombre. Escribe otro.
                 instance: /api/v1/sites
                 code: SITE_NAME_TAKEN
+    StorageLocationRequestInvalid:
+      description: >-
+        Falta la sede activa (ACTIVE_SITE_REQUIRED); el nombre del almacenamiento está vacío o tiene más
+        de 100 caracteres (STORAGE_LOCATION_NAME_INVALID); la capacidad falta, no es mayor que 0, tiene
+        más de 3 decimales o pasa de 999999999.999 (STORAGE_CAPACITY_INVALID); la unidad falta o no es
+        una de las permitidas (STORAGE_UNIT_INVALID); o la solicitud está mal
+        formada (INVALID_REQUEST): falta el cuerpo, la Idempotency-Key al crear o la versión al editar, o
+        un identificador no es un UUID. No se guardó nada.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          examples:
+            activeSiteRequired:
+              value:
+                type: about:blank
+                title: Falta la sede
+                status: 400
+                detail: Elige la sede en la que estás trabajando e intenta de nuevo.
+                instance: /api/v1/storage-locations
+                code: ACTIVE_SITE_REQUIRED
+            invalidCapacity:
+              value:
+                type: about:blank
+                title: Capacidad no válida
+                status: 400
+                detail: Escribe una capacidad mayor que 0, con hasta 3 decimales.
+                instance: /api/v1/storage-locations
+                code: STORAGE_CAPACITY_INVALID
+            invalidUnit:
+              value:
+                type: about:blank
+                title: Unidad no válida
+                status: 400
+                detail: 'Elige la unidad del almacenamiento: kg.'
+                instance: /api/v1/storage-locations
+                code: STORAGE_UNIT_INVALID
     InternalError:
       description: >-
         Error inesperado (código INTERNAL_ERROR). El detalle técnico solo queda en el log del backend.
@@ -465,6 +682,94 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    StorageLocationRequest:
+      type: object
+      required: [name, inventoryUnit, capacity]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          examples:
+            - Congelador 1
+          description: >-
+            Nombre del almacenamiento. Se guarda sin espacios al inicio ni al final; vacío o de más de 100
+            caracteres es STORAGE_LOCATION_NAME_INVALID.
+        inventoryUnit:
+          $ref: '#/components/schemas/InventoryUnit'
+        capacity:
+          $ref: '#/components/schemas/StorageCapacity'
+      description: >-
+        Datos de un almacenamiento nuevo de la sede activa (FR-ORG-002). La unidad se elige al crearlo y
+        no se edita después.
+    InventoryUnit:
+      type: string
+      enum: [KG]
+      description: >-
+        Unidad del inventario y de la capacidad del almacenamiento, por su código exacto. En Hielos G&M
+        solo existe KG; falta, en minúsculas o con otro valor es STORAGE_UNIT_INVALID.
+    StorageLocationUpdateRequest:
+      type: object
+      required: [name, capacity, version]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          examples:
+            - Congelador 1
+          description: >-
+            Nuevo nombre del almacenamiento, con las mismas reglas que al crearlo
+            (STORAGE_LOCATION_NAME_INVALID).
+        capacity:
+          $ref: '#/components/schemas/StorageCapacity'
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+          description: >-
+            Versión del almacenamiento que se leyó (StorageLocationResponse.version). Si ya no es la
+            última, la respuesta es 409 CONCURRENT_MODIFICATION.
+      description: Cambios de un almacenamiento de la sede activa (FR-ORG-002).
+    StorageCapacity:
+      type: string
+      pattern: '^\d+(\.\d+)?$'
+      examples:
+        - '204'
+        - '204.500'
+      description: >-
+        Capacidad en la unidad del almacenamiento (kg), como cadena decimal y nunca como número de punto
+        flotante: mayor que 0, con hasta 3 decimales y hasta 999999999.999; si no, STORAGE_CAPACITY_INVALID.
+        La respuesta la devuelve con 3 decimales. Superarla con inventario solo se advierte (FR-INV-007).
+    StorageLocationResponse:
+      type: object
+      required: [id, siteId, name, inventoryUnit, capacity, status, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        siteId:
+          type: string
+          format: uuid
+          description: Sede del almacenamiento; siempre la sede activa de la solicitud.
+        name:
+          type: string
+          examples:
+            - Congelador 1
+        inventoryUnit:
+          $ref: '#/components/schemas/InventoryUnit'
+        capacity:
+          $ref: '#/components/schemas/StorageCapacity'
+        status:
+          type: string
+          enum: [ACTIVE]
+          description: Estado del almacenamiento. Inhabilitarlo llegará con FR-ORG-001.
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Versión para el bloqueo optimista (ADR-001, sección 4); empieza en 0.
+      description: Un almacenamiento de una sede (FR-ORG-002; su gestión completa es de FR-ORG-001).
     SiteRequest:
       type: object
       required: [name]
@@ -578,7 +883,7 @@ components:
       description: Inicio de sesión (FR-ACC-001).
     SignInResponse:
       type: object
-      required: [user, roles, expiresAt]
+      required: [user, roles, sites, expiresAt]
       properties:
         user:
           $ref: '#/components/schemas/SignedInUser'
@@ -588,8 +893,15 @@ components:
             $ref: '#/components/schemas/RoleAssignment'
           description: >-
             Roles activos del usuario, ordenados por nombre; dicen a qué funciones y sedes accede. Hoy
-            solo existe ADMINISTRATOR, con alcance de organización. Las sedes que ve el usuario llegan
-            con FR-ORG-002.
+            solo existe ADMINISTRATOR, con alcance de organización.
+        sites:
+          type: array
+          items:
+            $ref: '#/components/schemas/VisibleSite'
+          description: >-
+            Sedes activas que ve el usuario, ordenadas por nombre; entre ellas elige la sede activa
+            (FR-ORG-002, ADR-011). El Administrador ve todas las de la organización; un rol de sede, solo
+            la suya. Un arreglo vacío si no ve ninguna.
         expiresAt:
           $ref: '#/components/schemas/Instant'
       description: >-
@@ -597,7 +909,7 @@ components:
         token, que va solo en la cookie.
     CurrentSessionResponse:
       type: object
-      required: [user, roles, expiresAt]
+      required: [user, roles, sites, expiresAt]
       properties:
         user:
           $ref: '#/components/schemas/SignedInUser'
@@ -606,6 +918,11 @@ components:
           items:
             $ref: '#/components/schemas/RoleAssignment'
           description: Roles activos del usuario, como en SignInResponse.
+        sites:
+          type: array
+          items:
+            $ref: '#/components/schemas/VisibleSite'
+          description: Sedes que ve el usuario, como en SignInResponse (FR-ORG-002).
         expiresAt:
           $ref: '#/components/schemas/Instant'
       description: >-
@@ -628,6 +945,18 @@ components:
           examples:
             - admin@hielosgm.co
       description: Datos del usuario que inició sesión (FR-ACC-001).
+    VisibleSite:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          examples:
+            - Sede principal
+      description: Una sede que el usuario puede elegir como sede activa (FR-ORG-002, ADR-011).
     RoleAssignment:
       type: object
       required: [name, scope, siteId]
@@ -660,6 +989,10 @@ components:
         - ACCESS_DENIED
         - SITE_NAME_INVALID
         - SITE_NAME_TAKEN
+        - ACTIVE_SITE_REQUIRED
+        - STORAGE_LOCATION_NAME_INVALID
+        - STORAGE_CAPACITY_INVALID
+        - STORAGE_UNIT_INVALID
         - INTERNAL_ERROR
       description: >-
         Código estable de un error (NFR-UX-001, ADR-005). Es un identificador en inglés que no cambia

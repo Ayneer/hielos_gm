@@ -152,6 +152,15 @@ public class ApiErrorHandler implements WebExceptionHandler {
                 "Escribe el nombre de la sede, de hasta 100 caracteres."));
         texts.put(ErrorCode.SITE_NAME_TAKEN, new ErrorText(HttpStatus.CONFLICT, "Nombre de sede repetido",
                 "Ya existe una sede con ese nombre. Escribe otro."));
+        texts.put(ErrorCode.ACTIVE_SITE_REQUIRED, new ErrorText(HttpStatus.BAD_REQUEST, "Falta la sede",
+                "Elige la sede en la que estás trabajando e intenta de nuevo."));
+        texts.put(ErrorCode.STORAGE_LOCATION_NAME_INVALID, new ErrorText(HttpStatus.BAD_REQUEST,
+                "Nombre de almacenamiento no válido",
+                "Escribe el nombre del almacenamiento, de hasta 100 caracteres."));
+        texts.put(ErrorCode.STORAGE_CAPACITY_INVALID, new ErrorText(HttpStatus.BAD_REQUEST, "Capacidad no válida",
+                "Escribe una capacidad mayor que 0, con hasta 3 decimales."));
+        texts.put(ErrorCode.STORAGE_UNIT_INVALID, new ErrorText(HttpStatus.BAD_REQUEST, "Unidad no válida",
+                "Elige la unidad del almacenamiento: kg."));
         texts.put(ErrorCode.INTERNAL_ERROR, new ErrorText(HttpStatus.INTERNAL_SERVER_ERROR, "Error inesperado",
                 "Ocurrió un error inesperado. Intenta de nuevo y, si continúa, avisa al administrador."));
         return texts;

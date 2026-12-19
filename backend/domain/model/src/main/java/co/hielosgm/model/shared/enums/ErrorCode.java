@@ -44,6 +44,14 @@ public enum ErrorCode {
 
     /** Another site of the organization already has this name (FR-ORG-003). */
     SITE_NAME_TAKEN,
+    /** The request on the records of a site does not name the active site (FR-ORG-002). */
+    ACTIVE_SITE_REQUIRED,
+    /** The name of the storage location is empty or longer than allowed (FR-ORG-002). */
+    STORAGE_LOCATION_NAME_INVALID,
+    /** The capacity of the storage location is missing, not positive, too precise or too large (FR-ORG-002). */
+    STORAGE_CAPACITY_INVALID,
+    /** The unit of the storage location is missing or not allowed (FR-ORG-002). */
+    STORAGE_UNIT_INVALID,
 
     /** An unexpected error; the details are only in the log. */
     INTERNAL_ERROR
