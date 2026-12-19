@@ -1,0 +1,23 @@
+<section class="app-sites mt-3">
+  <h2 class="h4 mb-3">Sedes</h2>
+  <div role="status">
+    @if (notice(); as shown) {
+      <app-alert class="app-sites-notice d-block mb-3" [args]="shown.args">
+        {{ shown.message }}
+      </app-alert>
+    }
+  </div>
+  <app-site-form [args]="formArgs()" (nameChange)="changeNewName($event)" (create)="createSite()" />
+  <h3 class="h5 mt-4 mb-3">Sedes de la organización</h3>
+  @if (loadError(); as message) {
+    <app-alert class="d-block mb-3" [args]="errorArgs">{{ message }}</app-alert>
+    <app-button [args]="retryArgs" (pressed)="retryLoad()" />
+  }
+  <app-site-list
+    [args]="listArgs()"
+    (edit)="startEdit($event)"
+    (editNameChange)="changeEditName($event)"
+    (save)="saveEdit()"
+    (editCancel)="cancelEdit()"
+  />
+</section>

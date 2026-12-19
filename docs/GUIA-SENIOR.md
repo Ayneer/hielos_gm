@@ -45,6 +45,7 @@ Las listas de **Conceptos clave** son temas para profundizar por tu cuenta; los 
    - [Atomic design en los componentes](#48-atomic-design-en-los-componentes)
    - [Ambientes del frontend al compilar](#49-ambientes-del-frontend-al-compilar)
    - [Sesión en el navegador: memoria, guards e interceptor](#410-sesión-en-el-navegador-memoria-guards-e-interceptor)
+   - [Opciones según el rol: ocultar en el frontend, decidir en el backend](#411-opciones-según-el-rol-ocultar-en-el-frontend-decidir-en-el-backend)
 5. [Calidad y pruebas](#5-calidad-y-pruebas)
    - [Convenciones como código en el backend: Checkstyle y ArchUnit](#51-convenciones-como-código-en-el-backend-checkstyle-y-archunit)
    - [Convenciones como código en el frontend: ESLint, cspell y Prettier](#52-convenciones-como-código-en-el-frontend-eslint-cspell-y-prettier)
@@ -785,6 +786,28 @@ Si otra página del módulo necesita el mismo contrato o el mismo modelo, se mue
 > **Dilo así:** "El frontend nunca lee el token: la cookie es HttpOnly. Al cargar, un guard le pregunta al backend quién es el usuario y lo guarda en memoria; sin sesión, va al ingreso, y con sesión el ingreso te devuelve al inicio. Al llegar el vencimiento preguntamos de nuevo, y un interceptor atiende el 401 de cualquier solicitud, así la pantalla no queda abierta con una sesión que ya no sirve."
 
 **Conceptos clave:** guards funcionales (`CanActivateFn`, `RedirectCommand`), interceptores funcionales, `HttpContextToken`, estado en memoria con signals, estado de la navegación, la sesión como dato transversal, defensa en profundidad (el backend decide y el frontend solo refleja).
+
+---
+
+### 4.11 Opciones según el rol: ocultar en el frontend, decidir en el backend
+
+**Estado:** implementado con el frontend de `FR-ORG-003` ([ADR-001, precisión del 2026-12-18](adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture), [plan](planes/FR-ORG-003-frontend.md)): [`UserSession.hasOrganizationRole`](../frontend/src/app/shared/model/user-session.model.ts), [`RoleName`](../frontend/src/app/shared/model/role-name.model.ts), [`administratorRequiredGuard`](../frontend/src/app/core/guards/administrator-required.guard.ts), el menú de [`MainLayout`](../frontend/src/app/layouts/main/main.layout.ts) y la página de sedes ([`SitesPage`](../frontend/src/app/features/organization/pages/sites/sites.page.ts)). Lo prueban `user-session.model.spec.ts`, `administrator-required.guard.spec.ts`, `main.layout.spec.ts`, `organization.routes.spec.ts`, `app.spec.ts` y [`e2e/sites.e2e.ts`](../frontend/e2e/sites.e2e.ts).
+
+**Qué es.** El frontend usa los roles de la sesión en memoria para no mostrar lo que el usuario no puede usar: una opción del menú pide un rol y solo aparece si la sesión lo tiene, y la ruta tiene un [guard](GLOSARIO-TECNICO.md) que la cierra a los demás.
+
+**Cómo funciona aquí.**
+- `UserSession.hasOrganizationRole(RoleName.ADMINISTRATOR)` es la única regla: el rol con ese nombre y alcance de organización. Un rol de sede con el mismo nombre no cuenta.
+- El menú de `MainLayout` es un `computed` sobre la sesión: si la sesión cambia o se olvida, la opción "Sedes" aparece o desaparece sin recargar.
+- `administratorRequiredGuard` corre después de `sessionRequiredGuard`. Sin el rol devuelve a `/` y la página no llega a pedir nada a la API.
+- El backend sigue respondiendo 403 `ACCESS_DENIED`; la página lo muestra como cualquier otro error, con el `detail` en español.
+
+**Por qué no basta con ocultar.** Cualquiera puede llamar a la API sin la pantalla. Ocultar la opción evita confusión y solicitudes inútiles, pero la seguridad vive en el caso de uso del backend ([defensa en profundidad](GLOSARIO-TECNICO.md)).
+
+**Por qué un guard sin argumentos.** Un `organizationRoleGuard('ADMINISTRATOR')` serviría para cualquier rol, pero obligaría a `<module>.routes.ts` a escribir el nombre del rol como texto suelto o a importar `shared/model`, que la regla de límites no le permite. Cuando lleguen los permisos del catálogo (`FR-ACC-007`) se decidirá un guard general.
+
+> **Dilo así:** "El frontend lee los roles que ya tiene en memoria y oculta lo que no puedes usar: el menú solo muestra Sedes al Administrador y un guard te devuelve al inicio si escribes la ruta a mano. Pero eso es comodidad, no seguridad: el backend revisa el rol en cada solicitud y responde 403."
+
+**Conceptos clave:** guards funcionales, menú derivado de un signal (`computed`), defensa en profundidad, 403 frente a ocultar, alcance de organización frente a alcance de sede.
 
 ---
 

@@ -1,0 +1,13 @@
+// FR-ORG-003: each site in one line: its name takes the free width and wraps when it is long;
+// its state and Edit stay at the end (NFR-UX-003: Edit keeps the touch size of the button).
+.app-site-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.app-site-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

@@ -88,9 +88,10 @@ Orden: 20 · Depende de: FR-ACC-001
 - Pruebas: Rechazo a otros roles.
 - Nota: `GET /sites` lista las sedes de la organización por nombre, `POST /sites` (`CreateSiteUseCase`, con `Idempotency-Key`) crea una sede `ACTIVE` en la versión 0 y `PUT /sites/{siteId}` (`RenameSiteUseCase`) cambia el nombre si la sede sigue en la versión leída; si no, 409 `CONCURRENT_MODIFICATION`. El nombre es obligatorio, sin espacios alrededor y de hasta 100 caracteres (`SITE_NAME_INVALID`), y único en la organización sin distinguir mayúsculas (`SITE_NAME_TAKEN`, índice `site_name_uk`). Una sede ajena o inexistente responde 404. Crear y renombrar se auditan (`organization.create-site`, `organization.rename-site`) en la misma transacción, con el usuario de la sesión. Las tres rutas son solo del Administrador: `SessionWebFilter` deja en la solicitud el solicitante (`RequesterValue`) y el caso de uso responde 403 `ACCESS_DENIED` a cualquier otro rol ([ADR-009, sección 7](../adr/ADR-009-autenticacion-y-sesion.md#7-quién-pide-en-cada-solicitud-fr-org-003), [plan](../planes/FR-ORG-003-backend.md)). Inhabilitar una sede queda para más adelante.
 
-**Frontend** · [ ] pendiente
+**Frontend** · [x] hecho
 - Pantalla de sedes.
 - Pruebas: Opciones ocultas sin permiso.
+- Nota: el módulo `organization` abre `SitesPage` en `/sites`, con el formulario "Nueva sede" y la lista por nombre, donde cada sede se renombra en su fila con la versión leída. La opción "Sedes" del menú de `MainLayout` solo aparece con `ADMINISTRATOR` de alcance de organización (`UserSession.hasOrganizationRole`), y `administratorRequiredGuard` devuelve a `/` a cualquier otro usuario sin llamar a la API. Crear usa `Idempotency-Key` con `SaveAttempt`; un nombre repetido o no válido se muestra bajo el campo, y `CONCURRENT_MODIFICATION` o 404 cierran la edición y vuelven a leer la lista ([ADR-001, sección 2](../adr/ADR-001-arquitectura-base.md#2-capas-dentro-de-cada-módulo-clean-architecture), [plan](../planes/FR-ORG-003-frontend.md)).
 
 ## FR-ORG-002 · Separación de datos por sede
 

@@ -1,0 +1,7 @@
+<form novalidate (submit)="submitForm($event)">
+  <app-form-field [args]="nameArgs()" (valueChange)="changeName($event)" />
+  @if (args().errorMessage) {
+    <app-alert class="d-block mb-3" [args]="errorArgs">{{ args().errorMessage }}</app-alert>
+  }
+  <app-button [args]="createArgs()" />
+</form>

@@ -5,11 +5,15 @@ import { Observable, Subject } from 'rxjs';
 import { APP_ENVIRONMENT } from '../../core/config/app-environment';
 import { CurrentSessionService } from '../../core/session/current-session.service';
 import { ApiError } from '../../shared/model/api-error.model';
+import { RoleAssignment } from '../../shared/model/role-assignment.model';
+import { RoleScope } from '../../shared/model/role-scope.model';
+import { UserSession } from '../../shared/model/user-session.model';
 import { MainLayout } from './main.layout';
 
 // FR-ACC-003: the session in force; signing out answers through a subject the test controls.
 class FakeCurrentSession {
   readonly userName = signal('Ana Gómez');
+  readonly session = signal<UserSession | null>(null);
   answer = new Subject<void>();
   readonly signOut = jest.fn((): Observable<void> => this.answer);
 }
@@ -193,6 +197,49 @@ describe('NFR-UX-003 main layout', () => {
     await render();
 
     expect(status().textContent).toContain('Sin conexión a internet');
+  });
+
+  // FR-ORG-003: only the Administrator of the organization manages sites, so the option is hidden
+  // from anyone else. The session in memory decides; it changes without opening the layout again.
+  describe('FR-ORG-003 options by role', () => {
+    function sessionWith(...roles: RoleAssignment[]): UserSession {
+      return new UserSession('u-1', 'Ana Gómez', 'admin@hielosgm.co', roles, new Date());
+    }
+
+    function labels(): (string | undefined)[] {
+      return Array.from(menu().querySelectorAll('a')).map((link) => link.textContent?.trim());
+    }
+
+    it('FR-ORG-003 shows Sedes to the Administrator of the organization', async () => {
+      currentSession.session.set(
+        sessionWith(new RoleAssignment('ADMINISTRATOR', RoleScope.ORGANIZATION, null)),
+      );
+      await fixture.whenStable();
+
+      expect(labels()).toEqual(['Inicio', 'Sedes']);
+      expect(menu().querySelectorAll('a')[1].getAttribute('href')).toBe('/sites');
+    });
+
+    it.each([
+      ['a role of one site', [new RoleAssignment('SELLER', RoleScope.SITE, 's-1')]],
+      ['no roles', []],
+    ])('FR-ORG-003 hides Sedes from a user with %s', async (...[, roles]) => {
+      currentSession.session.set(sessionWith(...roles));
+      await fixture.whenStable();
+
+      expect(labels()).toEqual(['Inicio']);
+    });
+
+    it('FR-ORG-003 hides Sedes when the session is forgotten', async () => {
+      currentSession.session.set(
+        sessionWith(new RoleAssignment('ADMINISTRATOR', RoleScope.ORGANIZATION, null)),
+      );
+      await fixture.whenStable();
+      currentSession.session.set(null);
+      await fixture.whenStable();
+
+      expect(labels()).toEqual(['Inicio']);
+    });
   });
 
   describe('FR-ACC-003 signing out from the header', () => {
