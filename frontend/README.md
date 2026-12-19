@@ -471,6 +471,46 @@ El Administrador crea y renombra las sedes de la organización (`FR-ORG-003`, [p
 - La opción "Sedes" del menú de `MainLayout` solo aparece con `ADMINISTRATOR` de alcance de organización (`UserSession.hasOrganizationRole`). Una opción nueva que pida un rol declara `role` en `MENU_ITEMS`.
 - Guardar y Crear sede esperan la conexión; Guardar también espera un nombre distinto del actual.
 - En Playwright, `simulateSession(page, undefined, roles)` simula una sesión con otros roles; sin `roles` es la del Administrador.
+- El módulo se carga de forma diferida en la ruta vacía de `MainLayout` y declara `/sites` y `/storage-locations`; la pantalla principal (`/`) no lo carga.
+
+## Sede activa y almacenamientos
+
+El usuario trabaja en una sede a la vez, la sede activa (`FR-ORG-002`, [ADR-011](../docs/adr/ADR-011-sede-activa.md), [plan](../docs/planes/FR-ORG-002-frontend.md)):
+
+| Pieza | Qué hace |
+|---|---|
+| Selector "Sede activa" de [`MainLayout`](src/app/layouts/main/main.layout.ts) | Siempre visible en el encabezado; en celular, en su propia línea. Lista las `sites` de la sesión y espera mientras viaja un cambio sobre una sede o el cierre de sesión. Sin sedes dice "Sin sedes". |
+| [`ActiveSiteService`](src/app/core/session/active-site.service.ts) | La sede activa de la pestaña: la elegida si sigue en la sesión; si no, la primera por nombre. `changes` avisa cada cambio. |
+| [`BrowserStorageService`](src/app/core/storage/browser-storage.service.ts) | La única puerta al almacenamiento del navegador: `sessionStorage` y claves de `BrowserStorageKey`. Hoy guarda solo la sede activa; cerrar sesión la borra. |
+| [`activeSiteInterceptor`](src/app/core/interceptors/active-site.interceptor.ts) | Pone `X-Site-Id` en las solicitudes marcadas con `withActiveSite()`. |
+| [`StorageLocationsPage`](src/app/features/organization/pages/storage-locations/storage-locations.page.ts) | En `/storage-locations`, solo del Administrador: los almacenamientos de la sede activa. Muestra cada almacenamiento como tarjeta, con una barra de lo almacenado contra la capacidad (0 hasta que llegue el inventario) y un menú de tres puntos. "Nuevo almacenamiento" y Editar abren una modal con Cancelar y Crear o Guardar. Sigue los cambios de sede. |
+
+- Un servicio HTTP con datos de una sede marca cada solicitud:
+
+  ```ts
+  this.http.get(url, { context: withActiveSite() });
+  this.http.post(url, body, { context: withActiveSite(withIdempotencyKey(key)) });
+  ```
+
+- La capacidad se escribe como el dinero, en formato colombiano (`1.500,25`), y viaja como cadena con punto (`StorageCapacity.toApi`); nunca pasa por un número de punto flotante.
+- Crear o renombrar una sede en `/sites` vuelve a leer la sesión, así que el selector la muestra sin recargar.
+- En Playwright, `simulateSession(page, undefined, undefined, sites)` simula una sesión con las sedes dadas; `e2e/active-site.e2e.ts` prueba el cambio de sede, la recarga, dos pestañas, la modal y la altura de los campos.
+
+## Íconos, modales y altura de los controles
+
+([ADR-008](../docs/adr/ADR-008-atomic-design-frontend.md), precisión del 2026-12-19):
+
+- Los íconos nuevos vienen de [Bootstrap Icons](https://icons.getbootstrap.com/) (`bootstrap-icons`, cargado en `angular.json`). En un botón: `{ label: 'Nuevo almacenamiento', type: 'button', icon: 'plus-lg' }`. Para otro ícono, agrega su nombre al tipo de `ButtonArgs.icon`.
+- [`ModalComponent`](src/app/shared/components/molecules/modal/modal.component.ts) es la ventana modal, sobre `<dialog>`. La página guarda si está abierta y la cierra cuando recibe `dismiss` (X o Escape):
+
+  ```html
+  <app-modal [args]="{ id: 'new-thing-modal', title: 'Nuevo', open: open() }" (dismiss)="close()">
+    @if (open()) { <app-thing-form ... /> }
+  </app-modal>
+  ```
+
+- [`ActionMenuComponent`](src/app/shared/components/molecules/action-menu/action-menu.component.ts) es el menú de tres puntos de una tarjeta: recibe `{ id, accessibleName, items }` y avisa con `choose` el `id` de la acción elegida.
+- `.form-control`, `.form-select` y `.btn` tienen la altura de Bootstrap con mouse y 48 px en pantallas táctiles (`src/styles/styles.scss`). Un control propio no repite esa regla.
 
 ## Contraseñas: `RawPassword`, consola y almacenamiento del navegador
 
@@ -485,7 +525,7 @@ La aplicación no guarda ni registra contraseñas (`NFR-SEC-001`, [ADR-001, secc
   ```
 
 - ESLint rechaza `console.*` en `src/app`, salvo en las pruebas.
-- ESLint rechaza `localStorage`, `sessionStorage`, `indexedDB`, `caches`, `cookieStore` y `document.cookie` fuera de `src/app/core/storage/`. Los datos no sensibles que haga falta guardar pasan por un servicio único en esa carpeta, con sus claves declaradas; nunca una contraseña.
+- ESLint rechaza `localStorage`, `sessionStorage`, `indexedDB`, `caches`, `cookieStore` y `document.cookie` fuera de `src/app/core/storage/`. Los datos no sensibles que haga falta guardar pasan por `BrowserStorageService`, con sus claves declaradas en `BrowserStorageKey`; nunca una contraseña.
 - [`e2e/support/browser-storage.ts`](e2e/support/browser-storage.ts) lee todo el almacenamiento del navegador. Las pruebas con formularios de contraseña lo usan así:
 
   ```ts

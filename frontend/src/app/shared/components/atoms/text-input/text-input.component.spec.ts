@@ -75,4 +75,14 @@ describe('FR-ACC-002 TextInputComponent', () => {
 
     expect(input.classList).toContain('app-text-input-end-button');
   });
+
+  it('FR-ORG-002 asks the phone for a keyboard with decimals only when told', () => {
+    expect(render({ id: 'name', type: 'text', value: '' }).input.hasAttribute('inputmode')).toBe(
+      false,
+    );
+
+    const { input } = render({ id: 'capacity', type: 'text', value: '', inputMode: 'decimal' });
+
+    expect(input.getAttribute('inputmode')).toBe('decimal');
+  });
 });

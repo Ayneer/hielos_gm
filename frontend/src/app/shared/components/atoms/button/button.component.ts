@@ -1,4 +1,5 @@
-// ADR-008: atom for a button of touch size (at least 48 px, NFR-UX-003). While its action is in
+// ADR-008: atom for a button of touch size (48 px on a touch screen, NFR-UX-003), with an optional
+// icon of Bootstrap Icons before its label. While its action is in
 // progress it cannot be pressed again, shows a spinner and may show another label.
 
 import { Component, computed, input, output } from '@angular/core';

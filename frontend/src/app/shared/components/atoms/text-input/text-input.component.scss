@@ -5,7 +5,6 @@
 .app-text-input {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 48px;
 }
 /* Room for a button at the end of the input; the error icon of Bootstrap would hide under it,
    so the message under the field is enough. */

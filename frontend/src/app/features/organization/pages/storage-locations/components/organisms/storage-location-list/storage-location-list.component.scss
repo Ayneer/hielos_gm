@@ -1,0 +1,43 @@
+// FR-ORG-002: each storage location is a card; one column on a phone, two from md and three
+// from xl (Bootstrap grid). A long name wraps instead of pushing the menu out of the card.
+.app-storage-location-card {
+  height: 100%;
+  padding: 1rem;
+  border: var(--bs-border-width) solid var(--bs-border-color);
+  border-radius: 0.75rem;
+  background-color: var(--bs-body-bg);
+  transition: box-shadow 0.15s ease-in-out;
+
+  &:hover {
+    box-shadow: 0 4px 12px rgb(15 23 42 / 8%);
+  }
+}
+
+.app-storage-location-icon {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 0.6rem;
+  background-color: var(--bs-primary-bg-subtle);
+  color: var(--bs-primary);
+  font-size: 1.2rem;
+}
+
+.app-storage-location-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.app-storage-location-bar {
+  height: 0.6rem;
+  border-radius: 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-storage-location-card {
+    transition: none;
+  }
+}

@@ -7,6 +7,7 @@ import { Site } from '../../model/site.model';
 import { SiteStatus } from '../../model/site-status.model';
 import { CreateSiteUseCase } from '../../use-cases/create-site/create-site.use-case';
 import { ListSitesUseCase } from '../../use-cases/list-sites/list-sites.use-case';
+import { RefreshVisibleSitesUseCase } from '../../use-cases/refresh-visible-sites/refresh-visible-sites.use-case';
 import { RenameSiteUseCase } from '../../use-cases/rename-site/rename-site.use-case';
 import { SitesPresenter } from './sites.presenter';
 
@@ -41,6 +42,7 @@ describe('FR-ORG-003 SitesPresenter', () => {
   let list: jest.Mock;
   let create: jest.Mock;
   let rename: jest.Mock;
+  let refresh: jest.Mock;
   let view: jest.Mocked<SitesView>;
   let presenter: SitesPresenter;
 
@@ -48,8 +50,10 @@ describe('FR-ORG-003 SitesPresenter', () => {
     list = jest.fn().mockReturnValue(of([main, north]));
     create = jest.fn().mockReturnValue(of(north));
     rename = jest.fn().mockReturnValue(of(main));
+    refresh = jest.fn().mockReturnValue(of(undefined));
     TestBed.configureTestingModule({
       providers: [
+        { provide: RefreshVisibleSitesUseCase, useValue: { execute: refresh } },
         { provide: ListSitesUseCase, useValue: { execute: list } },
         { provide: CreateSiteUseCase, useValue: { execute: create } },
         { provide: RenameSiteUseCase, useValue: { execute: rename } },
@@ -84,6 +88,41 @@ describe('FR-ORG-003 SitesPresenter', () => {
       expect(view.showLoading).toHaveBeenLastCalledWith(false);
       expect(view.showLoadError).toHaveBeenCalledWith(message);
       expect(view.showSites).not.toHaveBeenCalled();
+    });
+  });
+
+  // FR-ORG-002: the selector of the active site lists the sites of the session, so after creating
+  // or renaming a site the session is read again and the selector shows it without a reload.
+  describe('FR-ORG-002 the sites of the selector', () => {
+    it('FR-ORG-002 reads the sites of the session again after creating a site', () => {
+      presenter.create('Sede norte');
+
+      expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('FR-ORG-002 reads the sites of the session again after renaming a site', () => {
+      presenter.rename(main, 'Sede centro');
+
+      expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('FR-ORG-002 does not read them when nothing changed', () => {
+      create.mockReturnValue(throwError(() => ApiError.network()));
+      rename.mockReturnValue(throwError(() => ApiError.network()));
+
+      presenter.create('Sede norte');
+      presenter.rename(main, 'Sede centro');
+
+      expect(refresh).not.toHaveBeenCalled();
+    });
+
+    it('FR-ORG-002 keeps the saved site on screen when the session could not be read again', () => {
+      refresh.mockReturnValue(throwError(() => ApiError.network()));
+
+      presenter.create('Sede norte');
+
+      expect(view.showCreated).toHaveBeenCalledWith(north);
+      expect(view.showCreateError).not.toHaveBeenCalled();
     });
   });
 

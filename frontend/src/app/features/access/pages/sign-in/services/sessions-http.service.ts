@@ -16,6 +16,7 @@ import { RawPassword } from '../../../shared/model/raw-password.model';
 import { RoleAssignment } from '../../../../../shared/model/role-assignment.model';
 import { RoleScope } from '../../../../../shared/model/role-scope.model';
 import { UserSession } from '../../../../../shared/model/user-session.model';
+import { VisibleSite } from '../../../../../shared/model/visible-site.model';
 
 @Injectable()
 export class SessionsHttpService extends SessionsService {
@@ -39,6 +40,7 @@ export class SessionsHttpService extends SessionsService {
       answer.user.email,
       answer.roles.map((role) => new RoleAssignment(role.name, RoleScope[role.scope], role.siteId)),
       new Date(answer.expiresAt),
+      answer.sites.map((site) => new VisibleSite(site.id, site.name)),
     );
   }
 }

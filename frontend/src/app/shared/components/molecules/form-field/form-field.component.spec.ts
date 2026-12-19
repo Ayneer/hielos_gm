@@ -58,4 +58,35 @@ describe('FR-ACC-002 FormFieldComponent', () => {
     expect(input.getAttribute('aria-describedby')).toBe('email-error');
     expect(input.getAttribute('aria-invalid')).toBe('true');
   });
+
+  it('FR-ORG-002 shows a hint under the input and links it with the error', () => {
+    const { element, input } = render({
+      id: 'capacity',
+      label: 'Capacidad (kg)',
+      type: 'text',
+      value: '0',
+      inputMode: 'decimal',
+      hint: 'Usa coma para los decimales, por ejemplo 1.500,5.',
+      error: 'Escribe una capacidad mayor que 0, con hasta 3 decimales.',
+    });
+
+    const hint = element.querySelector('.form-text') as HTMLElement;
+    expect(hint.id).toBe('capacity-hint');
+    expect(hint.textContent?.trim()).toBe('Usa coma para los decimales, por ejemplo 1.500,5.');
+    expect(input.getAttribute('aria-describedby')).toBe('capacity-hint capacity-error');
+    expect(input.getAttribute('inputmode')).toBe('decimal');
+  });
+
+  it('FR-ORG-002 links only the hint while there is no error', () => {
+    const { element, input } = render({
+      id: 'capacity',
+      label: 'Capacidad (kg)',
+      type: 'text',
+      value: '',
+      hint: 'Usa coma para los decimales, por ejemplo 1.500,5.',
+    });
+
+    expect(element.querySelector('.invalid-feedback')).toBeNull();
+    expect(input.getAttribute('aria-describedby')).toBe('capacity-hint');
+  });
 });

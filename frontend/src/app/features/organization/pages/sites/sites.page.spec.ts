@@ -6,6 +6,7 @@ import { Site } from './model/site.model';
 import { SiteStatus } from './model/site-status.model';
 import { CreateSiteUseCase } from './use-cases/create-site/create-site.use-case';
 import { ListSitesUseCase } from './use-cases/list-sites/list-sites.use-case';
+import { RefreshVisibleSitesUseCase } from './use-cases/refresh-visible-sites/refresh-visible-sites.use-case';
 import { RenameSiteUseCase } from './use-cases/rename-site/rename-site.use-case';
 import { SitesPage } from './sites.page';
 
@@ -81,6 +82,7 @@ describe('FR-ORG-003 SitesPage', () => {
         { provide: ListSitesUseCase, useValue: { execute: list } },
         { provide: CreateSiteUseCase, useValue: { execute: create } },
         { provide: RenameSiteUseCase, useValue: { execute: rename } },
+        { provide: RefreshVisibleSitesUseCase, useValue: { execute: () => of(undefined) } },
       ],
     });
     await open();

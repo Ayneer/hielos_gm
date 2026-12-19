@@ -1,9 +1,11 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
 import { API_BASE_URL } from '../../../../../core/http/api-base-url';
 import { idempotencyInterceptor } from '../../../../../core/interceptors/idempotency.interceptor';
+import { CurrentSessionService } from '../../../../../core/session/current-session.service';
 import { IdempotencyKey } from '../../../../../shared/model/idempotency-key.model';
 import { SiteResponseDto } from '../interfaces/responses/site-response.dto';
 import { Site } from '../model/site.model';
@@ -20,13 +22,16 @@ const main: SiteResponseDto = { id: siteId, name: 'Sede principal', status: 'ACT
 describe('FR-ORG-003 SitesHttpService', () => {
   let sitesService: SitesHttpService;
   let httpTestingController: HttpTestingController;
+  let restore: jest.Mock;
 
   beforeEach(() => {
+    restore = jest.fn().mockReturnValue(of({}));
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([idempotencyInterceptor])),
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: '/api/v1' },
+        { provide: CurrentSessionService, useValue: { session: signal(null), restore } },
         SitesHttpService,
       ],
     });
@@ -80,5 +85,11 @@ describe('FR-ORG-003 SitesHttpService', () => {
     sitesService.rename('a/b', 'Sede centro', 0).subscribe();
 
     httpTestingController.expectOne('/api/v1/sites/a%2Fb').flush({ data: main });
+  });
+
+  it('FR-ORG-002 reads the session again to know the sites that the user sees now', async () => {
+    await firstValueFrom(sitesService.refreshVisibleSites(), { defaultValue: undefined });
+
+    expect(restore).toHaveBeenCalledTimes(1);
   });
 });

@@ -14,4 +14,7 @@ export abstract class SitesService {
 
   /** Renames a site, sending the version that was read. */
   abstract rename(siteId: string, name: string, version: number): Observable<Site>;
+
+  /** Reads the session again, so the selector of the active site has the current sites (FR-ORG-002). */
+  abstract refreshVisibleSites(): Observable<void>;
 }

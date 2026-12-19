@@ -5,7 +5,7 @@
 </div>
 
 <header class="app-header text-white" [attr.inert]="signingOut() ? '' : null">
-  <div class="container-fluid d-flex align-items-center gap-2 py-2">
+  <div class="container-fluid d-flex flex-wrap align-items-center gap-2 py-2">
     <button
       type="button"
       class="btn app-menu-button"
@@ -26,6 +26,21 @@
       </svg>
     </button>
     <h1 class="app-title mb-0">{{ businessName }}</h1>
+    <div class="app-site">
+      <label class="app-site-label" for="active-site">Sede activa</label>
+      <select
+        id="active-site"
+        class="form-select form-select-sm app-site-select"
+        [disabled]="siteSelectorDisabled()"
+        (change)="chooseSite($event)"
+      >
+        @for (site of sites(); track site.id) {
+          <option [value]="site.id" [selected]="site.id === activeSiteId()">{{ site.name }}</option>
+        } @empty {
+          <option value="">Sin sedes</option>
+        }
+      </select>
+    </div>
     <span class="app-user ms-auto text-truncate">{{ userName() }}</span>
     <button
       type="button"

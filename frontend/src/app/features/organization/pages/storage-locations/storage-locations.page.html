@@ -1,0 +1,53 @@
+<section class="app-storage-locations mt-3">
+  <h2 class="h4 mb-1">Almacenamientos</h2>
+  @if (activeSite(); as site) {
+    <p class="app-storage-locations-site text-body-secondary mb-3">
+      Sede activa: <strong>{{ site.name }}</strong>
+    </p>
+  }
+  <div role="status">
+    @if (notice(); as shown) {
+      <app-alert class="app-storage-locations-notice d-block mb-3" [args]="shown.args">
+        {{ shown.message }}
+      </app-alert>
+    }
+  </div>
+  @if (activeSite() === null) {
+    <app-alert class="app-storage-locations-no-site d-block mt-3" [args]="noSiteArgs">
+      Aún no hay sedes. Crea una en <a routerLink="/sites">Sedes</a> para registrar sus
+      almacenamientos.
+    </app-alert>
+  } @else if (activeSite()) {
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-4 mb-3">
+      <h3 class="h5 mb-0">Almacenamientos de la sede</h3>
+      <app-button [args]="newArgs" (pressed)="openCreate()" />
+    </div>
+    <app-modal [args]="modalArgs()" (dismiss)="closeCreate()">
+      @if (createOpen()) {
+        <app-storage-location-form
+          [args]="formArgs()"
+          (nameChange)="changeNewName($event)"
+          (capacityChange)="changeNewCapacity($event)"
+          (create)="createStorageLocation()"
+          (cancelCreate)="closeCreate()"
+        />
+      }
+    </app-modal>
+    @if (loadError(); as message) {
+      <app-alert class="d-block mb-3" [args]="errorArgs">{{ message }}</app-alert>
+      <app-button [args]="retryArgs" (pressed)="retryLoad()" />
+    }
+    <app-storage-location-list [args]="listArgs()" (edit)="startEdit($event)" />
+    <app-modal [args]="editModalArgs()" (dismiss)="cancelEdit()">
+      @if (editArgs(); as edit) {
+        <app-storage-location-edit-form
+          [args]="edit"
+          (nameChange)="changeEditName($event)"
+          (capacityChange)="changeEditCapacity($event)"
+          (save)="saveEdit()"
+          (cancelEdit)="cancelEdit()"
+        />
+      }
+    </app-modal>
+  }
+</section>
